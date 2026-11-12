@@ -40,7 +40,8 @@ jobs:
       DATABASE_URL: postgresql+psycopg://racha:racha@localhost:5432/racha
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      # A Astral não publica a etiqueta curta (v10), só versões completas
+      - uses: astral-sh/setup-uv@v10.3.3
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
