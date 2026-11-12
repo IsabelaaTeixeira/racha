@@ -15,16 +15,43 @@ concurrency:
 permissions:
   contents: read
 
+# Actions e imagens de ferramentas fixadas pelo hash, nunca por etiqueta: uma etiqueta
+# pode ser movida para código malicioso (foi o que aconteceu com as actions do Trivy em
+# março de 2026); um hash, não. O comentário diz a versão; o Dependabot atualiza as actions.
+env:
+  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c # 0.76.1
+  GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f # v8.30.1
+
 jobs:
+  secrets:
+    name: Segurança (segredos e workflows)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Histórico completo: um segredo apagado num commit posterior continua no histórico
+          fetch-depth: 0
+          # Não deixa o token do GitHub gravado em .git/config, onde outros passos o leriam
+          persist-credentials: false
+      - name: Procurar segredos em todo o histórico
+        run: docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS_IMAGE" git /repo --redact --no-banner
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      # Procura falhas de segurança nos próprios workflows: permissões largas, injeção de
+      # código, actions não fixadas e actions com vulnerabilidades conhecidas
+      - name: Auditar os workflows (zizmor)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uvx zizmor@1.32.0 --persona=pedantic .github/workflows
+
   backend:
-    name: Backend (lint, tipos, testes)
+    name: Backend (lint, tipos, testes, auditoria)
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: backend
     services:
       postgres:
-        image: postgres:18-alpine
+        image: postgres:18-alpine@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b # 18.6
         env:
           POSTGRES_USER: racha
           POSTGRES_PASSWORD: racha
@@ -39,9 +66,10 @@ jobs:
     env:
       DATABASE_URL: postgresql+psycopg://racha:racha@localhost:5432/racha
     steps:
-      - uses: actions/checkout@v7
-      # A Astral não publica a etiqueta curta (v10), só versões completas
-      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
@@ -50,16 +78,24 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy .
       - run: uv run pytest
+      # Confere cada pacote do uv.lock (inclusive dependências das dependências) contra a
+      # base pública de vulnerabilidades conhecidas. Não instala nada: só lê a lista.
+      - name: Vulnerabilidades conhecidas nas dependências
+        run: |
+          uv export --frozen --all-groups --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
+          uv run pip-audit --strict --require-hashes --disable-pip -r "$RUNNER_TEMP/requirements.txt"
 
   frontend:
-    name: Frontend (lint, tipos, testes, build)
+    name: Frontend (lint, tipos, testes, build, auditoria)
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
@@ -69,14 +105,20 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # Falha com vulnerabilidade alta ou crítica, a mesma régua do Trivy nas imagens
+      - name: Vulnerabilidades conhecidas nas dependências
+        run: npm audit --audit-level=high
+      # Confere se cada pacote baixado é mesmo o publicado no registro do npm
+      - name: Assinaturas dos pacotes
+        run: npm audit signatures
 
   images:
     name: Imagem ${{ matrix.image }}
-    needs: [backend, frontend]
+    needs: [secrets, backend, frontend]
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      packages: write
+      contents: read # ler o código
+      packages: write # publicar as imagens no GHCR
     strategy:
       matrix:
         include:
@@ -85,27 +127,51 @@ jobs:
           - image: racha-web
             context: frontend
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # O GHCR só aceita nomes em minúsculas, e o nome de usuário do GitHub pode ter maiúsculas
+      # Valores do GitHub entram no script por variável de ambiente, nunca colados com ${{ }}
+      # no código, para que um valor malicioso não vire comando (template injection)
       - name: Definir o nome da imagem
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.image }}" >> "$GITHUB_ENV"
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+        env:
+          IMAGE_NAME: ${{ matrix.image }}
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$IMAGE_NAME" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Construir a imagem
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          # Só carrega no Docker local: a imagem é publicada depois, se passar na varredura
+          load: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+      # Bloqueia vulnerabilidades altas e críticas que já têm correção. Exceções aceitas
+      # ficam em .trivyignore.yaml, cada uma com justificativa e data de validade.
+      - name: Procurar vulnerabilidades na imagem
+        run: |
+          docker save -o "$RUNNER_TEMP/imagem.tar" "$IMAGE:$GITHUB_SHA"
+          docker run --rm \
+            -v "$RUNNER_TEMP/imagem.tar:/imagem.tar:ro" \
+            -v "$PWD/.trivyignore.yaml:/.trivyignore.yaml:ro" \
+            "$TRIVY_IMAGE" image --input /imagem.tar \
+            --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --ignorefile /.trivyignore.yaml --exit-code 1 --no-progress
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         if: github.event_name == 'push'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # Em PR a imagem só é construída (prova que o Dockerfile funciona); na main também é publicada
-      - uses: docker/build-push-action@v7
-        with:
-          context: ${{ matrix.context }}
-          push: ${{ github.event_name == 'push' }}
-          tags: |
-            ${{ env.IMAGE }}:${{ github.sha }}
-            ${{ env.IMAGE }}:latest
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+      # Em PR a imagem só é construída e verificada; na main também é publicada.
+      # Publica exatamente a imagem que passou na varredura, sem construir de novo.
+      - name: Publicar no GHCR
+        if: github.event_name == 'push'
+        run: |
+          docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:latest"
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"
 
   deploy:
     name: Deploy na VPS
@@ -118,7 +184,9 @@ jobs:
       group: deploy
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Configurar o acesso SSH
         env:
           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
@@ -133,4 +201,6 @@ jobs:
           TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
         run: |
           scp deploy/docker-compose.yml "$TARGET:~/racha/docker-compose.yml"
+          # $GITHUB_SHA é expandido aqui no CI de propósito: o servidor recebe o hash pronto
+          # shellcheck disable=SC2029
           ssh "$TARGET" "cd ~/racha && export IMAGE_TAG=$GITHUB_SHA && docker compose pull && docker compose up -d --remove-orphans && docker image prune -f"
