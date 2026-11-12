@@ -21,7 +21,14 @@ COPY app ./app
 # Etapa 2: imagem final, sem o uv e sem nada usado só no build
 FROM python:3.13-slim
 
-RUN useradd --system --uid 10001 --no-create-home racha
+# - apt-get upgrade aplica as correções de segurança do Debian publicadas depois da imagem base.
+# - O pip sai porque nada é instalado em produção, e ele traz cópias próprias de bibliotecas
+#   (urllib3, msgpack) que acumulam vulnerabilidades. A aplicação usa só o .venv.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall --yes pip \
+    && useradd --system --uid 10001 --no-create-home racha
 
 WORKDIR /app
 COPY --from=builder /app /app
