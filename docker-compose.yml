@@ -11,8 +11,10 @@ services:
       POSTGRES_PASSWORD: racha
       POSTGRES_DB: racha
     ports:
-      # 5433 no host para não conflitar com um Postgres instalado na máquina (que usa 5432)
-      - "5433:5432"
+      # 5433 no host para não conflitar com um Postgres instalado na máquina (que usa 5432).
+      # 127.0.0.1: só este computador acessa. Sem isso, a porta fica aberta para a rede
+      # (ex.: Wi-Fi da faculdade), e o Docker passa por cima do firewall.
+      - "127.0.0.1:5433:5432"
     volumes:
       # A partir do Postgres 18, a imagem guarda os dados em /var/lib/postgresql/18/docker
       - db-data:/var/lib/postgresql
@@ -37,7 +39,7 @@ services:
     environment:
       SITE_ADDRESS: http://localhost:8080
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
       - api
 
