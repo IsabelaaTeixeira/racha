@@ -1,0 +1,37 @@
+# SITE_ADDRESS vem do ambiente:
+#   produção: o domínio (ex.: racha.exemplo.com.br), e o Caddy obtém o certificado HTTPS sozinho
+#   local:    http://localhost:8080, sem HTTPS
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	# Arquivos em /assets têm um hash no nome, então podem ficar em cache para sempre.
+	# Um asset que não existe (ex.: de uma versão antiga) recebe 404, nunca o index.html.
+	handle /assets/* {
+		root * /srv
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		root * /srv
+
+		# O navegador sempre confere se o index.html mudou, para pegar a versão nova após um deploy
+		header Cache-Control "no-cache"
+
+		# Rotas do React (ex.: /grupos/1) não existem como arquivo: devolve o index.html
+		try_files {path} /index.html
+		file_server
+	}
+}

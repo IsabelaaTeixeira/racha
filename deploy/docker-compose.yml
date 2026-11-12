@@ -1,0 +1,51 @@
+# Produção. Fica no servidor em ~/racha/docker-compose.yml, ao lado de um arquivo .env
+# (modelo em .env.example). O deploy do GitHub Actions copia este arquivo e roda:
+#   IMAGE_TAG=<commit> docker compose pull && IMAGE_TAG=<commit> docker compose up -d
+name: racha
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: racha
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: racha
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U racha -d racha"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    image: ghcr.io/${GHCR_OWNER:?defina GHCR_OWNER no .env}/racha-api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://racha:${POSTGRES_PASSWORD}@db:5432/racha
+      ENVIRONMENT: production
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    image: ghcr.io/${GHCR_OWNER}/racha-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${DOMAIN:?defina DOMAIN no .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    volumes:
+      # Guarda os certificados HTTPS entre reinícios (sem isso, o Caddy pediria um novo a cada deploy)
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

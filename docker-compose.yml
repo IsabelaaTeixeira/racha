@@ -1,0 +1,45 @@
+# Ambiente local.
+#   docker compose up -d                       -> só o Postgres, para rodar API e frontend direto na máquina
+#   docker compose --profile stack up --build  -> tudo em containers, como em produção (http://localhost:8080)
+name: racha-dev
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: racha
+      POSTGRES_PASSWORD: racha
+      POSTGRES_DB: racha
+    ports:
+      # 5433 no host para não conflitar com um Postgres instalado na máquina (que usa 5432)
+      - "5433:5432"
+    volumes:
+      # A partir do Postgres 18, a imagem guarda os dados em /var/lib/postgresql/18/docker
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U racha -d racha"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    profiles: [stack]
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://racha:racha@db:5432/racha
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    profiles: [stack]
+    build: ./frontend
+    environment:
+      SITE_ADDRESS: http://localhost:8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      - api
+
+volumes:
+  db-data:
