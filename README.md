@@ -37,3 +37,4 @@ Rode `make` sem argumentos para ver todos os comandos.
 
 - [`docs/adr/`](docs/adr/): registro das decisões de arquitetura
 - [`deploy/README.md`](deploy/README.md): como preparar o servidor
+- [`SECURITY.md`](SECURITY.md): como relatar uma vulnerabilidade
