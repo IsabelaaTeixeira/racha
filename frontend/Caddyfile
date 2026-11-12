@@ -9,6 +9,11 @@
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
+		# Recursos do navegador que o site não usa ficam bloqueados para qualquer script
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		# Uma janela aberta por outro site não consegue controlar a nossa, e vice-versa
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
 		-Server
 	}
 
@@ -29,6 +34,11 @@
 
 		# O navegador sempre confere se o index.html mudou, para pegar a versão nova após um deploy
 		header Cache-Control "no-cache"
+
+		# CSP: a página só carrega scripts, estilos, imagens e conexões do próprio domínio.
+		# Sem 'unsafe-inline', um script injetado no HTML (XSS) não executa.
+		# Fica só nas páginas, e não na API, para não quebrar o /api/docs em desenvolvimento.
+		header Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 		# Rotas do React (ex.: /grupos/1) não existem como arquivo: devolve o index.html
 		try_files {path} /index.html
