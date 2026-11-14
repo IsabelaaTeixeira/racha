@@ -1,5 +1,5 @@
 # Etapa 1: instala as dependências num ambiente virtual
-FROM python:3.13-slim AS builder
+FROM python:3.15-slim AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /bin/uv
 
@@ -19,7 +19,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY app ./app
 
 # Etapa 2: imagem final, sem o uv e sem nada usado só no build
-FROM python:3.13-slim
+FROM python:3.15-slim
 
 # - apt-get upgrade aplica as correções de segurança do Debian publicadas depois da imagem base.
 # - O pip sai porque nada é instalado em produção, e ele traz cópias próprias de bibliotecas
