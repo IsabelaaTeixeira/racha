@@ -60,7 +60,7 @@ ssh-keyscan -t ed25519 SEU_DOMINIO_OU_IP > known_hosts_vps
 
 As imagens do GHCR nascem privadas. Escolha uma das opções:
 
-- Torne os pacotes `racha-api` e `racha-web` públicos (*GitHub → Packages → Package settings*). Para um projeto de portfólio, é o mais simples.
+- Torne os pacotes `racha-api` e `racha-web` públicos (*GitHub → Packages → Package settings*). Para um projeto de código aberto, é o mais simples.
 - Ou, no servidor, como `deploy`: `docker login ghcr.io` com um token que tenha só a permissão `read:packages`.
 
 ## Voltar para uma versão anterior
