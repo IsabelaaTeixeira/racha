@@ -1,7 +1,10 @@
-.venv
-__pycache__
-.pytest_cache
-.mypy_cache
-.ruff_cache
+# Saídas de build da máquina: a imagem compila do zero (e o obj tem caminhos desta máquina)
+**/bin
+**/obj
+
+# Os testes rodam no CI, não entram na imagem
 tests
+
+# Configuração local e segredos
+**/appsettings.Development.json
 .env

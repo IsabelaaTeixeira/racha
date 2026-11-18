@@ -23,8 +23,8 @@ services:
     image: ghcr.io/${GHCR_OWNER:?defina GHCR_OWNER no .env}/racha-api:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql+psycopg://racha:${POSTGRES_PASSWORD}@db:5432/racha
-      ENVIRONMENT: production
+      ConnectionStrings__Racha: Host=db;Port=5432;Database=racha;Username=racha;Password=${POSTGRES_PASSWORD}
+      ASPNETCORE_ENVIRONMENT: Production
     depends_on:
       db:
         condition: service_healthy

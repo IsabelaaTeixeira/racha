@@ -1,44 +1,34 @@
-# Etapa 1: instala as dependências num ambiente virtual
-FROM python:3.13-slim AS builder
+# Etapa 1: restaura, compila e publica a API com o SDK do .NET
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:bef136a371963aaa46ec97882845ef6f54dec15728bb4b128b1c2a400ffbc9b4 AS build
 
-COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /bin/uv
+# Sem a telemetria do .NET (que é ligada por padrão) e sem a mensagem de boas-vindas
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    DOTNET_NOLOGO=1
 
-# Bytecode pré-compilado acelera a inicialização. Copiar os arquivos, em vez de
-# criar links para o cache, permite levar o .venv para a etapa final.
-ENV UV_COMPILE_BYTECODE=1 \
-    UV_LINK_MODE=copy \
-    UV_PYTHON_DOWNLOADS=0
+WORKDIR /src
 
-WORKDIR /app
+# Dependências antes do código: o Docker reaproveita esta camada enquanto nenhum destes
+# arquivos mudar. A restauração é travada: só baixa o que está no packages.lock.json, conferindo
+# o hash, a assinatura (nuget.config) e as vulnerabilidades conhecidas (Directory.Build.props).
+COPY global.json nuget.config Directory.Build.props Directory.Packages.props ./
+COPY src/Racha.Api/Racha.Api.csproj src/Racha.Api/packages.lock.json src/Racha.Api/
+RUN dotnet restore src/Racha.Api/Racha.Api.csproj --locked-mode
 
-# Dependências antes do código: o Docker reaproveita esta camada enquanto o uv.lock não mudar
-COPY pyproject.toml uv.lock ./
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev --no-install-project
+COPY src/Racha.Api/ src/Racha.Api/
+RUN dotnet publish src/Racha.Api/Racha.Api.csproj --configuration Release --no-restore --output /app
 
-COPY app ./app
-
-# Etapa 2: imagem final, sem o uv e sem nada usado só no build
-FROM python:3.13-slim
-
-# - apt-get upgrade aplica as correções de segurança do Debian publicadas depois da imagem base.
-# - O pip sai porque nada é instalado em produção, e ele traz cópias próprias de bibliotecas
-#   (urllib3, msgpack) que acumulam vulnerabilidades. A aplicação usa só o .venv.
-RUN apt-get update \
-    && apt-get upgrade -y --no-install-recommends \
-    && rm -rf /var/lib/apt/lists/* \
-    && python -m pip uninstall --yes pip \
-    && useradd --system --uid 10001 --no-create-home racha
+# Etapa 2: imagem final "chiseled", só com o runtime do ASP.NET e o mínimo do Ubuntu. Não tem
+# shell nem gerenciador de pacotes, então quem invadisse a API não teria ferramentas à mão.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled@sha256:7c625e44e5d588b4d7b2a913e94ca4bd5098ce47442da404829e4c7936a764e1
 
 WORKDIR /app
-COPY --from=builder /app /app
+COPY --from=build /app ./
 
-ENV PATH="/app/.venv/bin:$PATH" \
-    PYTHONUNBUFFERED=1
-
-USER racha
+# A porta que o Caddy (api:8000) e o Vite, em desenvolvimento, esperam
+ENV ASPNETCORE_HTTP_PORTS=8000
 EXPOSE 8000
 
-# Confiar nos cabeçalhos X-Forwarded-* de qualquer origem é seguro aqui porque a porta
-# da API não é publicada: só o Caddy a alcança, pela rede interna do Docker.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+# Usuário comum que a imagem já traz (uid 1654), nunca root
+USER $APP_UID
+
+ENTRYPOINT ["dotnet", "Racha.Api.dll"]

@@ -2,13 +2,19 @@
 # Atualizações menores e correções vêm agrupadas num PR só, para não lotar a lista de PRs.
 version: 2
 updates:
-  - package-ecosystem: uv
+  - package-ecosystem: nuget
     directory: /backend
     schedule:
       interval: weekly
     groups:
       backend-minor-patch:
         update-types: [minor, patch]
+
+  # A versão do SDK fixada no backend/global.json
+  - package-ecosystem: dotnet-sdk
+    directory: /backend
+    schedule:
+      interval: weekly
 
   - package-ecosystem: npm
     directory: /frontend

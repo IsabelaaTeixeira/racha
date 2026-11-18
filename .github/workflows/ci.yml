@@ -44,7 +44,7 @@ jobs:
         run: uvx zizmor@1.32.0 --persona=pedantic .github/workflows
 
   backend:
-    name: Backend (lint, tipos, testes, auditoria)
+    name: Backend (formatação, análise, testes, auditoria)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -64,26 +64,30 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql+psycopg://racha:racha@localhost:5432/racha
+      # O teste de integração do /api/health usa o Postgres do serviço acima
+      ConnectionStrings__Racha: Host=localhost;Port=5432;Database=racha;Username=racha;Password=racha
+      # Sem a telemetria do .NET (ligada por padrão) e sem a mensagem de boas-vindas
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      # A versão mais recente do .NET 10, a mesma família fixada no backend/global.json
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          enable-cache: true
-          cache-dependency-glob: backend/uv.lock
-      - run: uv sync --locked
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run mypy .
-      - run: uv run pytest
-      # Confere cada pacote do uv.lock (inclusive dependências das dependências) contra a
-      # base pública de vulnerabilidades conhecidas. Não instala nada: só lê a lista.
-      - name: Vulnerabilidades conhecidas nas dependências
-        run: |
-          uv export --frozen --all-groups --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
-          uv run pip-audit --strict --require-hashes --disable-pip -r "$RUNNER_TEMP/requirements.txt"
+          dotnet-version: 10.0.x
+          cache: true
+          cache-dependency-path: backend/**/packages.lock.json
+      # Travada no packages.lock.json (versão e hash de cada pacote), com a assinatura de cada
+      # pacote conferida (nuget.config) e as vulnerabilidades conhecidas de todos eles, diretos
+      # e indiretos (Directory.Build.props). Qualquer problema faz o passo falhar.
+      - name: Restaurar as dependências (travadas, assinadas e auditadas)
+        run: dotnet restore --locked-mode
+      - run: dotnet format --verify-no-changes --no-restore
+      # Os analisadores do .NET rodam no build, e qualquer aviso vira erro
+      - run: dotnet build --no-restore --configuration Release
+      - run: dotnet test --no-build --configuration Release
 
   frontend:
     name: Frontend (lint, tipos, testes, build, auditoria)

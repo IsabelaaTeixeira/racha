@@ -6,7 +6,7 @@ Aplicativo web para dividir despesas entre amigos. Cada pessoa lança o que pago
 
 ## Stack
 
-- **Backend:** Python 3.13, FastAPI, SQLAlchemy, PostgreSQL
+- **Backend:** C# com .NET 10 (ASP.NET Core, Minimal APIs), Entity Framework Core, PostgreSQL
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS
 - **Infra:** Docker Compose, Caddy (HTTPS automático), GitHub Actions, GitHub Container Registry, VPS
 
@@ -14,18 +14,18 @@ Aplicativo web para dividir despesas entre amigos. Cada pessoa lança o que pago
 
 ```
 Navegador ──HTTPS──> Caddy ──┬── /      → arquivos estáticos do React
-                             └── /api/* → API (FastAPI) ──> PostgreSQL
+                             └── /api/* → API (ASP.NET Core) ──> PostgreSQL
 ```
 
 O frontend e a API ficam no mesmo domínio, então não há CORS para configurar.
 
 ## Como rodar
 
-Pré-requisitos: Docker, [uv](https://docs.astral.sh/uv/) e Node 24.
+Pré-requisitos: Docker, [SDK do .NET 10](https://learn.microsoft.com/dotnet/core/install/linux) e Node 24. Para os hooks de commit, [uv](https://docs.astral.sh/uv/) (`uvx pre-commit install`).
 
 ```bash
 make db       # sobe o Postgres de desenvolvimento (porta 5433)
-make api      # API em http://localhost:8000/api/docs
+make api      # API em http://localhost:8000 (documentação em /api/openapi/v1.json)
 make web      # frontend em http://localhost:5173
 make check    # roda as mesmas verificações do CI
 make stack    # tudo em containers, como em produção: http://localhost:8080

@@ -37,7 +37,7 @@
 
 		# CSP: a página só carrega scripts, estilos, imagens e conexões do próprio domínio.
 		# Sem 'unsafe-inline', um script injetado no HTML (XSS) não executa.
-		# Fica só nas páginas, e não na API, para não quebrar o /api/docs em desenvolvimento.
+		# Fica só nas páginas: as respostas da API são JSON, que o navegador não executa.
 		header Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 		# Rotas do React (ex.: /grupos/1) não existem como arquivo: devolve o index.html

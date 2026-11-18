@@ -8,8 +8,19 @@ trim_trailing_whitespace = true
 indent_style = space
 indent_size = 2
 
-[*.py]
+[*.cs]
 indent_size = 4
+# Um namespace por arquivo, sem chaves extras envolvendo a classe
+csharp_style_namespace_declarations = file_scoped:warning
+# "using" fora do namespace e System primeiro
+csharp_using_directive_placement = outside_namespace:warning
+dotnet_sort_system_directives_first = true
+# Chaves sempre, mesmo em if de uma linha: evita o erro de achar que uma linha está dentro do if
+csharp_prefer_braces = true:warning
+
+# Nos testes, o nome do método é a frase que descreve o caso (ex.: Health_com_banco_fora_do_ar_responde_503)
+[backend/tests/**.cs]
+dotnet_diagnostic.CA1707.severity = none
 
 [{Makefile,Caddyfile}]
 indent_style = tab

@@ -1,0 +1,31 @@
+<!-- Valem para todos os projetos da pasta backend. -->
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+
+    <!-- Qualidade: os analisadores do .NET e as regras de estilo do .editorconfig rodam em
+         todo build, e qualquer aviso vira erro. É o papel que o ruff e o mypy tinham no Python. -->
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+
+    <!-- A imagem final (chiseled) não traz as bibliotecas de idioma (ICU). A API não formata
+         datas nem dinheiro: devolve números, e quem formata em pt-BR é o site. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+
+    <!-- Cadeia de dependências:
+         - packages.lock.json guarda a versão exata e o hash de cada pacote, inclusive das
+           dependências das dependências. No CI e no Docker a restauração é feita em modo
+           travado, e falha se algo diferente do lock for baixado.
+         - A auditoria do NuGet confere cada pacote, direto ou indireto, contra a base pública
+           de vulnerabilidades. Como avisos viram erro, uma vulnerabilidade conhecida, de
+           qualquer gravidade, impede a restauração. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+  </PropertyGroup>
+</Project>

@@ -28,7 +28,8 @@ services:
     profiles: [stack]
     build: ./backend
     environment:
-      DATABASE_URL: postgresql+psycopg://racha:racha@db:5432/racha
+      # Sem ASPNETCORE_ENVIRONMENT, a API roda como em produção (documentação desligada)
+      ConnectionStrings__Racha: Host=db;Port=5432;Database=racha;Username=racha;Password=racha
     depends_on:
       db:
         condition: service_healthy
