@@ -95,6 +95,7 @@ O Racha nunca movimenta dinheiro. Ele calcula quanto cada pessoa deve e para que
   - Quem criou o grupo pode informar a chave de um participante que não tem conta. Para isso, precisa confirmar que a pessoa autorizou. A chave aparece como informada por quem a digitou e é apagada quando deixa de ser necessária.
 - **Link de consulta:**
   - Quem não tem conta vê quanto deve por um link que só permite leitura e pode ser desligado a qualquer momento.
+  - Com a comanda aberta, o link mostra os pedidos anotados até ali, com quem pediu e o valor. Quanto cada um deve aparece quando a conta fecha.
   - No Racha rápido, o link vale até 7 dias depois do encerramento.
   - No Racha fixo, o link vale 30 dias e um admin pode renová-lo.
 - **Lembretes:**
