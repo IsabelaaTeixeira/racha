@@ -12,3 +12,15 @@ vulnerabilities:
       arquivos estáticos e repassa requisições para a API, sem processar HTML de ninguém.
       A correção (x/net 0.62.0) já está no código do Caddy e deve sair na próxima versão.
     expired_at: 2027-01-31
+  - id: CVE-2026-97054
+    paths:
+      - usr/bin/caddy
+    statement: >-
+      Biblioteca padrão do Go 1.27.3 dentro do binário do Caddy 2.11.9 (a versão mais nova em
+      19/11/2026); a correção está no Go 1.27.4, de 11/11/2026, e ainda não saiu um Caddy com
+      ela. A falha (GO-2026-6859) pode derrubar um servidor HTTP/1 quando o limite do
+      MaxBytesReader estoura enquanto a resposta é escrita. No Caddy, o MaxBytesReader só é
+      usado pela diretiva request_body, que a nossa configuração não usa, e pela API de
+      administração, que só escuta dentro do contêiner. Nada está no ar ainda. Sai daqui
+      quando a imagem do Caddy vier com o Go corrigido.
+    expired_at: 2026-12-31
