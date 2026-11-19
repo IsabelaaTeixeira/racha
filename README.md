@@ -21,7 +21,7 @@ O frontend e a API ficam no mesmo domínio, então não há CORS para configurar
 
 ## Como rodar
 
-Pré-requisitos: Docker, [SDK do .NET 10](https://learn.microsoft.com/dotnet/core/install/linux) e Node 24. Para os hooks de commit, [uv](https://docs.astral.sh/uv/) (`uvx pre-commit install`).
+Pré-requisitos: Docker, [SDK do .NET 10](https://learn.microsoft.com/dotnet/core/install/linux) e Node 26. Para os hooks de commit, [uv](https://docs.astral.sh/uv/) (`uvx pre-commit install`).
 
 ```bash
 make db       # sobe o Postgres de desenvolvimento (porta 5433)
