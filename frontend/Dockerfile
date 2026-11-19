@@ -1,5 +1,5 @@
 # Etapa 1: gera os arquivos estáticos (HTML, JS e CSS)
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 
 WORKDIR /app
 
