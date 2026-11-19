@@ -1,5 +1,10 @@
 # Abre PRs semanais com atualizações de dependências.
 # Atualizações menores e correções vêm agrupadas num PR só, para não lotar a lista de PRs.
+#
+# Versão principal do .NET e do Node é decisão nossa, não do Dependabot: ficamos em
+# versões LTS e trocamos de propósito, com o projeto todo junto (SDK, imagens, CI e
+# pacotes). Por isso essas atualizações principais são ignoradas aqui. Correções e
+# versões menores continuam chegando normalmente.
 version: 2
 updates:
   - package-ecosystem: nuget
@@ -9,12 +14,25 @@ updates:
     groups:
       backend-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # Pacotes que acompanham a versão do .NET (a 11 exige o .NET 11)
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: [version-update:semver-major]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: [version-update:semver-major]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: [version-update:semver-major]
+      - dependency-name: "Npgsql.EntityFrameworkCore.PostgreSQL"
+        update-types: [version-update:semver-major]
 
   # A versão do SDK fixada no backend/global.json
   - package-ecosystem: dotnet-sdk
     directory: /backend
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: npm
     directory: /frontend
@@ -23,11 +41,20 @@ updates:
     groups:
       frontend-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # Os tipos do Node seguem a versão do Node usada no build
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: docker
     directories: [/backend, /frontend]
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "dotnet/*"
+        update-types: [version-update:semver-major]
+      - dependency-name: "node"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
