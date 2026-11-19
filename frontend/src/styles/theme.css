@@ -1,0 +1,216 @@
+/*
+ * Cores do Racha, por papel. Os valores vêm do protótipo aprovado; o nome original
+ * de cada papel está no comentário. O claro é o "Azulejo"; o escuro é o "sem nenhum
+ * branco", escolhido em 15/11/2026.
+ *
+ * Os componentes usam só estes papéis (pelas classes do Tailwind), nunca cores soltas:
+ * trocar o tema troca só os valores. O tema vale para o elemento com data-theme e tudo
+ * dentro dele, então dá para mostrar o claro e o escuro lado a lado na vitrine.
+ */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --c-background: #f5eedf; /* fundo */
+  --c-surface: #fffdf8; /* sup */
+  --c-ink: #2b2118; /* tinta */
+  --c-ink-2: #6b5a48; /* texto2: texto secundário */
+  --c-ink-3: #4d4034; /* texto3: secundário mais forte, para textos pequenos */
+  --c-line: #cdbfa6; /* linha: separadores tracejados */
+  --c-line-strong: #9c8b76; /* linha-forte */
+  --c-border: #2b2118; /* borda */
+  --c-border-option: #2b2118; /* borda-opc: opções não escolhidas, base das abas */
+  --c-shadow: #2b2118; /* sombra */
+  --c-shadow-primary: #2b2118; /* sombra-pri: botão principal */
+  --c-shadow-selected: #1e4c96; /* sombra-on: opção escolhida */
+  --c-shadow-pill: #2b2118; /* sombra-pil */
+  --c-shadow-field: #2b2118; /* sombra-campo */
+  --c-shadow-hero: #2b2118; /* sombra-heroi */
+  --c-blue: #1e4c96; /* azul */
+  --c-blue-stroke: #1e4c96; /* azul-traco: aba ativa, progresso, interruptor ligado */
+  --c-blue-soft: #eaf0fa; /* azul-claro: fundo de opção escolhida */
+  --c-on-blue: #ffffff; /* sobre-azul */
+  --c-link: #1e4c96; /* link */
+  --c-link-hover: #153a75; /* link-hover */
+  --c-mustard: #e3a92b; /* mostarda */
+  --c-on-mustard: #2b2118; /* sobre-mostarda */
+  --c-error: #8a2e19; /* erro */
+  --c-danger: #8a2e19; /* perigo */
+  --c-on-danger: #ffffff; /* sobre-perigo */
+  --c-disabled: #e9e1d1; /* apagado */
+  --c-on-disabled: #6b5a48; /* apagado-txt */
+  --c-knob: #fffdf8; /* bolinha do interruptor */
+  --c-knob-border: #2b2118; /* bolinha-borda */
+  --c-segment-off: #fffdf8; /* seg-off: passo ainda não feito */
+  --c-segment-border-off: #2b2118; /* seg-borda-off */
+  --c-segment-border-on: #2b2118; /* seg-borda-on */
+  --c-owing-bg: #f6d9cf; /* dev-bg: chip "devendo" */
+  --c-owing-text: #8a2e19; /* dev-txt */
+  --c-paid-bg: #dcebd9; /* pago-bg: chip "pago" */
+  --c-paid-text: #24532c; /* pago-txt */
+  --c-neutral-bg: #efe6d5; /* ok-bg: chip neutro, selo "mini" */
+  --c-neutral-text: #4d4034; /* ok-txt */
+  --c-badge-blue-text: #1e4c96; /* mini-azul-txt */
+  --c-toast-bg: #2b2118; /* aviso-bg: aviso com "Desfazer" */
+  --c-toast-text: #f5eedf; /* aviso-txt */
+  --c-toast-border: #2b2118; /* aviso-borda */
+  /* Texto secundário sobre o azul-claro (opção escolhida, explicação): igual ao de sempre */
+  --c-ink-2-on-blue-soft: #6b5a48;
+  --c-ink-3-on-blue-soft: #4d4034;
+  /* Sobre o azul sólido (herói), o secundário marrom some (contraste 1,3): fica igual ao principal */
+  --c-ink-2-on-blue: #ffffff;
+  --c-ink-3-on-blue: #ffffff;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --c-background: #1c1714;
+  --c-surface: #2a221d;
+  --c-ink: #d9cdb9;
+  --c-ink-2: #a99b86;
+  --c-ink-3: #c4b6a0;
+  --c-line: #4a3e35;
+  --c-line-strong: #8c7b69;
+  --c-border: #b3a38e;
+  --c-border-option: #8c7b69;
+  --c-shadow: #b3a38e;
+  --c-shadow-primary: #b3a38e;
+  --c-shadow-selected: #e3a92b;
+  --c-shadow-pill: #e3a92b;
+  --c-shadow-field: #e3a92b;
+  --c-shadow-hero: #e3a92b;
+  --c-blue: #243b66;
+  --c-blue-stroke: #e3a92b;
+  --c-blue-soft: #243b66;
+  --c-on-blue: #d9cdb9;
+  --c-link: #e8c26a;
+  --c-link-hover: #f5d58a;
+  --c-mustard: #e3a92b;
+  --c-on-mustard: #1c1714;
+  --c-error: #f4b9a6;
+  --c-danger: #8a2e19;
+  --c-on-danger: #d9cdb9;
+  --c-disabled: #352c26;
+  --c-on-disabled: #a99b86;
+  --c-knob: #d9cdb9;
+  --c-knob-border: #1c1714;
+  --c-segment-off: #2a221d;
+  --c-segment-border-off: #8c7b69;
+  --c-segment-border-on: #b3a38e;
+  --c-owing-bg: #42231b;
+  --c-owing-text: #f4b9a6;
+  --c-paid-bg: #24382a;
+  --c-paid-text: #bfe3c3;
+  --c-neutral-bg: #3a302a;
+  --c-neutral-text: #d0c4b0;
+  --c-badge-blue-text: #b8c3d6;
+  --c-toast-bg: #3a302a;
+  --c-toast-text: #d9cdb9;
+  --c-toast-border: #b3a38e;
+  /* No escuro, o texto secundário sobre azul fica azulado claro para manter o contraste */
+  --c-ink-2-on-blue-soft: #b8c3d6;
+  --c-ink-3-on-blue-soft: #b8c3d6;
+  --c-ink-2-on-blue: #b8c3d6;
+  --c-ink-3-on-blue: #b8c3d6;
+}
+
+/* Superfícies azuis trocam o texto secundário: data-surface="blue-soft" na opção escolhida,
+   no bloco escolhido e na explicação; data-surface="blue" no herói */
+[data-surface='blue-soft'] {
+  --c-ink-2: var(--c-ink-2-on-blue-soft);
+  --c-ink-3: var(--c-ink-3-on-blue-soft);
+}
+
+[data-surface='blue'] {
+  --c-ink-2: var(--c-ink-2-on-blue);
+  --c-ink-3: var(--c-ink-3-on-blue);
+}
+
+/* As classes do Tailwind leem os papéis acima. Só existem as cores do Racha: as cores
+   padrão do Tailwind foram removidas, para nenhuma tela usar uma cor fora do tema. */
+@theme {
+  --color-*: initial;
+  --shadow-*: initial;
+  --font-sans: 'Work Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bitter', Georgia, serif;
+  --font-mono: ui-monospace, Menlo, Consolas, monospace;
+}
+
+@theme inline {
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-background: var(--c-background);
+  --color-surface: var(--c-surface);
+  --color-ink: var(--c-ink);
+  --color-ink-2: var(--c-ink-2);
+  --color-ink-3: var(--c-ink-3);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-border: var(--c-border);
+  --color-border-option: var(--c-border-option);
+  --color-blue: var(--c-blue);
+  --color-blue-stroke: var(--c-blue-stroke);
+  --color-blue-soft: var(--c-blue-soft);
+  --color-on-blue: var(--c-on-blue);
+  --color-link: var(--c-link);
+  --color-link-hover: var(--c-link-hover);
+  --color-mustard: var(--c-mustard);
+  --color-on-mustard: var(--c-on-mustard);
+  --color-error: var(--c-error);
+  --color-danger: var(--c-danger);
+  --color-on-danger: var(--c-on-danger);
+  --color-disabled: var(--c-disabled);
+  --color-on-disabled: var(--c-on-disabled);
+  --color-knob: var(--c-knob);
+  --color-knob-border: var(--c-knob-border);
+  --color-segment-off: var(--c-segment-off);
+  --color-segment-border-off: var(--c-segment-border-off);
+  --color-segment-border-on: var(--c-segment-border-on);
+  --color-owing-bg: var(--c-owing-bg);
+  --color-owing-text: var(--c-owing-text);
+  --color-paid-bg: var(--c-paid-bg);
+  --color-paid-text: var(--c-paid-text);
+  --color-neutral-bg: var(--c-neutral-bg);
+  --color-neutral-text: var(--c-neutral-text);
+  --color-badge-blue-text: var(--c-badge-blue-text);
+  --color-toast-bg: var(--c-toast-bg);
+  --color-toast-text: var(--c-toast-text);
+  --color-toast-border: var(--c-toast-border);
+
+  /* Sombras "carimbo": deslocadas e sem desfoque, sempre na cor do papel */
+  --shadow-button: 4px 4px 0 var(--c-shadow);
+  --shadow-button-primary: 4px 4px 0 var(--c-shadow-primary);
+  --shadow-icon: 2px 2px 0 var(--c-shadow);
+  --shadow-pay: 2px 2px 0 var(--c-shadow-primary);
+  --shadow-selected: 4px 4px 0 var(--c-shadow-selected);
+  --shadow-pill: 3px 3px 0 var(--c-shadow-pill);
+  --shadow-field: 4px 4px 0 var(--c-shadow-field);
+  --shadow-hero: 4px 4px 0 var(--c-shadow-hero);
+  --shadow-toast: 3px 3px 0 var(--c-mustard);
+}
+
+@layer base {
+  html {
+    background-color: var(--c-background);
+    color: var(--c-ink);
+    font-family: var(--font-sans);
+  }
+
+  a {
+    color: var(--c-link);
+  }
+
+  a:hover {
+    color: var(--c-link-hover);
+  }
+
+  ::placeholder {
+    color: var(--c-ink-2);
+    opacity: 1;
+  }
+
+  /* Contorno de foco visível para quem navega pelo teclado (não existia no protótipo) */
+  :focus-visible {
+    outline: 3px solid var(--c-blue-stroke);
+    outline-offset: 2px;
+  }
+}
