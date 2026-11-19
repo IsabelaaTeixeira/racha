@@ -1,5 +1,5 @@
 # Etapa 1: restaura, compila e publica a API com o SDK do .NET
-FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:bef136a371963aaa46ec97882845ef6f54dec15728bb4b128b1c2a400ffbc9b4 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:65f3c7c6a25a239ab3e6719f2896147e7b68242ff2d8818dd70498bde6ef8bea AS build
 
 # Sem a telemetria do .NET (que é ligada por padrão) e sem a mensagem de boas-vindas
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
