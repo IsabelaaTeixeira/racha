@@ -50,7 +50,8 @@ describe('entrar', () => {
     mockApi({ ...ANONYMOUS })
     start('/entrar?erro=google')
     expect(await screen.findByRole('alert')).toHaveTextContent('Não deu pra entrar com o Google')
-    expect(window.location.search).toBe('')
+    // A tela limpa o endereço num efeito, logo depois de mostrar o aviso: espera por ele
+    await waitFor(() => expect(window.location.search).toBe(''))
   })
 
   it('pede o link pelo e-mail, com o cabeçalho do site e o e-mail em minúsculas', async () => {
@@ -544,7 +545,8 @@ describe('convite', () => {
     start('/')
     expect(await screen.findByRole('radio', { name: 'Ana' })).toBeChecked()
     expect(window.location.pathname).toBe(`/c/${INVITE_TOKEN}`)
-    expect(window.localStorage.getItem('racha.pending-invite')).toBeNull()
+    // O convite guardado é apagado num efeito da tela, logo depois de ela aparecer
+    await waitFor(() => expect(window.localStorage.getItem('racha.pending-invite')).toBeNull())
 
     await user.click(screen.getByRole('button', { name: 'Entrar no racha' }))
     expect(await screen.findByRole('heading', { name: 'Bar do Zé' })).toBeInTheDocument()
