@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using Racha.Api.Accounts;
 using Racha.Api.Data;
+using Racha.Api.Groups;
 using Racha.Api.Health;
 using Racha.Api.Security;
 
@@ -47,6 +48,7 @@ builder.Services.AddDbContext<RachaDbContext>((services, options) =>
 });
 
 builder.Services.AddAccounts(builder.Configuration, builder.Environment);
+builder.Services.AddScoped<GroupService>();
 
 builder.Services.AddOpenApi(openApi => openApi.AddDocumentTransformer((document, _, _) =>
 {
@@ -99,6 +101,7 @@ if (app.Environment.IsDevelopment())
 var api = app.MapGroup("/api");
 api.MapHealth();
 api.MapAccounts();
+api.MapGroups();
 
 app.Run();
 
