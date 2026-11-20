@@ -1,0 +1,5 @@
+# As migrations do banco são geradas pelo "dotnet ef" e ninguém edita à mão: os analisadores e as
+# regras de estilo não se aplicam a elas. Esta regra fica aqui, junto delas (e não no .editorconfig
+# da raiz), para valer também no build da imagem Docker, que só recebe a pasta backend.
+[*.cs]
+generated_code = true
