@@ -15,6 +15,8 @@ describe('para onde cada pessoa vai', () => {
     [named, '/entrar', '/'],
     [named, '/qualquer-coisa', '/'],
     [named, '/perfil', null],
+    [named, '/perfil/instalar', null],
+    [anonymous, '/perfil/instalar', '/entrar'],
     [named, '/entrar/link', null],
     [unnamed, '/', '/perfil/nome'],
     [unnamed, '/perfil', '/perfil/nome'],

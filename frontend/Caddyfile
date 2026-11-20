@@ -40,6 +40,12 @@
 		# Fica só nas páginas: as respostas da API são JSON, que o navegador não executa.
 		header Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
+		# O manifesto do app instalável: o Caddy não conhece a extensão .webmanifest.
+		# O sw.js (service worker) cai no Cache-Control acima: o navegador sempre confere se
+		# ele mudou, e é assim que o app instalado descobre uma versão nova.
+		@manifest path /manifest.webmanifest
+		header @manifest Content-Type "application/manifest+json"
+
 		# Rotas do React (ex.: /grupos/1) não existem como arquivo: devolve o index.html
 		try_files {path} /index.html
 		file_server

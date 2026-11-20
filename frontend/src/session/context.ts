@@ -11,7 +11,8 @@ export type SessionContextValue = {
   session: SessionState
   // Depois de um login ou de mudar o nome: a conta que a API devolveu
   setUser: (user: User) => void
-  retry: () => void
+  // quiet: tenta de novo sem trocar a tela enquanto espera (as tentativas automáticas)
+  retry: (options?: { quiet?: boolean }) => void
   signOut: () => Promise<void>
   signOutEverywhere: () => Promise<void>
 }

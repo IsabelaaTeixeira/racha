@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
+import { watchInstall } from './pwa/install.ts'
 import { LIA, mockApi } from './test/api-mock.ts'
 import { axeViolations } from './test/axe.ts'
 
@@ -12,12 +13,17 @@ function start(path: string) {
 
 const ANONYMOUS = { 'GET /api/me': { status: 401 }, 'GET /api/auth/providers': { status: 200, body: { google: false } } }
 
+let stopInstallWatch = () => {}
+
 beforeEach(() => {
   window.localStorage.clear()
+  stopInstallWatch = watchInstall()
 })
 
 afterEach(() => {
+  stopInstallWatch()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('entrar', () => {
@@ -176,6 +182,75 @@ describe('conta', () => {
   })
 })
 
+describe('app instalável', () => {
+  // O aviso que o Chrome dispara quando dá para instalar, com a função que abre a instalação
+  function offerInstall() {
+    const prompt = vi.fn(async () => {})
+    const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt })
+    window.dispatchEvent(event)
+    return { event, prompt }
+  }
+
+  it('no perfil, "Instalar o app" abre a instalação do navegador quando ele oferece', async () => {
+    const user = userEvent.setup()
+    mockApi({ 'GET /api/me': { status: 200, body: LIA } })
+    start('/perfil')
+    const { event, prompt } = offerInstall()
+    await user.click(await screen.findByRole('button', { name: 'Instalar o app' }))
+    expect(prompt).toHaveBeenCalledOnce()
+    // A faixa do próprio Chrome não aparece: a instalação fica só no perfil
+    expect(event.defaultPrevented).toBe(true)
+    expect(window.location.pathname).toBe('/perfil')
+  })
+
+  it('sem a instalação do navegador, leva ao passo a passo do aparelho', async () => {
+    const user = userEvent.setup()
+    mockApi({ 'GET /api/me': { status: 200, body: LIA } })
+    start('/perfil')
+    await user.click(await screen.findByRole('button', { name: 'Instalar o app' }))
+    expect(await screen.findByRole('heading', { name: 'Instalar no computador' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/perfil/instalar')
+  })
+
+  it('depois de instalado, o perfil não oferece instalar de novo', async () => {
+    mockApi({ 'GET /api/me': { status: 200, body: LIA } })
+    start('/perfil')
+    expect(await screen.findByRole('button', { name: 'Instalar o app' })).toBeInTheDocument()
+    act(() => {
+      window.dispatchEvent(new Event('appinstalled'))
+    })
+    expect(screen.queryByRole('button', { name: 'Instalar o app' })).not.toBeInTheDocument()
+  })
+
+  it('aberto pelo ícone da tela inicial, o perfil não mostra o botão', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(display-mode: standalone)',
+      addEventListener() {},
+      removeEventListener() {},
+    }))
+    stopInstallWatch()
+    stopInstallWatch = watchInstall()
+    mockApi({ 'GET /api/me': { status: 200, body: LIA } })
+    start('/perfil')
+    expect(await screen.findByRole('button', { name: 'Escuro' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Instalar o app' })).not.toBeInTheDocument()
+  })
+
+  it('sem internet, avisa e abre sozinho quando a conexão volta', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const api = mockApi({ 'GET /api/me': 'offline' })
+    start('/')
+    expect(await screen.findByRole('heading', { name: 'Sem internet' })).toBeInTheDocument()
+
+    api.set('GET /api/me', { status: 200, body: LIA })
+    online.mockReturnValue(true)
+    act(() => {
+      window.dispatchEvent(new Event('online'))
+    })
+    expect(await screen.findByRole('heading', { name: 'Oi, Lia!' })).toBeInTheDocument()
+  })
+})
+
 describe('acessibilidade das telas', () => {
   it.each([
     ['entrar', '/entrar', ANONYMOUS],
@@ -183,6 +258,7 @@ describe('acessibilidade das telas', () => {
     ['link', '/entrar/link#t=x', ANONYMOUS],
     ['perfil', '/perfil', { 'GET /api/me': { status: 200, body: LIA } }],
     ['nome', '/perfil/nome', { 'GET /api/me': { status: 200, body: LIA } }],
+    ['instalar', '/perfil/instalar', { 'GET /api/me': { status: 200, body: LIA } }],
     ['início', '/', { 'GET /api/me': { status: 200, body: LIA } }],
   ])('a tela %s não tem violações da WCAG 2.2 AA', async (_, path, routes) => {
     mockApi({ ...routes })

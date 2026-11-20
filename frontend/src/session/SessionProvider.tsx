@@ -26,8 +26,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const setUser = useCallback((user: User) => setSession({ status: 'authenticated', user }), [])
 
-  const retry = useCallback(() => {
-    setSession({ status: 'loading' })
+  const retry = useCallback((options?: { quiet?: boolean }) => {
+    if (!options?.quiet) setSession({ status: 'loading' })
     setAttempt((n) => n + 1)
   }, [])
 
