@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Racha",
+  "short_name": "Racha",
+  "description": "Divida a conta com os amigos e acerte pelo Pix, sem treta.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1e4c96",
+  "theme_color": "#f5eedf",
+  "categories": ["finance"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

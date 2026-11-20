@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { navigate, useLocation } from './router/router.ts'
 import { HomeScreen, NameScreen, ProfileScreen, UnavailableScreen } from './screens/AccountScreens.tsx'
+import { InstallScreen } from './screens/InstallScreen.tsx'
 import { EmailSentScreen, EmailSignInScreen, LinkLandingScreen, SignInScreen } from './screens/SignInScreens.tsx'
 import { redirectFor, normalizePath } from './routes.ts'
 import { useSession } from './session/context.ts'
@@ -32,6 +33,8 @@ function Routes() {
       return <ProfileScreen />
     case '/perfil/nome':
       return <NameScreen />
+    case '/perfil/instalar':
+      return <InstallScreen />
     default:
       return <HomeScreen />
   }

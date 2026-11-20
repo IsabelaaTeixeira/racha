@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { accountsApi, NAME_MAX_LENGTH } from '../api/accounts.ts'
 import { ApiError } from '../api/client.ts'
 import {
@@ -12,8 +12,11 @@ import {
   Label,
   LinkButton,
   Pill,
+  SmallButton,
   TextField,
 } from '../components/ui/index.ts'
+import { promptInstall, useInstall } from '../pwa/install.ts'
+import { useOnline } from '../pwa/online.ts'
 import { navigate } from '../router/router.ts'
 import { useSession } from '../session/context.ts'
 import type { ThemePreference } from '../theme/theme.ts'
@@ -100,11 +103,17 @@ export function ProfileScreen() {
   const user = useUser()
   const { signOut, signOutEverywhere } = useSession()
   const { preference, setPreference } = useTheme()
+  const install = useInstall()
   const id = useId()
   const [confirmAll, setConfirmAll] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const current = APPEARANCE.find((a) => a.value === preference) ?? APPEARANCE[0]
+
+  // O navegador abre a própria instalação; se ele não oferece, o passo a passo do aparelho
+  async function installApp() {
+    if (!(await promptInstall())) navigate('/perfil/instalar')
+  }
 
   async function leave(action: () => Promise<void>) {
     setBusy(true)
@@ -176,6 +185,19 @@ export function ProfileScreen() {
           ))}
         </div>
       </Card>
+      {!install.installed && (
+        <Card className="flex flex-col gap-2.5 px-3.5 pt-3 pb-3.5">
+          <span className="flex flex-col gap-0.5">
+            <span className="text-[15px] font-bold">Racha na tela inicial</span>
+            <span className="text-[13px] text-ink-2">
+              Instale para abrir o Racha como os outros apps, sem a barra do navegador.
+            </span>
+          </span>
+          <SmallButton className="self-start" onClick={installApp}>
+            Instalar o app
+          </SmallButton>
+        </Card>
+      )}
     </Screen>
   )
 }
@@ -194,12 +216,41 @@ export function HomeScreen() {
   )
 }
 
-// A API não respondeu ao abrir o app (sem internet, ou o servidor fora do ar)
-export function UnavailableScreen({ onRetry }: { onRetry: () => void }) {
+// A API não respondeu ao abrir o app. Sem internet, o app abre mesmo assim (o service worker
+// guarda as telas), avisa e tenta de novo sozinho, sem mostrar nenhum dado guardado (decisão
+// de 20/11/2026). Com internet, o Racha pode estar fora do ar.
+const AUTO_RETRY_INTERVAL = 15_000
+
+export function UnavailableScreen({ onRetry }: { onRetry: (options?: { quiet?: boolean }) => void }) {
+  const online = useOnline()
+
+  useEffect(() => {
+    const retryQuietly = () => onRetry({ quiet: true })
+    window.addEventListener('online', retryQuietly)
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine) retryQuietly()
+    }, AUTO_RETRY_INTERVAL)
+    return () => {
+      window.removeEventListener('online', retryQuietly)
+      window.clearInterval(timer)
+    }
+  }, [onRetry])
+
   return (
-    <Screen footer={<Button onClick={onRetry}>Tentar de novo</Button>}>
-      <Heading>Não deu pra abrir o Racha</Heading>
-      <HelpText>Confere a internet. Se ela estiver funcionando, o Racha pode estar fora do ar por uns minutos.</HelpText>
+    <Screen footer={<Button onClick={() => onRetry()}>Tentar de novo</Button>}>
+      {online ? (
+        <>
+          <Heading>Não deu pra abrir o Racha</Heading>
+          <HelpText>
+            Pode ser a internet daqui ou o Racha fora do ar por uns minutos. O app tenta de novo sozinho.
+          </HelpText>
+        </>
+      ) : (
+        <>
+          <Heading>Sem internet</Heading>
+          <HelpText>O Racha precisa de internet pra mostrar as contas. Quando a conexão voltar, ele abre sozinho.</HelpText>
+        </>
+      )}
     </Screen>
   )
 }

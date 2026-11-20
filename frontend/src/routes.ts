@@ -1,7 +1,7 @@
 import type { SessionState } from './session/context.ts'
 
 const SIGN_IN_PATHS = ['/entrar', '/entrar/email', '/entrar/email/enviado']
-const APP_PATHS = ['/', '/perfil', '/perfil/nome']
+const APP_PATHS = ['/', '/perfil', '/perfil/nome', '/perfil/instalar']
 
 // Para onde a pessoa deve ir, ou null se pode ficar onde está:
 // - quem não entrou só vê as telas de entrar;
