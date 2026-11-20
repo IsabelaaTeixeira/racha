@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
 import { watchInstall } from './pwa/install.ts'
+import { rememberPendingLogin } from './session/pendingLogin.ts'
 import { LIA, mockApi } from './test/api-mock.ts'
 import { axeViolations } from './test/axe.ts'
 
@@ -182,6 +183,92 @@ describe('conta', () => {
   })
 })
 
+describe('o código do e-mail', () => {
+  // Chega na tela "Olha o seu e-mail" pedindo o link, como a pessoa faria
+  async function requestLink(user: ReturnType<typeof userEvent.setup>) {
+    start('/entrar/email')
+    await user.type(await screen.findByRole('textbox', { name: 'Qual é o seu e-mail?' }), 'lia@exemplo.com')
+    await user.click(screen.getByRole('button', { name: 'Mandar o link' }))
+    return screen.findByRole('textbox', { name: 'Ou digite o código' })
+  }
+
+  it('entra com o código digitado, mesmo com espaço', async () => {
+    const user = userEvent.setup()
+    const api = mockApi({
+      ...ANONYMOUS,
+      'POST /api/auth/email/link': { status: 204 },
+      'POST /api/auth/email/code': { status: 200, body: { user: LIA, created: false } },
+    })
+    const field = await requestLink(user)
+    expect(window.localStorage.getItem('racha.pending-login')).toContain('lia@exemplo.com')
+
+    await user.type(field, '123 456')
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+
+    expect(await screen.findByRole('heading', { name: 'Oi, Lia!' })).toBeInTheDocument()
+    expect(api.calls.find((c) => c.path === '/api/auth/email/code')!.body).toEqual({
+      email: 'lia@exemplo.com',
+      code: '123456',
+    })
+    expect(window.localStorage.getItem('racha.pending-login')).toBeNull()
+  })
+
+  it('o campo aceita só números, e Entrar só libera com os 6 dígitos', async () => {
+    const user = userEvent.setup()
+    mockApi({ ...ANONYMOUS, 'POST /api/auth/email/link': { status: 204 } })
+    const field = await requestLink(user)
+    expect(field).toHaveAttribute('autocomplete', 'one-time-code')
+    expect(field).toHaveAttribute('inputmode', 'numeric')
+
+    await user.type(field, '12a34')
+    expect(field).toHaveValue('1234')
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeDisabled()
+    await user.type(field, '56')
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled()
+  })
+
+  it('código errado mostra a mensagem da API junto do campo', async () => {
+    const user = userEvent.setup()
+    mockApi({
+      ...ANONYMOUS,
+      'POST /api/auth/email/link': { status: 204 },
+      'POST /api/auth/email/code': { status: 400, body: { error: 'Esse código não confere ou já venceu.' } },
+    })
+    const field = await requestLink(user)
+    await user.type(field, '000000')
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esse código não confere ou já venceu.')
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('reaberto no meio do login, o app volta para o campo do código', async () => {
+    rememberPendingLogin('lia@exemplo.com')
+    mockApi({ ...ANONYMOUS })
+    start('/')
+    expect(await screen.findByRole('textbox', { name: 'Ou digite o código' })).toBeInTheDocument()
+    expect(screen.getByText('lia@exemplo.com')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/entrar/email/enviado')
+  })
+
+  it('um pedido vencido não é retomado', async () => {
+    rememberPendingLogin('lia@exemplo.com', Date.now() - 16 * 60 * 1000)
+    mockApi({ ...ANONYMOUS })
+    start('/')
+    expect(await screen.findByRole('button', { name: 'Receber link no e-mail' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/entrar')
+  })
+
+  it('"Usar outro e-mail" esquece o pedido', async () => {
+    const user = userEvent.setup()
+    mockApi({ ...ANONYMOUS, 'POST /api/auth/email/link': { status: 204 } })
+    await requestLink(user)
+    await user.click(screen.getByRole('button', { name: 'Usar outro e-mail' }))
+    expect(await screen.findByRole('textbox', { name: 'Qual é o seu e-mail?' })).toBeInTheDocument()
+    expect(window.localStorage.getItem('racha.pending-login')).toBeNull()
+  })
+})
+
 describe('app instalável', () => {
   // O aviso que o Chrome dispara quando dá para instalar, com a função que abre a instalação
   function offerInstall() {
@@ -256,11 +343,14 @@ describe('acessibilidade das telas', () => {
     ['entrar', '/entrar', ANONYMOUS],
     ['e-mail', '/entrar/email', ANONYMOUS],
     ['link', '/entrar/link#t=x', ANONYMOUS],
+    ['e-mail enviado, com o código', '/entrar/email/enviado', ANONYMOUS],
     ['perfil', '/perfil', { 'GET /api/me': { status: 200, body: LIA } }],
     ['nome', '/perfil/nome', { 'GET /api/me': { status: 200, body: LIA } }],
     ['instalar', '/perfil/instalar', { 'GET /api/me': { status: 200, body: LIA } }],
     ['início', '/', { 'GET /api/me': { status: 200, body: LIA } }],
   ])('a tela %s não tem violações da WCAG 2.2 AA', async (_, path, routes) => {
+    // A tela do e-mail enviado precisa de um pedido em andamento
+    if (path === '/entrar/email/enviado') rememberPendingLogin('lia@exemplo.com')
     mockApi({ ...routes })
     const { container } = start(path)
     await waitFor(() => expect(container.querySelector('h1')).not.toBeNull())

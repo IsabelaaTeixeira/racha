@@ -8,6 +8,8 @@ export const accountsApi = {
   providers: () => api<Providers>('/api/auth/providers'),
   requestLink: (email: string) => api<void>('/api/auth/email/link', { method: 'POST', body: { email } }),
   verifyLink: (token: string) => api<LoginResponse>('/api/auth/email/verify', { method: 'POST', body: { token } }),
+  verifyCode: (email: string, code: string) =>
+    api<LoginResponse>('/api/auth/email/code', { method: 'POST', body: { email, code } }),
   me: () => api<User>('/api/me'),
   updateName: (name: string) => api<User>('/api/me', { method: 'PATCH', body: { name } }),
   logout: () => api<void>('/api/auth/logout', { method: 'POST' }),
@@ -23,3 +25,10 @@ export function isEmail(value: string): boolean {
 }
 
 export const NAME_MAX_LENGTH = 60
+
+// O código de 6 dígitos do e-mail de login. A pessoa pode digitar com espaço ("123 456").
+export const LOGIN_CODE_LENGTH = 6
+
+export function codeDigits(value: string): string {
+  return value.replace(/\D/g, '')
+}
