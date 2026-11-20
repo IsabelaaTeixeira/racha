@@ -1,35 +1,47 @@
-import { useEffect, useState } from 'react'
-import { Chip, Heading, HelpText } from './components/ui/index.ts'
+import { useEffect } from 'react'
+import { navigate, useLocation } from './router/router.ts'
+import { HomeScreen, NameScreen, ProfileScreen, UnavailableScreen } from './screens/AccountScreens.tsx'
+import { EmailSentScreen, EmailSignInScreen, LinkLandingScreen, SignInScreen } from './screens/SignInScreens.tsx'
+import { redirectFor, normalizePath } from './routes.ts'
+import { useSession } from './session/context.ts'
+import { SessionProvider } from './session/SessionProvider.tsx'
 import { useTheme } from './theme/useTheme.ts'
 
-type ApiStatus = 'verificando' | 'online' | 'fora do ar'
-
-function App() {
-  const [apiStatus, setApiStatus] = useState<ApiStatus>('verificando')
-  useTheme()
+function Routes() {
+  const { session, retry } = useSession()
+  const path = normalizePath(useLocation().pathname)
+  const target = redirectFor(session, path)
 
   useEffect(() => {
-    // Cancela a requisição se o componente sair da tela antes da resposta
-    const controller = new AbortController()
-    fetch('/api/health', { signal: controller.signal })
-      .then((response) => setApiStatus(response.ok ? 'online' : 'fora do ar'))
-      .catch(() => {
-        if (!controller.signal.aborted) setApiStatus('fora do ar')
-      })
-    return () => controller.abort()
-  }, [])
+    if (target) navigate(target, { replace: true })
+  }, [target])
 
-  return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-5 text-ink">
-      <Heading>Racha</Heading>
-      <HelpText className="text-center">Divisão de despesas entre amigos. Em construção.</HelpText>
-      <p role="status" className="m-0">
-        <Chip variant={apiStatus === 'online' ? 'paid' : apiStatus === 'fora do ar' ? 'owing' : 'neutral'}>
-          API: {apiStatus}
-        </Chip>
-      </p>
-    </main>
-  )
+  if (session.status === 'loading' || target) return null
+  if (session.status === 'unavailable') return <UnavailableScreen onRetry={retry} />
+
+  switch (path) {
+    case '/entrar':
+      return <SignInScreen />
+    case '/entrar/email':
+      return <EmailSignInScreen />
+    case '/entrar/email/enviado':
+      return <EmailSentScreen />
+    case '/entrar/link':
+      return <LinkLandingScreen />
+    case '/perfil':
+      return <ProfileScreen />
+    case '/perfil/nome':
+      return <NameScreen />
+    default:
+      return <HomeScreen />
+  }
 }
 
-export default App
+export default function App() {
+  useTheme()
+  return (
+    <SessionProvider>
+      <Routes />
+    </SessionProvider>
+  )
+}

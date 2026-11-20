@@ -15,18 +15,22 @@ function isPreference(value: unknown): value is ThemePreference {
   return value === 'system' || value === 'light' || value === 'dark'
 }
 
+// Cópia em memória para quando o navegador bloqueia o armazenamento
+let memoryPreference: ThemePreference = 'system'
+
 // O armazenamento pode não existir ou lançar erro (aba anônima, cookies bloqueados):
-// nesses casos vale "seguir o celular", sem quebrar a página.
+// nesses casos vale a escolha feita nesta página, ou "seguir o celular", sem quebrar nada.
 export function readPreference(): ThemePreference {
   try {
     const value = window.localStorage.getItem(THEME_STORAGE_KEY)
     return isPreference(value) ? value : 'system'
   } catch {
-    return 'system'
+    return memoryPreference
   }
 }
 
 export function savePreference(preference: ThemePreference): void {
+  memoryPreference = preference
   try {
     if (preference === 'system') window.localStorage.removeItem(THEME_STORAGE_KEY)
     else window.localStorage.setItem(THEME_STORAGE_KEY, preference)

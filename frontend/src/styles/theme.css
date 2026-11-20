@@ -213,4 +213,10 @@
     outline: 3px solid var(--c-blue-stroke);
     outline-offset: 2px;
   }
+
+  /* O título recebe o foco a cada troca de tela (para o leitor de tela), mas não é um
+     controle: não precisa de contorno */
+  h1[tabindex='-1']:focus {
+    outline: none;
+  }
 }
