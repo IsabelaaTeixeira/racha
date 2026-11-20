@@ -101,4 +101,15 @@ public static class GroupEventTypes
 
     /// <summary>Alguém entrou pelo convite como pessoa nova ("Não estou na lista").</summary>
     public const string MemberJoined = "member_joined";
+
+    /// <summary>Alguém virou admin: por um admin, ou sozinho (automatic) quando o último admin saiu.</summary>
+    public const string AdminGranted = "admin_granted";
+    public const string AdminLeft = "admin_left";
+
+    /// <summary>Um admin tirou do racha uma pessoa com conta: ela perde o acesso, e o nome fica.</summary>
+    public const string MemberRemoved = "member_removed";
+
+    /// <summary>Um admin tirou do racha um nome sem conta: o nome sai da lista.</summary>
+    public const string MemberDeleted = "member_deleted";
+    public const string MemberLeft = "member_left";
 }
