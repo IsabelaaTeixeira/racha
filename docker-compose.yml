@@ -24,15 +24,28 @@ services:
       timeout: 5s
       retries: 10
 
-  api:
+  # Aplica as migrations do banco e sai. A API só sobe depois que ele termina sem erro.
+  migrate:
     profiles: [stack]
     build: ./backend
+    command: ["--migrate"]
     environment:
-      # Sem ASPNETCORE_ENVIRONMENT, a API roda como em produção (documentação desligada)
       ConnectionStrings__Racha: Host=db;Port=5432;Database=racha;Username=racha;Password=racha
     depends_on:
       db:
         condition: service_healthy
+
+  api:
+    profiles: [stack]
+    build: ./backend
+    environment:
+      # Sem ASPNETCORE_ENVIRONMENT, a API roda como em produção (documentação desligada e,
+      # até o serviço de e-mail ser escolhido, sem envio do link de login)
+      ConnectionStrings__Racha: Host=db;Port=5432;Database=racha;Username=racha;Password=racha
+      Accounts__PublicUrl: http://localhost:8080
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   web:
     profiles: [stack]

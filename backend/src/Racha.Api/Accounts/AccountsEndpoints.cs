@@ -1,0 +1,164 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Racha.Api.Data;
+using Racha.Api.Security;
+
+namespace Racha.Api.Accounts;
+
+/// <summary>As rotas do login (/api/auth) e da própria conta (/api/me).</summary>
+public static class AccountsEndpoints
+{
+    public const string LinkRateLimit = "login-link";
+    public const string VerifyRateLimit = "login-verify";
+
+    private const string InvalidEmail =
+        "Confere o e-mail: ele precisa de um @ e de um domínio, como voce@exemplo.com.";
+
+    private const string TooManyLinks =
+        "Você já pediu vários links. Espere uns minutos e tente de novo.";
+
+    private const string EmailUnavailable =
+        "O envio de e-mail ainda não está disponível.";
+
+    private const string InvalidLink =
+        "Esse link não vale mais: ele expira em 15 minutos e só funciona uma vez. Peça um novo.";
+
+    private const string InvalidName = "O nome precisa ter de 1 a 60 caracteres.";
+
+    public static RouteGroupBuilder MapAccounts(this RouteGroupBuilder api)
+    {
+        var auth = api.MapGroup("/auth").WithTags("auth");
+        auth.MapGet("/providers", (IOptions<GoogleOptions> google) => TypedResults.Ok(new ProvidersResponse(google.Value.IsConfigured)));
+        auth.MapGet("/google", GoogleLogin.Start);
+        auth.MapPost("/email/link", RequestLinkAsync).RequireRateLimiting(LinkRateLimit);
+        auth.MapPost("/email/verify", VerifyLinkAsync).RequireRateLimiting(VerifyRateLimit);
+        auth.MapPost("/logout", LogoutAsync);
+        auth.MapPost("/logout-all", LogoutAllAsync).RequireAuthorization();
+
+        var me = api.MapGroup("/me").WithTags("me").RequireAuthorization();
+        me.MapGet("/", GetMeAsync);
+        me.MapPatch("/", UpdateMeAsync);
+        return api;
+    }
+
+    private static async Task<Results<NoContent, JsonHttpResult<ErrorResponse>>> RequestLinkAsync(
+        LinkRequest request, LoginLinkService links, CancellationToken cancellationToken)
+    {
+        var email = LoginLinkService.NormalizeEmail(request.Email);
+        if (email is null)
+        {
+            return Error(StatusCodes.Status400BadRequest, InvalidEmail);
+        }
+        try
+        {
+            var result = await links.RequestAsync(email, cancellationToken);
+            return result == LinkRequestResult.Sent
+                ? TypedResults.NoContent()
+                : Error(StatusCodes.Status429TooManyRequests, TooManyLinks);
+        }
+        catch (EmailUnavailableException)
+        {
+            return Error(StatusCodes.Status503ServiceUnavailable, EmailUnavailable);
+        }
+    }
+
+    private static async Task<Results<Ok<LoginResponse>, JsonHttpResult<ErrorResponse>>> VerifyLinkAsync(
+        VerifyRequest request,
+        HttpContext context,
+        LoginLinkService links,
+        SessionService sessions,
+        SessionCookie cookie,
+        CancellationToken cancellationToken)
+    {
+        var login = await links.ConsumeAsync(request.Token, cancellationToken);
+        if (login is null)
+        {
+            return Error(StatusCodes.Status400BadRequest, InvalidLink);
+        }
+        // Um login novo sempre troca a sessão: a anterior deste aparelho, se houver, deixa de valer
+        if (context.User.SessionId() is { } previous)
+        {
+            await sessions.RevokeAsync(previous, cancellationToken);
+        }
+        var (session, token) = await sessions.CreateAsync(login.User.Id, cancellationToken);
+        cookie.Append(context.Response, token, session.ExpiresAt);
+        return TypedResults.Ok(new LoginResponse(UserResponse.From(login.User), login.Created));
+    }
+
+    private static async Task<NoContent> LogoutAsync(
+        HttpContext context, SessionService sessions, SessionCookie cookie, CancellationToken cancellationToken)
+    {
+        if (context.User.SessionId() is { } current)
+        {
+            await sessions.RevokeAsync(current, cancellationToken);
+        }
+        cookie.Delete(context.Response);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<NoContent> LogoutAllAsync(
+        HttpContext context, SessionService sessions, SessionCookie cookie, CancellationToken cancellationToken)
+    {
+        await sessions.RevokeAllAsync(context.User.UserId(), cancellationToken);
+        cookie.Delete(context.Response);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<Results<Ok<UserResponse>, UnauthorizedHttpResult>> GetMeAsync(
+        ClaimsPrincipal principal, RachaDbContext db, CancellationToken cancellationToken)
+    {
+        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == principal.UserId(), cancellationToken);
+        return user is null ? TypedResults.Unauthorized() : TypedResults.Ok(UserResponse.From(user));
+    }
+
+    private static async Task<Results<Ok<UserResponse>, JsonHttpResult<ErrorResponse>, UnauthorizedHttpResult>> UpdateMeAsync(
+        UpdateMeRequest request, ClaimsPrincipal principal, RachaDbContext db, CancellationToken cancellationToken)
+    {
+        var name = NormalizeName(request.Name);
+        if (name is null)
+        {
+            return Error(StatusCodes.Status400BadRequest, InvalidName);
+        }
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == principal.UserId(), cancellationToken);
+        if (user is null)
+        {
+            return TypedResults.Unauthorized();
+        }
+        user.Name = name;
+        await db.SaveChangesAsync(cancellationToken);
+        return TypedResults.Ok(UserResponse.From(user));
+    }
+
+    /// <summary>O nome sem espaços nas pontas, de 1 a 60 caracteres e sem caracteres de controle.</summary>
+    internal static string? NormalizeName(string? name)
+    {
+        var trimmed = name?.Trim();
+        if (string.IsNullOrEmpty(trimmed) || trimmed.Length > User.NameMaxLength || trimmed.Any(char.IsControl))
+        {
+            return null;
+        }
+        return trimmed;
+    }
+
+    private static JsonHttpResult<ErrorResponse> Error(int status, string message) =>
+        TypedResults.Json(new ErrorResponse(message), statusCode: status);
+}
+
+public sealed record LinkRequest(string? Email);
+
+public sealed record VerifyRequest(string? Token);
+
+public sealed record UpdateMeRequest(string? Name);
+
+/// <summary>Quais formas de entrar estão disponíveis (o Google, só com o cliente configurado).</summary>
+public sealed record ProvidersResponse(bool Google);
+
+public sealed record UserResponse(Guid Id, string Email, string? Name)
+{
+    public static UserResponse From(User user) => new(user.Id, user.Email, user.Name);
+}
+
+/// <summary>A conta que entrou e se ela acabou de ser criada (aí o site pede o nome).</summary>
+public sealed record LoginResponse(UserResponse User, bool Created);

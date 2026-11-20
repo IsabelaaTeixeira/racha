@@ -1,0 +1,48 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Racha.Api.Data;
+
+namespace Racha.Api.Accounts;
+
+/// <summary>
+/// Apaga de hora em hora as sessões e os links de login vencidos. Eles já não valem (a busca
+/// confere o vencimento); a limpeza só evita guardar o que não serve mais para nada.
+/// </summary>
+public sealed partial class ExpiredRecordsCleanup(
+    IServiceScopeFactory scopes,
+    TimeProvider time,
+    IOptions<AccountsOptions> options,
+    ILogger<ExpiredRecordsCleanup> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(options.Value.CleanupInterval, time);
+        do
+        {
+            try
+            {
+                await RunOnceAsync(stoppingToken);
+            }
+            // Um banco fora do ar não derruba a API: a limpeza tenta de novo na próxima hora
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                CleanupFailed(logger, error);
+            }
+        }
+        while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    /// <summary>Uma rodada da limpeza. Devolve quantas linhas foram apagadas.</summary>
+    public async Task<int> RunOnceAsync(CancellationToken cancellationToken)
+    {
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<RachaDbContext>();
+        var now = time.GetUtcNow();
+        var sessions = await db.Sessions.Where(s => s.ExpiresAt <= now).ExecuteDeleteAsync(cancellationToken);
+        var links = await db.LoginLinks.Where(l => l.ExpiresAt <= now).ExecuteDeleteAsync(cancellationToken);
+        return sessions + links;
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "A limpeza de sessões e links vencidos falhou")]
+    private static partial void CleanupFailed(ILogger logger, Exception error);
+}

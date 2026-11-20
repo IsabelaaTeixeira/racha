@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Racha.Api.Tests;
 
-public sealed class HealthTests(WebApplicationFactory<Program> fabrica)
+public sealed class HealthTests(WebApplicationFactory<Program> factory)
     : IClassFixture<WebApplicationFactory<Program>>
 {
     // Teste de integração: usa o Postgres de verdade. Em desenvolvimento, o do docker-compose
@@ -11,27 +11,27 @@ public sealed class HealthTests(WebApplicationFactory<Program> fabrica)
     [Fact]
     public async Task Health_com_banco_no_ar_responde_200()
     {
-        var cancelamento = TestContext.Current.CancellationToken;
-        using var cliente = fabrica.CreateClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = factory.CreateClient();
 
-        var resposta = await cliente.GetAsync(new Uri("/api/health", UriKind.Relative), cancelamento);
+        var response = await client.GetAsync(new Uri("/api/health", UriKind.Relative), cancellationToken);
 
-        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
-        Assert.Equal("""{"status":"ok","database":"ok"}""", await resposta.Content.ReadAsStringAsync(cancelamento));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("""{"status":"ok","database":"ok"}""", await response.Content.ReadAsStringAsync(cancellationToken));
     }
 
     [Fact]
     public async Task Health_com_banco_fora_do_ar_responde_503()
     {
-        var cancelamento = TestContext.Current.CancellationToken;
-        using var semBanco = fabrica.ComConexao(Ambiente.BancoInacessivel);
-        using var cliente = semBanco.CreateClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var noDatabase = factory.WithConnection(TestEnvironment.UnreachableDatabase);
+        using var client = noDatabase.CreateClient();
 
-        var resposta = await cliente.GetAsync(new Uri("/api/health", UriKind.Relative), cancelamento);
+        var response = await client.GetAsync(new Uri("/api/health", UriKind.Relative), cancellationToken);
 
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, resposta.StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Equal(
             """{"status":"error","database":"unreachable"}""",
-            await resposta.Content.ReadAsStringAsync(cancelamento));
+            await response.Content.ReadAsStringAsync(cancellationToken));
     }
 }

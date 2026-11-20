@@ -1,8 +1,24 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <!-- Segredos de desenvolvimento (ex.: o cliente do Google) ficam em ~/.microsoft/usersecrets,
+       fora do repositório, guardados com "dotnet user-secrets set". Em produção vêm do ambiente. -->
+  <PropertyGroup>
+    <UserSecretsId>c7a3cebb-a9a3-4548-a324-3a055ffdcbe5</UserSecretsId>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!-- Os testes enxergam o que é interno (ex.: a validação do nome) -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Racha.Api.Tests" />
   </ItemGroup>
 
   <!-- A configuração de desenvolvimento (com a senha do Postgres local) não vai para a imagem
