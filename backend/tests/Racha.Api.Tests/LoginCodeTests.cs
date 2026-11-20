@@ -130,6 +130,9 @@ public sealed class LoginCodeTests(TestDatabase database) : IClassFixture<TestDa
         const string email = "reenviou@exemplo.com";
         await client.PostAsJsonAsync(Routes.Link, new { email }, Cancellation);
         var older = app.Emails.LastCodeFor(email);
+        // O relógio dos testes fica parado: sem andar, os dois pedidos nasceriam no mesmo
+        // instante e nenhum seria o mais recente
+        app.Time.Advance(TimeSpan.FromMinutes(1));
         await client.PostAsJsonAsync(Routes.Link, new { email }, Cancellation);
         var newer = app.Emails.LastCodeFor(email);
         Assert.SkipWhen(older == newer, "Os dois pedidos sortearam o mesmo código (1 chance em 1 milhão)");
@@ -198,9 +201,11 @@ public sealed class LoginCodeTests(TestDatabase database) : IClassFixture<TestDa
         using var client = app.CreateApiClient();
         const string email = "dez@exemplo.com";
 
-        // Dois pedidos com 5 erros cada: 10 erros no dia
+        // Dois pedidos com 5 erros cada: 10 erros no dia. O relógio anda 1 minuto antes de cada
+        // pedido, para cada um ser o mais recente na sua vez
         for (var request = 0; request < 2; request++)
         {
+            app.Time.Advance(TimeSpan.FromMinutes(1));
             await client.PostAsJsonAsync(Routes.Link, new { email }, Cancellation);
             var code = app.Emails.LastCodeFor(email);
             for (var attempt = 0; attempt < 5; attempt++)
@@ -208,6 +213,7 @@ public sealed class LoginCodeTests(TestDatabase database) : IClassFixture<TestDa
                 await SendCode(client, email, WrongCode(code));
             }
         }
+        app.Time.Advance(TimeSpan.FromMinutes(1));
         await client.PostAsJsonAsync(Routes.Link, new { email }, Cancellation);
         var blocked = await SendCode(client, email, app.Emails.LastCodeFor(email));
         var link = await client.PostAsJsonAsync(Routes.Verify, new { token = app.Emails.LastTokenFor(email) }, Cancellation);
