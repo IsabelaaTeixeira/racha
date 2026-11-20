@@ -33,6 +33,21 @@ internal static class TestEnvironment
                     }));
         });
 
+    /// <summary>
+    /// Tenta subir a API, que precisa falhar, e devolve o motivo: as mensagens do erro e o que a
+    /// API registrou no log ao falhar. O erro que chega ao teste nem sempre traz o motivo:
+    /// quando a subida falha, a API descarta os seus serviços, e às vezes o WebApplicationFactory
+    /// ainda vai consultá-los depois disso e recebe "objeto descartado" no lugar do erro de
+    /// verdade. O log é escrito antes do descarte, então sempre traz o motivo.
+    /// </summary>
+    public static string StartupError(this WebApplicationFactory<Program> factory)
+    {
+        var logs = new Support.CapturingLoggerProvider();
+        using var watched = factory.WithWebHostBuilder(host => host.ConfigureLogging(logging => logging.AddProvider(logs)));
+        var error = Assert.ThrowsAny<Exception>(() => watched.CreateClient());
+        return string.Join(" | ", [Messages(error), .. logs.Messages]);
+    }
+
     /// <summary>As mensagens de um erro e de todos os erros que ele embrulha, numa linha só.</summary>
     public static string Messages(Exception error)
     {

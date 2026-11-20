@@ -278,9 +278,7 @@ public sealed class InviteTests(TestDatabase database) : IClassFixture<TestDatab
     {
         using var app = new RachaApp(database, environment: "Production", settings: new Dictionary<string, string?> { ["Groups:InviteKey"] = null });
 
-        var error = Assert.ThrowsAny<Exception>(() => app.CreateClient());
-
-        Assert.Contains("Groups__InviteKey", TestEnvironment.Messages(error), StringComparison.Ordinal);
+        Assert.Contains("Groups__InviteKey", app.StartupError(), StringComparison.Ordinal);
     }
 
     [Fact]
