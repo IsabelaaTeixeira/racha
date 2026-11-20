@@ -135,8 +135,6 @@ public sealed class SecurityTests(TestDatabase database) : IClassFixture<TestDat
     {
         using var app = new RachaApp(database, environment: "Production", settings: new Dictionary<string, string?> { ["Accounts:PublicUrl"] = null });
 
-        var error = Assert.ThrowsAny<Exception>(() => app.CreateClient());
-
-        Assert.Contains("Accounts__PublicUrl", TestEnvironment.Messages(error), StringComparison.Ordinal);
+        Assert.Contains("Accounts__PublicUrl", app.StartupError(), StringComparison.Ordinal);
     }
 }

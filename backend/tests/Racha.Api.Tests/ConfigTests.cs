@@ -37,9 +37,7 @@ public sealed class ConfigTests(WebApplicationFactory<Program> factory)
     {
         using var mistyped = factory.WithWebHostBuilder(host => host.UseEnvironment("prod"));
 
-        var error = Assert.ThrowsAny<Exception>(() => mistyped.CreateClient());
-
-        Assert.Contains("Ambiente desconhecido: 'prod'", TestEnvironment.Messages(error), StringComparison.Ordinal);
+        Assert.Contains("Ambiente desconhecido: 'prod'", mistyped.StartupError(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -47,8 +45,6 @@ public sealed class ConfigTests(WebApplicationFactory<Program> factory)
     {
         using var noConnection = factory.WithConnection("", "Production");
 
-        var error = Assert.ThrowsAny<Exception>(() => noConnection.CreateClient());
-
-        Assert.Contains("ConnectionStrings__Racha", TestEnvironment.Messages(error), StringComparison.Ordinal);
+        Assert.Contains("ConnectionStrings__Racha", noConnection.StartupError(), StringComparison.Ordinal);
     }
 }
