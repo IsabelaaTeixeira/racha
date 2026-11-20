@@ -1,3 +1,7 @@
 node_modules
 dist
 *.local
+
+# Arquivos de ambiente nunca entram na imagem, nem na etapa de build (o Vite lê .env no build)
+.env
+.env.*
