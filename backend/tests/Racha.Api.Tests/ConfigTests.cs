@@ -12,7 +12,9 @@ public sealed class ConfigTests(WebApplicationFactory<Program> factory)
     [Fact]
     public async Task Documentacao_disponivel_em_desenvolvimento()
     {
-        using var client = factory.CreateClient();
+        // A documentação não precisa de banco (e o teste não pode tocar no de desenvolvimento)
+        using var development = factory.WithConnection(TestEnvironment.UnreachableDatabase);
+        using var client = development.CreateClient();
 
         var response = await client.GetAsync(OpenApiDocument, TestContext.Current.CancellationToken);
 

@@ -15,4 +15,14 @@ internal static class TestHostSettings
     [ModuleInitializer]
     internal static void DisableConfigurationReload() =>
         Environment.SetEnvironmentVariable("DOTNET_hostBuilder__reloadConfigOnChange", "false");
+
+    /// <summary>
+    /// Em desenvolvimento, a API aplica as migrations ao subir. Uma API de teste que esquecesse de
+    /// apontar para um banco de teste aplicaria as migrations do ramo atual no banco de
+    /// desenvolvimento de quem roda os testes (aconteceu: o teste de saúde fazia isso). Desligado
+    /// aqui, vale para todas; os bancos de teste são migrados pelo <see cref="TestDatabase"/>.
+    /// </summary>
+    [ModuleInitializer]
+    internal static void DisableMigrateOnStartup() =>
+        Environment.SetEnvironmentVariable("Database__MigrateOnStartup", "false");
 }
