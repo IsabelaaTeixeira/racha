@@ -1,10 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { navigate, useLocation } from './router/router.ts'
 import { HomeScreen, NameScreen, ProfileScreen, UnavailableScreen } from './screens/AccountScreens.tsx'
 import { InstallScreen } from './screens/InstallScreen.tsx'
 import { EmailSentScreen, EmailSignInScreen, LinkLandingScreen, SignInScreen } from './screens/SignInScreens.tsx'
 import { redirectFor, normalizePath } from './routes.ts'
 import { useSession } from './session/context.ts'
+import { forgetPendingLogin, pendingLoginEmail } from './session/pendingLogin.ts'
 import { SessionProvider } from './session/SessionProvider.tsx'
 import { useTheme } from './theme/useTheme.ts'
 
@@ -16,6 +17,22 @@ function Routes() {
   useEffect(() => {
     if (target) navigate(target, { replace: true })
   }, [target])
+
+  // O app reabriu no meio de um login pelo e-mail (o iPhone pode fechar o app instalado
+  // enquanto a pessoa lê o e-mail): volta uma vez para o campo do código. Só na abertura,
+  // para quem voltar à tela de entrar de propósito (ex.: para usar o Google) poder ficar nela.
+  const [resumeEmail] = useState(pendingLoginEmail)
+  const resumeChecked = useRef(false)
+  useEffect(() => {
+    if (session.status === 'authenticated') forgetPendingLogin()
+    // Espera a sessão responder e o redirecionamento acima (ex.: de / para /entrar) acontecer
+    if (resumeChecked.current || !resumeEmail || target) return
+    if (session.status === 'loading' || session.status === 'unavailable') return
+    resumeChecked.current = true
+    if (session.status === 'anonymous' && path === '/entrar') {
+      navigate('/entrar/email/enviado', { replace: true, state: { email: resumeEmail } })
+    }
+  }, [resumeEmail, target, session.status, path])
 
   if (session.status === 'loading' || target) return null
   if (session.status === 'unavailable') return <UnavailableScreen onRetry={retry} />

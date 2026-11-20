@@ -1,9 +1,10 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { accountsApi, isEmail, type Providers } from '../api/accounts.ts'
+import { accountsApi, codeDigits, isEmail, LOGIN_CODE_LENGTH, type Providers } from '../api/accounts.ts'
 import { ApiError } from '../api/client.ts'
 import { Button, ErrorText, Explain, Heading, HelpText, Label, LinkButton, TextField } from '../components/ui/index.ts'
 import { navigate, useLocation } from '../router/router.ts'
 import { useSession } from '../session/context.ts'
+import { forgetPendingLogin, pendingLoginEmail, rememberPendingLogin } from '../session/pendingLogin.ts'
 import { BackHeader, Screen } from './Screen.tsx'
 
 const EMAIL_SHAPE_ERROR = 'Confere o e-mail: ele precisa de um @ e de um domínio, como voce@exemplo.com.'
@@ -73,6 +74,7 @@ export function EmailSignInScreen() {
     const normalized = email.trim().toLowerCase()
     try {
       await accountsApi.requestLink(normalized)
+      rememberPendingLogin(normalized)
       navigate('/entrar/email/enviado', { state: { email: normalized } })
     } catch (failure) {
       setError(messageOf(failure))
@@ -119,12 +121,23 @@ export function EmailSignInScreen() {
   )
 }
 
-// Olha o seu e-mail (telas 45 e 46 do protótipo)
+// Olha o seu e-mail (telas 45 e 46 do protótipo). O e-mail traz o link e um código de 6
+// dígitos (decisão de 20/11/2026): o código entra neste aparelho mesmo quando o e-mail foi lido
+// em outro, e no app instalado do iPhone, que não recebe o link (ele abre no Safari).
 export function EmailSentScreen() {
-  const email = emailFromState(useLocation().state)
+  const { setUser } = useSession()
+  const id = useId()
+  const { state } = useLocation()
+  // O e-mail vem da tela anterior ou, se o app foi fechado e reaberto, do pedido guardado
+  const [email] = useState(() => emailFromState(state) ?? pendingLoginEmail())
+  const [code, setCode] = useState('')
+  const [entering, setEntering] = useState(false)
+  const [codeError, setCodeError] = useState<string | null>(null)
   const [resent, setResent] = useState(false)
   const [resending, setResending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const digits = codeDigits(code)
+  const complete = digits.length === LOGIN_CODE_LENGTH
 
   // Sem o e-mail (ex.: a página foi aberta direto), volta para digitar
   useEffect(() => {
@@ -132,12 +145,29 @@ export function EmailSentScreen() {
   }, [email])
   if (!email) return null
 
+  async function enter(event: FormEvent) {
+    event.preventDefault()
+    if (!email || !complete || entering) return
+    setEntering(true)
+    setCodeError(null)
+    try {
+      const { user, created } = await accountsApi.verifyCode(email, digits)
+      forgetPendingLogin()
+      setUser(user)
+      navigate(created || !user.name ? '/perfil/nome' : '/', { replace: true })
+    } catch (failure) {
+      setCodeError(messageOf(failure))
+      setEntering(false)
+    }
+  }
+
   async function resend() {
     if (!email || resending) return
     setResending(true)
     setError(null)
     try {
       await accountsApi.requestLink(email)
+      rememberPendingLogin(email)
       setResent(true)
     } catch (failure) {
       setError(messageOf(failure))
@@ -146,25 +176,59 @@ export function EmailSentScreen() {
     }
   }
 
+  function useAnotherEmail() {
+    forgetPendingLogin()
+    navigate('/entrar/email', { state: { email } })
+  }
+
   return (
-    <Screen header={<BackHeader title="Entrar com e-mail" backTo="/entrar/email" backState={{ email }} />}>
-      <Heading>Olha o seu e-mail</Heading>
-      <HelpText>
-        Mandamos um link pra <strong>{email}</strong>. Ele vale por 15 minutos e só funciona uma vez.
-      </HelpText>
-      {import.meta.env.DEV && (
-        <Explain>No desenvolvimento, o e-mail não é mandado: o link aparece no terminal da API.</Explain>
-      )}
-      <div className="flex flex-wrap gap-5">
-        <LinkButton size="sm" onClick={resend} disabled={resending}>
-          {resent ? 'Reenviado!' : 'Não chegou? Reenviar'}
-        </LinkButton>
-        <LinkButton size="sm" onClick={() => navigate('/entrar/email', { state: { email } })}>
-          Usar outro e-mail
-        </LinkButton>
-      </div>
-      {error && <ErrorText role="alert">{error}</ErrorText>}
-    </Screen>
+    <form onSubmit={enter} noValidate>
+      <Screen
+        header={<BackHeader title="Entrar com e-mail" backTo="/entrar/email" backState={{ email }} />}
+        footer={
+          <Button type="submit" disabled={!complete || entering}>
+            Entrar
+          </Button>
+        }
+      >
+        <Heading>Olha o seu e-mail</Heading>
+        <HelpText>
+          Mandamos um link e um código pra <strong>{email}</strong>. Eles valem por 15 minutos e só funcionam uma vez.
+        </HelpText>
+        {import.meta.env.DEV && (
+          <Explain>No desenvolvimento, o e-mail não é mandado: o link e o código aparecem no terminal da API.</Explain>
+        )}
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-codigo`}>Ou digite o código</Label>
+          <TextField
+            id={`${id}-codigo`}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="123456"
+            maxLength={7}
+            className="tabular-nums"
+            value={code}
+            onChange={(event) => setCode(event.target.value.replace(/[^\d ]/g, ''))}
+            aria-invalid={codeError !== null}
+            aria-describedby={codeError ? `${id}-erro` : undefined}
+          />
+          {codeError && (
+            <ErrorText id={`${id}-erro`} role="alert">
+              {codeError}
+            </ErrorText>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-5">
+          <LinkButton size="sm" onClick={resend} disabled={resending}>
+            {resent ? 'Reenviado!' : 'Não chegou? Reenviar'}
+          </LinkButton>
+          <LinkButton size="sm" onClick={useAnotherEmail}>
+            Usar outro e-mail
+          </LinkButton>
+        </div>
+        {error && <ErrorText role="alert">{error}</ErrorText>}
+      </Screen>
+    </form>
   )
 }
 
@@ -188,6 +252,7 @@ export function LinkLandingScreen() {
     setError(null)
     try {
       const { user, created } = await accountsApi.verifyLink(token)
+      forgetPendingLogin()
       setUser(user)
       navigate(created || !user.name ? '/perfil/nome' : '/', { replace: true })
     } catch (failure) {
