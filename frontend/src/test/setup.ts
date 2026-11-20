@@ -6,3 +6,6 @@ import { afterEach } from 'vitest'
 afterEach(() => {
   cleanup()
 })
+
+// O jsdom não rola a página: sem isto, cada troca de tela escreveria um erro no terminal
+window.scrollTo = () => {}
