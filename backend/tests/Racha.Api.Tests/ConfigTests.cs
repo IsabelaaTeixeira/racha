@@ -4,49 +4,49 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Racha.Api.Tests;
 
-public sealed class ConfigTests(WebApplicationFactory<Program> fabrica)
+public sealed class ConfigTests(WebApplicationFactory<Program> factory)
     : IClassFixture<WebApplicationFactory<Program>>
 {
-    private static readonly Uri Documentacao = new("/api/openapi/v1.json", UriKind.Relative);
+    private static readonly Uri OpenApiDocument = new("/api/openapi/v1.json", UriKind.Relative);
 
     [Fact]
     public async Task Documentacao_disponivel_em_desenvolvimento()
     {
-        using var cliente = fabrica.CreateClient();
+        using var client = factory.CreateClient();
 
-        var resposta = await cliente.GetAsync(Documentacao, TestContext.Current.CancellationToken);
+        var response = await client.GetAsync(OpenApiDocument, TestContext.Current.CancellationToken);
 
-        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]
     public async Task Documentacao_desligada_em_producao()
     {
-        using var producao = fabrica.ComConexao(Ambiente.BancoInacessivel, "Production");
-        using var cliente = producao.CreateClient();
+        using var production = factory.WithConnection(TestEnvironment.UnreachableDatabase, "Production");
+        using var client = production.CreateClient();
 
-        var resposta = await cliente.GetAsync(Documentacao, TestContext.Current.CancellationToken);
+        var response = await client.GetAsync(OpenApiDocument, TestContext.Current.CancellationToken);
 
-        Assert.Equal(HttpStatusCode.NotFound, resposta.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
     public void Ambiente_desconhecido_impede_a_api_de_subir()
     {
-        using var digitadoErrado = fabrica.WithWebHostBuilder(host => host.UseEnvironment("prod"));
+        using var mistyped = factory.WithWebHostBuilder(host => host.UseEnvironment("prod"));
 
-        var erro = Assert.ThrowsAny<Exception>(() => digitadoErrado.CreateClient());
+        var error = Assert.ThrowsAny<Exception>(() => mistyped.CreateClient());
 
-        Assert.Contains("Ambiente desconhecido: 'prod'", Ambiente.Mensagens(erro), StringComparison.Ordinal);
+        Assert.Contains("Ambiente desconhecido: 'prod'", TestEnvironment.Messages(error), StringComparison.Ordinal);
     }
 
     [Fact]
     public void Sem_conexao_com_o_banco_a_api_nao_sobe()
     {
-        using var semConexao = fabrica.ComConexao("", "Production");
+        using var noConnection = factory.WithConnection("", "Production");
 
-        var erro = Assert.ThrowsAny<Exception>(() => semConexao.CreateClient());
+        var error = Assert.ThrowsAny<Exception>(() => noConnection.CreateClient());
 
-        Assert.Contains("ConnectionStrings__Racha", Ambiente.Mensagens(erro), StringComparison.Ordinal);
+        Assert.Contains("ConnectionStrings__Racha", TestEnvironment.Messages(error), StringComparison.Ordinal);
     }
 }

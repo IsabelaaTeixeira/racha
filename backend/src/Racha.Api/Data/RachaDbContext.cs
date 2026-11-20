@@ -1,9 +1,94 @@
+using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Racha.Api.Accounts;
 
 namespace Racha.Api.Data;
 
 /// <summary>
-/// O acesso ao banco pelo Entity Framework Core. As tabelas entram aqui a partir do M1
-/// (contas e sessões), cada uma com a sua migration.
+/// O acesso ao banco pelo Entity Framework Core. Cada mudança de tabela entra por uma
+/// migration (pasta Data/Migrations), gerada com "dotnet ef migrations add".
 /// </summary>
-public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : DbContext(options);
+public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : DbContext(options)
+{
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Session> Sessions => Set<Session>();
+    public DbSet<LoginLink> LoginLinks => Set<LoginLink>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<User>(user =>
+        {
+            user.Property(u => u.Email).HasMaxLength(User.EmailMaxLength);
+            user.Property(u => u.Name).HasMaxLength(User.NameMaxLength);
+            user.HasIndex(u => u.Email).IsUnique();
+            user.Property(u => u.GoogleSubject).HasMaxLength(255);
+            user.HasIndex(u => u.GoogleSubject).IsUnique();
+        });
+
+        modelBuilder.Entity<Session>(session =>
+        {
+            session.HasIndex(s => s.TokenHash).IsUnique();
+            session.HasIndex(s => s.ExpiresAt);
+            session.HasOne(s => s.User).WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<LoginLink>(link =>
+        {
+            link.Property(l => l.Email).HasMaxLength(User.EmailMaxLength);
+            link.HasIndex(l => l.TokenHash).IsUnique();
+            // Para contar quantos links um e-mail pediu nos últimos minutos
+            link.HasIndex(l => new { l.Email, l.CreatedAt });
+            link.HasIndex(l => l.ExpiresAt);
+        });
+
+        UseSnakeCaseNames(modelBuilder);
+    }
+
+    // Tabelas, colunas, chaves e índices em snake_case (users, created_at), o padrão do
+    // Postgres. Sem isso, o EF usaria os nomes do C# entre aspas ("CreatedAt").
+    private static void UseSnakeCaseNames(ModelBuilder modelBuilder)
+    {
+        foreach (var entity in modelBuilder.Model.GetEntityTypes())
+        {
+            entity.SetTableName(ToSnakeCase(entity.GetTableName()!));
+            foreach (var property in entity.GetProperties())
+            {
+                property.SetColumnName(ToSnakeCase(property.Name));
+            }
+            foreach (var key in entity.GetKeys())
+            {
+                key.SetName(ToSnakeCase(key.GetName()!));
+            }
+            foreach (var foreignKey in entity.GetForeignKeys())
+            {
+                foreignKey.SetConstraintName(ToSnakeCase(foreignKey.GetConstraintName()!));
+            }
+            foreach (var index in entity.GetIndexes())
+            {
+                index.SetDatabaseName(ToSnakeCase(index.GetDatabaseName()!));
+            }
+        }
+    }
+
+    internal static string ToSnakeCase(string name)
+    {
+        var result = new StringBuilder(name.Length + 8);
+        for (var i = 0; i < name.Length; i++)
+        {
+            var c = name[i];
+            if (char.IsUpper(c))
+            {
+                if (i > 0 && name[i - 1] != '_' && !char.IsUpper(name[i - 1]))
+                {
+                    result.Append('_');
+                }
+                result.Append(char.ToLowerInvariant(c));
+            }
+            else
+            {
+                result.Append(c);
+            }
+        }
+        return result.ToString();
+    }
+}

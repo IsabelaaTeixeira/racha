@@ -17,17 +17,17 @@ public static partial class HealthEndpoints
     }
 
     private static async Task<IResult> CheckAsync(
-        RachaDbContext db, ILoggerFactory logs, CancellationToken cancelamento)
+        RachaDbContext db, ILoggerFactory logs, CancellationToken cancellationToken)
     {
         try
         {
-            await db.Database.ExecuteSqlAsync($"SELECT 1", cancelamento);
+            await db.Database.ExecuteSqlAsync($"SELECT 1", cancellationToken);
             return TypedResults.Ok(new HealthResponse("ok", "ok"));
         }
         // Só as falhas de conexão com o banco. Qualquer outro erro continua sendo um erro da API.
-        catch (Exception erro) when (erro is DbException or TimeoutException or InvalidOperationException)
+        catch (Exception error) when (error is DbException or TimeoutException or InvalidOperationException)
         {
-            BancoInacessivel(logs.CreateLogger("Racha.Api.Health"), erro);
+            DatabaseUnreachable(logs.CreateLogger("Racha.Api.Health"), error);
             return TypedResults.Json(
                 new HealthResponse("error", "unreachable"),
                 statusCode: StatusCodes.Status503ServiceUnavailable);
@@ -35,7 +35,7 @@ public static partial class HealthEndpoints
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Health check: banco de dados inacessível")]
-    private static partial void BancoInacessivel(ILogger logger, Exception erro);
+    private static partial void DatabaseUnreachable(ILogger logger, Exception error);
 }
 
 /// <summary>Resposta do /api/health: "ok"/"ok", ou "error"/"unreachable" com o status 503.</summary>

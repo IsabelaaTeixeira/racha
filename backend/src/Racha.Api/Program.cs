@@ -2,8 +2,10 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using Racha.Api.Accounts;
 using Racha.Api.Data;
 using Racha.Api.Health;
+using Racha.Api.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,8 +13,8 @@ var builder = WebApplication.CreateBuilder(args);
 // um erro de digitação não ligue, sem ninguém perceber, o que é só de desenvolvimento.
 // A comparação diferencia maiúsculas porque, no Linux, "development" não carregaria o
 // appsettings.Development.json. Sem ASPNETCORE_ENVIRONMENT, o .NET assume Production, o mais seguro.
-string[] ambientes = [Environments.Development, Environments.Production];
-if (!ambientes.Contains(builder.Environment.EnvironmentName, StringComparer.Ordinal))
+string[] environments = [Environments.Development, Environments.Production];
+if (!environments.Contains(builder.Environment.EnvironmentName, StringComparer.Ordinal))
 {
     throw new InvalidOperationException(
         $"Ambiente desconhecido: '{builder.Environment.EnvironmentName}'. Use Development ou Production.");
@@ -26,14 +28,14 @@ builder.WebHost.ConfigureKestrel(kestrel => kestrel.AddServerHeader = false);
 builder.Services.AddOptions<DatabaseOptions>()
     .Bind(builder.Configuration.GetSection(DatabaseOptions.Section))
     .Validate(
-        banco => !string.IsNullOrWhiteSpace(banco.Racha),
+        database => !string.IsNullOrWhiteSpace(database.Racha),
         "Falta a conexão com o banco: defina ConnectionStrings__Racha.")
     .ValidateOnStart();
 
-builder.Services.AddDbContext<RachaDbContext>((servicos, opcoes) =>
+builder.Services.AddDbContext<RachaDbContext>((services, options) =>
 {
-    var banco = servicos.GetRequiredService<IOptions<DatabaseOptions>>().Value;
-    var conexao = new NpgsqlConnectionStringBuilder(banco.Racha)
+    var database = services.GetRequiredService<IOptions<DatabaseOptions>>().Value;
+    var connection = new NpgsqlConnectionStringBuilder(database.Racha)
     {
         // Com o padrão de 15 s, um banco inacessível prenderia cada requisição por muito tempo.
         Timeout = 5,
@@ -41,29 +43,50 @@ builder.Services.AddDbContext<RachaDbContext>((servicos, opcoes) =>
         // cuja biblioteca nem existe na imagem final.
         GssEncryptionMode = GssEncryptionMode.Disable,
     };
-    opcoes.UseNpgsql(conexao.ConnectionString);
+    options.UseNpgsql(connection.ConnectionString);
 });
 
-builder.Services.AddOpenApi(openApi => openApi.AddDocumentTransformer((documento, _, _) =>
+builder.Services.AddAccounts(builder.Configuration, builder.Environment);
+
+builder.Services.AddOpenApi(openApi => openApi.AddDocumentTransformer((document, _, _) =>
 {
-    documento.Info.Title = "Racha API";
-    documento.Info.Version = "0.1.0";
+    document.Info.Title = "Racha API";
+    document.Info.Version = "0.1.0";
     return Task.CompletedTask;
 }));
 
 // A API só é alcançada pelo Caddy, pela rede interna do Docker: a porta dela não é publicada.
 // Por isso é seguro aceitar os cabeçalhos X-Forwarded-* de qualquer origem. Sem eles, a API
 // veria o IP do Caddy no lugar do IP de quem acessou, e "http" no lugar de "https".
-builder.Services.Configure<ForwardedHeadersOptions>(opcoes =>
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
-    opcoes.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    opcoes.KnownIPNetworks.Clear();
-    opcoes.KnownProxies.Clear();
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
 });
 
 var app = builder.Build();
 
+// "dotnet Racha.Api.dll --migrate" só aplica as migrations do banco e sai. É o passo de
+// banco do deploy (e do docker compose), separado da API, que não muda tabelas sozinha.
+if (args.Contains("--migrate", StringComparer.Ordinal))
+{
+    await MigrateAsync(app);
+    return;
+}
+
+// No desenvolvimento, a API aplica as migrations ao subir, para o banco local acompanhar o
+// código sem um passo a mais.
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    await MigrateAsync(app);
+}
+
 app.UseForwardedHeaders();
+app.UseCsrfProtection();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 // A documentação da API só existe em desenvolvimento. Em produção ninguém precisa dela, e ela
 // mostraria a qualquer pessoa o mapa completo da API.
@@ -73,6 +96,17 @@ if (app.Environment.IsDevelopment())
 }
 
 // Tudo fica sob /api, o mesmo prefixo que o Caddy usa para encaminhar para cá.
-app.MapGroup("/api").MapHealth();
+var api = app.MapGroup("/api");
+api.MapHealth();
+api.MapAccounts();
 
 app.Run();
+
+static async Task MigrateAsync(WebApplication app)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<RachaDbContext>().Database.MigrateAsync();
+}
+
+/// <summary>Exposto para os testes de integração (WebApplicationFactory).</summary>
+public partial class Program;

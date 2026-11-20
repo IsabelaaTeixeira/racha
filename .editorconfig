@@ -24,3 +24,8 @@ dotnet_diagnostic.CA1707.severity = none
 
 [{Makefile,Caddyfile}]
 indent_style = tab
+
+# As migrations do banco são geradas pelo "dotnet ef" e ninguém edita à mão: os analisadores e
+# as regras de estilo não se aplicam a elas
+[backend/src/Racha.Api/Data/Migrations/**.cs]
+generated_code = true

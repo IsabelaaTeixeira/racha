@@ -19,15 +19,28 @@ services:
       timeout: 5s
       retries: 10
 
-  api:
+  # Aplica as migrations do banco e sai. A API nova só sobe depois que ele termina sem erro.
+  migrate:
     image: ghcr.io/${GHCR_OWNER:?defina GHCR_OWNER no .env}/racha-api:${IMAGE_TAG:-latest}
-    restart: unless-stopped
+    command: ["--migrate"]
     environment:
       ConnectionStrings__Racha: Host=db;Port=5432;Database=racha;Username=racha;Password=${POSTGRES_PASSWORD}
       ASPNETCORE_ENVIRONMENT: Production
     depends_on:
       db:
         condition: service_healthy
+
+  api:
+    image: ghcr.io/${GHCR_OWNER}/racha-api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__Racha: Host=db;Port=5432;Database=racha;Username=racha;Password=${POSTGRES_PASSWORD}
+      ASPNETCORE_ENVIRONMENT: Production
+      # O endereço do site, para montar o link do e-mail de login
+      Accounts__PublicUrl: https://${DOMAIN}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   web:
     image: ghcr.io/${GHCR_OWNER}/racha-web:${IMAGE_TAG:-latest}
