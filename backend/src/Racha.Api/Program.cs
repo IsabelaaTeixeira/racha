@@ -48,7 +48,7 @@ builder.Services.AddDbContext<RachaDbContext>((services, options) =>
 });
 
 builder.Services.AddAccounts(builder.Configuration, builder.Environment);
-builder.Services.AddScoped<GroupService>();
+builder.Services.AddGroups(builder.Environment);
 
 builder.Services.AddOpenApi(openApi => openApi.AddDocumentTransformer((document, _, _) =>
 {

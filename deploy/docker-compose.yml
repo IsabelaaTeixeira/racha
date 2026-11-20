@@ -38,6 +38,8 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       # O endereço do site, para montar o link do e-mail de login
       Accounts__PublicUrl: https://${DOMAIN}
+      # Chave dos links de convite: com ela, o banco guarda só o hash dos links
+      Groups__InviteKey: ${INVITE_KEY:?defina INVITE_KEY no .env}
     depends_on:
       migrate:
         condition: service_completed_successfully

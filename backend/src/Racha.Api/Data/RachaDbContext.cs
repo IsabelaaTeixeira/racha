@@ -59,6 +59,8 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
             group.Property(g => g.Name).HasMaxLength(Group.NameMaxLength);
             group.Property(g => g.Kind).HasConversion<string>().HasMaxLength(16);
             group.Property(g => g.Currency).HasMaxLength(3);
+            // Para achar o racha de um link de convite
+            group.HasIndex(g => g.InviteTokenHash).IsUnique();
             group.HasMany(g => g.Members).WithOne(m => m.Group).HasForeignKey(m => m.GroupId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -79,7 +81,8 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
         {
             entry.Property(e => e.Type).HasMaxLength(40);
             entry.Property(e => e.Data).HasColumnType("jsonb");
-            entry.HasIndex(e => new { e.GroupId, e.At });
+            entry.Property(e => e.Sequence).UseIdentityAlwaysColumn();
+            entry.HasIndex(e => new { e.GroupId, e.Sequence });
             entry.HasOne<Group>().WithMany().HasForeignKey(e => e.GroupId).OnDelete(DeleteBehavior.Cascade);
         });
 

@@ -28,6 +28,13 @@ public sealed class Group
     public string Currency { get; set; } = "BRL";
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>A versão do link de convite: gerar um link novo soma um, e o antigo para de valer.</summary>
+    public int InviteVersion { get; set; } = 1;
+
+    /// <summary>O hash do link de convite atual (o link em si não fica no banco; veja <see cref="InviteLinks"/>).</summary>
+    public byte[]? InviteTokenHash { get; set; }
+
     public List<Member> Members { get; } = [];
 }
 
@@ -62,6 +69,13 @@ public sealed class Member
 public sealed class GroupEvent
 {
     public Guid Id { get; set; }
+
+    /// <summary>
+    /// A ordem de gravação, contada pelo banco. É ela que ordena o histórico: duas mudanças no
+    /// mesmo milissegundo teriam a mesma hora, e a parte final do <see cref="Id"/> é sorteada.
+    /// </summary>
+    public long Sequence { get; set; }
+
     public Guid GroupId { get; set; }
     public DateTimeOffset At { get; set; }
 
@@ -80,4 +94,11 @@ public static class GroupEventTypes
     public const string Created = "created";
     public const string MemberAdded = "member_added";
     public const string MemberRenamed = "member_renamed";
+    public const string InviteRenewed = "invite_renewed";
+
+    /// <summary>Alguém entrou pelo convite e assumiu um nome que já estava no racha.</summary>
+    public const string MemberClaimed = "member_claimed";
+
+    /// <summary>Alguém entrou pelo convite como pessoa nova ("Não estou na lista").</summary>
+    public const string MemberJoined = "member_joined";
 }

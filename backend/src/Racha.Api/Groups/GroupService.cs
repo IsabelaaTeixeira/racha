@@ -17,11 +17,24 @@ public enum MemberChange
     NotYours,
 }
 
+public enum JoinOutcome
+{
+    Joined,
+    AlreadyMember,
+
+    /// <summary>O nome escolhido já foi assumido por outra pessoa (ou não está no racha).</summary>
+    Taken,
+    DuplicateName,
+    Full,
+}
+
+public sealed record JoinResult(JoinOutcome Outcome, Guid GroupId);
+
 /// <summary>
 /// As regras dos rachas e das pessoas deles. Toda mudança entra no histórico do racha, na
 /// mesma gravação que a mudança.
 /// </summary>
-public sealed class GroupService(RachaDbContext db, TimeProvider time)
+public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLinks invites)
 {
     private static readonly JsonSerializerOptions EventJson = new(JsonSerializerDefaults.Web);
 
@@ -41,6 +54,7 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time)
     {
         var now = time.GetUtcNow();
         var group = new Group { Id = Guid.CreateVersion7(now), Name = name, Kind = kind, CreatedAt = now };
+        group.InviteTokenHash = invites.Hash(group.Id, group.InviteVersion);
         var you = NewMember(group, creatorName, now);
         you.UserId = creator.Id;
         you.IsAdmin = true;
@@ -109,6 +123,95 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time)
         return await SaveOrDuplicateAsync(member, cancellationToken);
     }
 
+    /// <summary>O link de convite atual do racha (qualquer pessoa do racha pode copiar).</summary>
+    public async Task<Uri> InviteUrlAsync(Group group, CancellationToken cancellationToken)
+    {
+        // Um racha de antes do convite existir ganha o hash do link na primeira vez
+        if (group.InviteTokenHash is null)
+        {
+            group.InviteTokenHash = invites.Hash(group.Id, group.InviteVersion);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        return invites.Url(group.Id, group.InviteVersion);
+    }
+
+    /// <summary>Gera um link novo (só admin): o antigo para de valer, caso tenha vazado.</summary>
+    public async Task<Uri> RenewInviteAsync(Member admin, CancellationToken cancellationToken)
+    {
+        var group = admin.Group;
+        group.InviteVersion++;
+        group.InviteTokenHash = invites.Hash(group.Id, group.InviteVersion);
+        Record(group.Id, admin.Id, GroupEventTypes.InviteRenewed, new { }, time.GetUtcNow());
+        await db.SaveChangesAsync(cancellationToken);
+        return invites.Url(group.Id, group.InviteVersion);
+    }
+
+    /// <summary>O racha de um link de convite, com as pessoas, ou null se o link não vale.</summary>
+    public async Task<Group?> FindByInviteAsync(string? token, CancellationToken cancellationToken)
+    {
+        var hash = InviteLinks.HashOf(token);
+        if (hash is null)
+        {
+            return null;
+        }
+        return await db.Groups.Include(g => g.Members).SingleOrDefaultAsync(g => g.InviteTokenHash == hash, cancellationToken);
+    }
+
+    /// <summary>
+    /// Entra no racha pelo convite: assumindo um nome sem conta (na hora, sem aprovação, e com
+    /// registro no histórico, decisão de 20/11/2026) ou como pessoa nova, com o nome digitado.
+    /// </summary>
+    public async Task<JoinResult> JoinAsync(Group group, User user, Guid? memberId, string? newName, CancellationToken cancellationToken)
+    {
+        if (group.Members.Any(m => m.UserId == user.Id))
+        {
+            return new JoinResult(JoinOutcome.AlreadyMember, group.Id);
+        }
+        var now = time.GetUtcNow();
+
+        if (memberId is { } id)
+        {
+            // Assume o nome só se ninguém assumiu antes: duas pessoas escolhendo o mesmo nome ao
+            // mesmo tempo não ficam as duas com ele
+            int claimed;
+            try
+            {
+                claimed = await db.Members
+                    .Where(m => m.Id == id && m.GroupId == group.Id && m.UserId == null)
+                    .ExecuteUpdateAsync(set => set.SetProperty(m => m.UserId, user.Id).SetProperty(m => m.AddedAt, now), cancellationToken);
+            }
+            catch (Exception error) when (IsUniqueViolation(error))
+            {
+                // A mesma conta assumiu outro nome deste racha ao mesmo tempo (a trava do banco
+                // não deixa uma conta ser duas pessoas no mesmo racha)
+                return new JoinResult(JoinOutcome.AlreadyMember, group.Id);
+            }
+            if (claimed == 0)
+            {
+                return new JoinResult(JoinOutcome.Taken, group.Id);
+            }
+            var name = group.Members.Single(m => m.Id == id).Name;
+            Record(group.Id, id, GroupEventTypes.MemberClaimed, new { memberId = id, name, account = user.Name }, now);
+            await db.SaveChangesAsync(cancellationToken);
+            return new JoinResult(JoinOutcome.Joined, group.Id);
+        }
+
+        if (group.Members.Count >= Group.MaxMembers)
+        {
+            return new JoinResult(JoinOutcome.Full, group.Id);
+        }
+        if (group.Members.Any(m => m.NameKey == MemberNames.Key(newName!)))
+        {
+            return new JoinResult(JoinOutcome.DuplicateName, group.Id);
+        }
+        var member = NewMember(group, newName!, now);
+        member.UserId = user.Id;
+        db.Members.Add(member);
+        Record(group.Id, member.Id, GroupEventTypes.MemberJoined, new { memberId = member.Id, name = newName }, now);
+        var (result, _) = await SaveOrDuplicateAsync(member, cancellationToken);
+        return new JoinResult(result == MemberChange.Done ? JoinOutcome.Joined : JoinOutcome.DuplicateName, group.Id);
+    }
+
     private async Task<(MemberChange, Member?)> SaveOrDuplicateAsync(Member member, CancellationToken cancellationToken)
     {
         try
@@ -116,13 +219,16 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time)
             await db.SaveChangesAsync(cancellationToken);
             return (MemberChange.Done, member);
         }
-        catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (Exception error) when (IsUniqueViolation(error))
         {
             // Outra pessoa do racha usou o mesmo nome ao mesmo tempo
             db.ChangeTracker.Clear();
             return (MemberChange.DuplicateName, null);
         }
     }
+
+    private static bool IsUniqueViolation(Exception error) =>
+        (error as PostgresException ?? error.InnerException as PostgresException) is { SqlState: PostgresErrorCodes.UniqueViolation };
 
     private static Member NewMember(Group group, string name, DateTimeOffset now) => new()
     {

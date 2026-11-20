@@ -82,6 +82,10 @@ public static class SessionClaims
     public static Guid UserId(this ClaimsPrincipal user) =>
         Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!, CultureInfo.InvariantCulture);
 
+    /// <summary>A conta conectada, ou null numa rota aberta a quem não entrou (ex.: o convite).</summary>
+    public static Guid? OptionalUserId(this ClaimsPrincipal user) =>
+        Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), CultureInfo.InvariantCulture, out var id) ? id : null;
+
     public static Guid? SessionId(this ClaimsPrincipal user) =>
         Guid.TryParse(user.FindFirstValue(SessionAuthenticationHandler.SessionIdClaim), CultureInfo.InvariantCulture, out var id)
             ? id

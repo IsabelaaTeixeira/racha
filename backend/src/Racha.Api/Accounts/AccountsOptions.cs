@@ -33,6 +33,9 @@ public sealed class AccountsOptions
 
     public int VerifyRequestsPerIp { get; set; } = 30;
 
+    /// <summary>Quantas vezes um mesmo IP abre ou usa links de convite por janela.</summary>
+    public int InviteRequestsPerIp { get; set; } = 60;
+
     public TimeSpan IpWindow { get; set; } = TimeSpan.FromMinutes(15);
 
     /// <summary>De quanto em quanto tempo as sessões, os links e as tentativas vencidas são apagados.</summary>
