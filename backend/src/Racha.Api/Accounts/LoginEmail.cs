@@ -1,10 +1,36 @@
+using System.Globalization;
+
 namespace Racha.Api.Accounts;
 
-/// <summary>Quem manda o e-mail com o link de login.</summary>
+/// <summary>
+/// O e-mail de login: o link e o código de 6 dígitos do mesmo pedido. Um ou outro entra, e
+/// usar um invalida os dois. O código serve para entrar em outro aparelho que não o do e-mail
+/// e no app instalado do iPhone, que não recebe o link (ele sempre abre no Safari).
+/// </summary>
+public sealed record LoginEmail(string Recipient, Uri Link, string Code, TimeSpan Lifetime)
+{
+    /// <summary>
+    /// O código vai também no assunto (decisão de 20/11/2026): dá para ver na notificação sem
+    /// abrir o e-mail, sabendo que ele aparece também com o celular bloqueado.
+    /// </summary>
+    public string Subject => $"{Code} é o seu código do Racha";
+
+    public string Body => string.Create(CultureInfo.InvariantCulture, $"""
+        Oi!
+
+        Para entrar no Racha, toque no link abaixo ou digite o código {Code} no app.
+
+        {Link}
+
+        O link e o código valem por {(int)Lifetime.TotalMinutes} minutos e só funcionam uma vez. Se não foi você que pediu, é só ignorar este e-mail.
+        """);
+}
+
+/// <summary>Quem manda o e-mail de login.</summary>
 public interface ILoginEmailSender
 {
     /// <exception cref="EmailUnavailableException">Quando não há como mandar e-mail.</exception>
-    Task SendLoginLinkAsync(string recipient, Uri link, CancellationToken cancellationToken);
+    Task SendAsync(LoginEmail email, CancellationToken cancellationToken);
 }
 
 /// <summary>Não há serviço de e-mail configurado.</summary>
@@ -21,28 +47,28 @@ public sealed class EmailUnavailableException : Exception
 }
 
 /// <summary>
-/// Só no desenvolvimento: em vez de mandar o e-mail, escreve o link no terminal da API.
-/// Nunca é registrado em produção (há um teste que confere), porque o link é uma credencial
-/// e não pode ir para os logs.
+/// Só no desenvolvimento: em vez de mandar o e-mail, escreve o assunto (com o código) e o link
+/// no terminal da API. Nunca é registrado em produção (há um teste que confere), porque o link
+/// e o código são credenciais e não podem ir para os logs.
 /// </summary>
 public sealed partial class DevelopmentLoginEmailSender(ILogger<DevelopmentLoginEmailSender> logger) : ILoginEmailSender
 {
-    public Task SendLoginLinkAsync(string recipient, Uri link, CancellationToken cancellationToken)
+    public Task SendAsync(LoginEmail email, CancellationToken cancellationToken)
     {
-        LinkReady(logger, recipient, link);
+        LoginEmailReady(logger, email.Recipient, email.Subject, email.Link);
         return Task.CompletedTask;
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Link de login para {Recipient} (só em desenvolvimento): {Link}")]
-    private static partial void LinkReady(ILogger logger, string recipient, Uri link);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "E-mail de login para {Recipient} (só em desenvolvimento): \"{Subject}\" {Link}")]
+    private static partial void LoginEmailReady(ILogger logger, string recipient, string subject, Uri link);
 }
 
 /// <summary>
 /// Em produção, até o serviço de e-mail ser escolhido (na publicação): pedir um link
-/// responde que o envio está indisponível, sem escrever o link em lugar nenhum.
+/// responde que o envio está indisponível, sem escrever o link nem o código em lugar nenhum.
 /// </summary>
 public sealed class UnavailableLoginEmailSender : ILoginEmailSender
 {
-    public Task SendLoginLinkAsync(string recipient, Uri link, CancellationToken cancellationToken) =>
+    public Task SendAsync(LoginEmail email, CancellationToken cancellationToken) =>
         throw new EmailUnavailableException();
 }

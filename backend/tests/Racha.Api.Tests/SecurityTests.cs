@@ -101,7 +101,7 @@ public sealed class SecurityTests(TestDatabase database) : IClassFixture<TestDat
     }
 
     [Fact]
-    public async Task Em_producao_sem_servico_de_e_mail_o_pedido_responde_503_e_o_link_nao_vai_para_o_log()
+    public async Task Em_producao_sem_servico_de_e_mail_o_pedido_responde_503_e_nem_o_link_nem_o_codigo_vao_para_o_log()
     {
         await using var app = new RachaApp(database, environment: "Production", captureEmails: false);
         using var client = app.CreateApiClient(https: true);
@@ -112,12 +112,13 @@ public sealed class SecurityTests(TestDatabase database) : IClassFixture<TestDat
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.IsType<UnavailableLoginEmailSender>(app.Services.GetRequiredService<ILoginEmailSender>());
         Assert.DoesNotContain(app.Logs.Messages, m => m.Contains("/entrar/link", StringComparison.Ordinal) || m.Contains("#t=", StringComparison.Ordinal));
+        Assert.DoesNotContain(app.Logs.Messages, m => m.Contains("código", StringComparison.Ordinal));
         await using var db = database.CreateContext();
         Assert.False(await db.LoginLinks.AnyAsync(l => l.Email == "sem-email@exemplo.com", cancellationToken));
     }
 
     [Fact]
-    public async Task Em_desenvolvimento_o_link_aparece_no_terminal()
+    public async Task Em_desenvolvimento_o_link_e_o_codigo_aparecem_no_terminal()
     {
         await using var app = new RachaApp(database, captureEmails: false);
         using var client = app.CreateApiClient();
@@ -126,6 +127,7 @@ public sealed class SecurityTests(TestDatabase database) : IClassFixture<TestDat
 
         Assert.IsType<DevelopmentLoginEmailSender>(app.Services.GetRequiredService<ILoginEmailSender>());
         Assert.Contains(app.Logs.Messages, m => m.Contains("https://racha.teste/entrar/link#t=", StringComparison.Ordinal));
+        Assert.Contains(app.Logs.Messages, m => System.Text.RegularExpressions.Regex.IsMatch(m, @"\d{6} é o seu código do Racha"));
     }
 
     [Fact]

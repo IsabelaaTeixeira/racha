@@ -15,15 +15,29 @@ public enum LinkRequestResult
 /// <summary>O resultado de um link usado: a conta (criada agora ou já existente).</summary>
 public sealed record LoginResult(User User, bool Created);
 
+public enum CodeOutcome
+{
+    LoggedIn,
+    /// <summary>Errado, vencido, já usado, ou sem pedido pendente: a mesma resposta para tudo.</summary>
+    Invalid,
+    /// <summary>Tentativas erradas demais nas últimas 24 horas para este e-mail.</summary>
+    BlockedForToday,
+}
+
+/// <summary>O resultado de um código digitado; <see cref="Login"/> só quando entrou.</summary>
+public sealed record CodeResult(CodeOutcome Outcome, LoginResult? Login = null);
+
 /// <summary>
-/// O login pelo e-mail: manda um link de uso único e, quando a pessoa toca nele, entrega a
-/// conta daquele e-mail, criando-a se for a primeira vez.
+/// O login pelo e-mail: manda um link de uso único e um código de 6 dígitos e, quando a
+/// pessoa toca no link ou digita o código, entrega a conta daquele e-mail, criando-a se for
+/// a primeira vez.
 /// </summary>
 public sealed partial class LoginLinkService(
     RachaDbContext db,
     TimeProvider time,
     IOptions<AccountsOptions> options,
-    ILoginEmailSender emailSender)
+    ILoginEmailSender emailSender,
+    LoginCodes codes)
 {
     /// <summary>
     /// O e-mail em minúsculas e sem espaços nas pontas, ou null se não tiver cara de e-mail
@@ -57,11 +71,14 @@ public sealed partial class LoginLinkService(
         }
 
         var token = Tokens.Generate();
+        var code = LoginCodes.Generate();
+        var id = Guid.CreateVersion7(now);
         var link = new LoginLink
         {
-            Id = Guid.CreateVersion7(now),
+            Id = id,
             Email = email,
             TokenHash = Tokens.Hash(token)!,
+            CodeHash = codes.Hash(id, code),
             CreatedAt = now,
             ExpiresAt = now + settings.LoginLinkLifetime,
         };
@@ -73,11 +90,11 @@ public sealed partial class LoginLinkService(
         var url = new Uri(settings.PublicUrl!, $"/entrar/link#t={token}");
         try
         {
-            await emailSender.SendLoginLinkAsync(email, url, cancellationToken);
+            await emailSender.SendAsync(new LoginEmail(email, url, code, settings.LoginLinkLifetime), cancellationToken);
         }
         catch (EmailUnavailableException)
         {
-            // Um link que nunca foi mandado não fica valendo no banco
+            // Um pedido que nunca foi mandado não fica valendo no banco
             await db.LoginLinks.Where(l => l.Id == link.Id).ExecuteDeleteAsync(cancellationToken);
             throw;
         }
@@ -104,8 +121,65 @@ public sealed partial class LoginLinkService(
             return null;
         }
 
+        return await CompleteAsync(link, now, cancellationToken);
+    }
+
+    /// <summary>
+    /// Entra com o código de 6 dígitos do e-mail. Só o código do pedido mais recente e ainda
+    /// válido daquele e-mail vale. Cada código aguenta 5 tentativas, e cada e-mail, 10
+    /// tentativas erradas em 24 horas (decisões de 20/11/2026); o link continua valendo.
+    /// </summary>
+    public async Task<CodeResult> ConsumeCodeAsync(string email, string? code, CancellationToken cancellationToken)
+    {
+        var settings = options.Value;
+        var now = time.GetUtcNow();
+        var dayStart = now - TimeSpan.FromDays(1);
+        var failures = await db.LoginCodeFailures.CountAsync(f => f.Email == email && f.FailedAt > dayStart, cancellationToken);
+        if (failures >= settings.CodeFailuresPerDay)
+        {
+            return new CodeResult(CodeOutcome.BlockedForToday);
+        }
+
+        var digits = LoginCodes.Normalize(code);
+        var link = digits is null
+            ? null
+            : await db.LoginLinks.AsNoTracking()
+                .Where(l => l.Email == email && l.UsedAt == null && l.ExpiresAt > now)
+                .OrderByDescending(l => l.CreatedAt)
+                .FirstOrDefaultAsync(cancellationToken);
+        if (digits is null || link?.CodeHash is null)
+        {
+            return new CodeResult(CodeOutcome.Invalid);
+        }
+
+        // Gasta a tentativa antes de conferir: tentativas ao mesmo tempo não passam de 5
+        var reserved = await db.LoginLinks
+            .Where(l => l.Id == link.Id && l.CodeAttempts < settings.CodeAttemptsPerCode)
+            .ExecuteUpdateAsync(set => set.SetProperty(l => l.CodeAttempts, l => l.CodeAttempts + 1), cancellationToken);
+        if (reserved == 0)
+        {
+            return new CodeResult(CodeOutcome.Invalid);
+        }
+
+        if (!codes.Matches(link.Id, digits, link.CodeHash))
+        {
+            db.LoginCodeFailures.Add(new LoginCodeFailure { Id = Guid.CreateVersion7(now), Email = email, FailedAt = now });
+            await db.SaveChangesAsync(cancellationToken);
+            return new CodeResult(CodeOutcome.Invalid);
+        }
+
+        var login = await CompleteAsync(link, now, cancellationToken);
+        return login is null ? new CodeResult(CodeOutcome.Invalid) : new CodeResult(CodeOutcome.LoggedIn, login);
+    }
+
+    /// <summary>
+    /// O fim de um login pelo e-mail (link ou código): marca o pedido como usado, invalida os
+    /// outros pendentes do mesmo e-mail e entrega a conta, criando-a se for a primeira vez.
+    /// </summary>
+    private async Task<LoginResult?> CompleteAsync(LoginLink link, DateTimeOffset now, CancellationToken cancellationToken)
+    {
         // Marca como usado só se ninguém marcou antes: dois toques ao mesmo tempo no mesmo
-        // link não abrem duas sessões.
+        // link (ou o link e o código juntos) não abrem duas sessões.
         var claimed = await db.LoginLinks
             .Where(l => l.Id == link.Id && l.UsedAt == null)
             .ExecuteUpdateAsync(set => set.SetProperty(l => l.UsedAt, now), cancellationToken);

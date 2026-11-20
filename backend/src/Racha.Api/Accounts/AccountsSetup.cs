@@ -21,6 +21,7 @@ public static class AccountsSetup
         services.AddSingleton<SessionCookie>();
         services.AddScoped<SessionService>();
         services.AddScoped<LoginLinkService>();
+        services.AddSingleton<LoginCodes>();
 
         // O link no terminal existe só no desenvolvimento. Em produção, até o serviço de e-mail
         // ser escolhido, pedir um link responde que o envio está indisponível.

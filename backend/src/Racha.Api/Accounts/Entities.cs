@@ -39,15 +39,34 @@ public sealed class Session
 }
 
 /// <summary>
-/// Um link de login mandado por e-mail. Vale 15 minutos e uma vez só; o banco guarda só o
-/// hash do token, como nas sessões.
+/// Um pedido de login por e-mail: o link e o código de 6 dígitos mandados juntos. Vale 15
+/// minutos e uma vez só (o link ou o código); o banco guarda só o hash do token, como nas
+/// sessões, e o hash do código, com a chave de <see cref="LoginCodes"/>.
 /// </summary>
 public sealed class LoginLink
 {
     public Guid Id { get; set; }
     public required string Email { get; set; }
     public required byte[] TokenHash { get; set; }
+
+    /// <summary>Vazio só nos pedidos de antes do código existir.</summary>
+    public byte[]? CodeHash { get; set; }
+
+    /// <summary>Quantas vezes o código foi tentado. Na quinta tentativa errada, ele para de valer.</summary>
+    public int CodeAttempts { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset? UsedAt { get; set; }
+}
+
+/// <summary>
+/// Uma tentativa errada de código. Contadas por e-mail nas últimas 24 horas: na décima, o
+/// login por código daquele e-mail fica bloqueado até o dia seguinte (o link continua valendo).
+/// </summary>
+public sealed class LoginCodeFailure
+{
+    public Guid Id { get; set; }
+    public required string Email { get; set; }
+    public DateTimeOffset FailedAt { get; set; }
 }

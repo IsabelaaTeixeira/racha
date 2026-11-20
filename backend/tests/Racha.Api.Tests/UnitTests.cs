@@ -48,4 +48,41 @@ public sealed class UnitTests
     [InlineData("IX_Sessions_UserId", "ix_sessions_user_id")]
     public void Nomes_do_banco_ficam_em_snake_case(string name, string expected) =>
         Assert.Equal(expected, RachaDbContext.ToSnakeCase(name));
+
+    [Fact]
+    public void Cada_codigo_tem_6_digitos_e_pode_comecar_com_zero()
+    {
+        var codes = Enumerable.Range(0, 2000).Select(_ => LoginCodes.Generate()).ToList();
+        Assert.All(codes, code => Assert.Matches("^[0-9]{6}$", code));
+        Assert.Contains(codes, code => code.StartsWith('0'));
+    }
+
+    [Theory]
+    [InlineData("123456", "123456")]
+    [InlineData(" 123 456 ", "123456")]
+    [InlineData("123-456", "123456")]
+    [InlineData("012345", "012345")]
+    [InlineData("12345", null)]
+    [InlineData("1234567", null)]
+    [InlineData("12a456", null)]
+    [InlineData("١٢٣٤٥٦", null)]
+    [InlineData(null, null)]
+    public void O_codigo_digitado_perde_espacos_e_hifens_e_precisa_de_6_digitos(string? typed, string? expected)
+    {
+        Assert.Equal(expected, LoginCodes.Normalize(typed));
+    }
+
+    [Fact]
+    public void O_hash_do_codigo_depende_do_pedido_e_da_chave()
+    {
+        var codes = new LoginCodes();
+        var link = Guid.NewGuid();
+        var hash = codes.Hash(link, "123456");
+
+        Assert.True(codes.Matches(link, "123456", hash));
+        Assert.False(codes.Matches(link, "123457", hash));
+        Assert.False(codes.Matches(Guid.NewGuid(), "123456", hash));
+        // Outra instância da API (outra chave) não reconhece o código
+        Assert.False(new LoginCodes().Matches(link, "123456", hash));
+    }
 }

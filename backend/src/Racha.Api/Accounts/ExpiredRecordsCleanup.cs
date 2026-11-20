@@ -40,7 +40,10 @@ public sealed partial class ExpiredRecordsCleanup(
         var now = time.GetUtcNow();
         var sessions = await db.Sessions.Where(s => s.ExpiresAt <= now).ExecuteDeleteAsync(cancellationToken);
         var links = await db.LoginLinks.Where(l => l.ExpiresAt <= now).ExecuteDeleteAsync(cancellationToken);
-        return sessions + links;
+        // As tentativas erradas de código só contam por 24 horas
+        var dayStart = now - TimeSpan.FromDays(1);
+        var failures = await db.LoginCodeFailures.Where(f => f.FailedAt <= dayStart).ExecuteDeleteAsync(cancellationToken);
+        return sessions + links + failures;
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "A limpeza de sessões e links vencidos falhou")]

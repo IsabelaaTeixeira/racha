@@ -19,8 +19,9 @@ public sealed class LoginLinkTests(TestDatabase database) : IClassFixture<TestDa
         var response = await client.PostAsJsonAsync(Routes.Link, new { email = "  Lia@Exemplo.com " }, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        var (recipient, link) = Assert.Single(app.Emails.Sent);
-        Assert.Equal("lia@exemplo.com", recipient);
+        var sent = Assert.Single(app.Emails.Sent);
+        var link = sent.Link;
+        Assert.Equal("lia@exemplo.com", sent.Recipient);
         Assert.Equal("https://racha.teste/entrar/link", link.GetLeftPart(UriPartial.Path));
         Assert.Empty(link.Query);
         Assert.StartsWith("#t=", link.Fragment, StringComparison.Ordinal);

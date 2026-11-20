@@ -25,6 +25,14 @@ public static class AccountsEndpoints
     private const string InvalidLink =
         "Esse link não vale mais: ele expira em 15 minutos e só funciona uma vez. Peça um novo.";
 
+    // A mesma resposta para código errado, vencido, já usado ou sem pedido: ela não revela se
+    // alguém pediu login para aquele e-mail
+    private const string InvalidCode =
+        "Esse código não confere ou já venceu. Confira o e-mail mais recente ou peça um novo.";
+
+    private const string CodeBlocked =
+        "Muitas tentativas com código hoje. Entre pelo link do e-mail ou tente de novo amanhã.";
+
     private const string InvalidName = "O nome precisa ter de 1 a 60 caracteres.";
 
     public static RouteGroupBuilder MapAccounts(this RouteGroupBuilder api)
@@ -34,6 +42,7 @@ public static class AccountsEndpoints
         auth.MapGet("/google", GoogleLogin.Start);
         auth.MapPost("/email/link", RequestLinkAsync).RequireRateLimiting(LinkRateLimit);
         auth.MapPost("/email/verify", VerifyLinkAsync).RequireRateLimiting(VerifyRateLimit);
+        auth.MapPost("/email/code", VerifyCodeAsync).RequireRateLimiting(VerifyRateLimit);
         auth.MapPost("/logout", LogoutAsync);
         auth.MapPost("/logout-all", LogoutAllAsync).RequireAuthorization();
 
@@ -77,6 +86,34 @@ public static class AccountsEndpoints
         {
             return Error(StatusCodes.Status400BadRequest, InvalidLink);
         }
+        return await OpenSessionAsync(login, context, sessions, cookie, cancellationToken);
+    }
+
+    private static async Task<Results<Ok<LoginResponse>, JsonHttpResult<ErrorResponse>>> VerifyCodeAsync(
+        CodeRequest request,
+        HttpContext context,
+        LoginLinkService links,
+        SessionService sessions,
+        SessionCookie cookie,
+        CancellationToken cancellationToken)
+    {
+        var email = LoginLinkService.NormalizeEmail(request.Email);
+        if (email is null)
+        {
+            return Error(StatusCodes.Status400BadRequest, InvalidEmail);
+        }
+        var result = await links.ConsumeCodeAsync(email, request.Code, cancellationToken);
+        return result switch
+        {
+            { Outcome: CodeOutcome.LoggedIn, Login: { } login } => await OpenSessionAsync(login, context, sessions, cookie, cancellationToken),
+            { Outcome: CodeOutcome.BlockedForToday } => Error(StatusCodes.Status429TooManyRequests, CodeBlocked),
+            _ => Error(StatusCodes.Status400BadRequest, InvalidCode),
+        };
+    }
+
+    private static async Task<Results<Ok<LoginResponse>, JsonHttpResult<ErrorResponse>>> OpenSessionAsync(
+        LoginResult login, HttpContext context, SessionService sessions, SessionCookie cookie, CancellationToken cancellationToken)
+    {
         // Um login novo sempre troca a sessão: a anterior deste aparelho, se houver, deixa de valer
         if (context.User.SessionId() is { } previous)
         {
@@ -149,6 +186,8 @@ public static class AccountsEndpoints
 public sealed record LinkRequest(string? Email);
 
 public sealed record VerifyRequest(string? Token);
+
+public sealed record CodeRequest(string? Email, string? Code);
 
 public sealed record UpdateMeRequest(string? Name);
 

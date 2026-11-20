@@ -13,6 +13,7 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
     public DbSet<User> Users => Set<User>();
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<LoginLink> LoginLinks => Set<LoginLink>();
+    public DbSet<LoginCodeFailure> LoginCodeFailures => Set<LoginCodeFailure>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -39,6 +40,14 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
             // Para contar quantos links um e-mail pediu nos últimos minutos
             link.HasIndex(l => new { l.Email, l.CreatedAt });
             link.HasIndex(l => l.ExpiresAt);
+        });
+
+        modelBuilder.Entity<LoginCodeFailure>(failure =>
+        {
+            failure.Property(f => f.Email).HasMaxLength(User.EmailMaxLength);
+            // Para contar as tentativas erradas de um e-mail nas últimas 24 horas
+            failure.HasIndex(f => new { f.Email, f.FailedAt });
+            failure.HasIndex(f => f.FailedAt);
         });
 
         UseSnakeCaseNames(modelBuilder);
