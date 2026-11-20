@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest'
+import type { Group, HistoryEntry } from '../api/groups.ts'
+import { dayLabel, describeEvent } from './history.ts'
+
+const GROUP: Group = {
+  id: 'g',
+  name: 'Bar do Zé',
+  kind: 'quick',
+  createdAt: '2026-11-20T21:00:00Z',
+  you: 'lia',
+  members: [
+    { id: 'lia', name: 'Lia', hasAccount: true, isAdmin: true },
+    { id: 'bia', name: 'Bia', hasAccount: true, isAdmin: false },
+    { id: 'ana', name: 'Ana', hasAccount: false, isAdmin: false },
+  ],
+}
+
+const entry = (actorId: string | null, type: string, data: Record<string, unknown> = {}): HistoryEntry => ({
+  id: 'e',
+  at: '2026-11-20T21:00:00Z',
+  actorId,
+  type,
+  data,
+})
+
+describe('o texto de cada linha do histórico', () => {
+  it.each([
+    [entry('lia', 'created'), 'Você criou o racha.'],
+    [entry('bia', 'created'), 'Bia criou o racha.'],
+    [entry('bia', 'member_added', { name: 'Carla' }), 'Bia adicionou Carla.'],
+    [entry('lia', 'member_renamed', { memberId: 'ana', from: 'Anna', to: 'Ana' }), 'Você corrigiu o nome de Anna para Ana.'],
+    [entry('lia', 'member_renamed', { memberId: 'lia', from: 'Lia', to: 'Lia M.' }), 'Você mudou o seu nome no racha para Lia M.'],
+    [entry('bia', 'member_renamed', { memberId: 'bia', from: 'Beatriz', to: 'Bia' }), 'Beatriz mudou o nome no racha para Bia.'],
+    [entry('saiu', 'member_added', { name: 'Carla' }), 'Alguém adicionou Carla.'],
+  ])('%#: %s', (event, text) => {
+    expect(describeEvent(event, GROUP)).toBe(text)
+  })
+
+  it('um tipo que o site ainda não conhece fica de fora', () => {
+    expect(describeEvent(entry('lia', 'algo_novo'), GROUP)).toBeNull()
+  })
+})
+
+describe('o dia de cada linha', () => {
+  const now = new Date(2026, 10, 20, 22, 0)
+  it('hoje, ontem e depois a data', () => {
+    expect(dayLabel(new Date(2026, 10, 20, 0, 5).toISOString(), now)).toBe('hoje')
+    expect(dayLabel(new Date(2026, 10, 19, 23, 59).toISOString(), now)).toBe('ontem')
+    expect(dayLabel(new Date(2026, 10, 3, 12, 0).toISOString(), now)).toBe('03/11')
+  })
+})

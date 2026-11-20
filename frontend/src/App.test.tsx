@@ -4,13 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
 import { watchInstall } from './pwa/install.ts'
 import { rememberPendingLogin } from './session/pendingLogin.ts'
-import { LIA, mockApi } from './test/api-mock.ts'
+import { BAR, BAR_HISTORY, LIA, mockApi, SUMMARIES } from './test/api-mock.ts'
 import { axeViolations } from './test/axe.ts'
 
 function start(path: string) {
   window.history.replaceState(null, '', path)
   return render(<App />)
 }
+
+const HOME = 'E aí, quem vai rachar hoje?'
 
 const ANONYMOUS = { 'GET /api/me': { status: 401 }, 'GET /api/auth/providers': { status: 200, body: { google: false } } }
 
@@ -115,7 +117,7 @@ describe('o link do e-mail', () => {
 
     await user.type(await screen.findByRole('textbox', { name: 'Como você quer aparecer nos rachas?' }), ' Lia ')
     await user.click(screen.getByRole('button', { name: 'Continuar' }))
-    expect(await screen.findByRole('heading', { name: 'Oi, Lia!' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: HOME })).toBeInTheDocument()
     expect(api.calls.find((c) => c.method === 'PATCH')!.body).toEqual({ name: 'Lia' })
   })
 
@@ -179,7 +181,7 @@ describe('conta', () => {
     expect(await screen.findByRole('heading', { name: 'Não deu pra abrir o Racha' })).toBeInTheDocument()
     api.set('GET /api/me', { status: 200, body: LIA })
     await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
-    expect(await screen.findByRole('heading', { name: 'Oi, Lia!' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: HOME })).toBeInTheDocument()
   })
 })
 
@@ -205,7 +207,7 @@ describe('o código do e-mail', () => {
     await user.type(field, '123 456')
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
 
-    expect(await screen.findByRole('heading', { name: 'Oi, Lia!' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: HOME })).toBeInTheDocument()
     expect(api.calls.find((c) => c.path === '/api/auth/email/code')!.body).toEqual({
       email: 'lia@exemplo.com',
       code: '123456',
@@ -334,7 +336,149 @@ describe('app instalável', () => {
     act(() => {
       window.dispatchEvent(new Event('online'))
     })
-    expect(await screen.findByRole('heading', { name: 'Oi, Lia!' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: HOME })).toBeInTheDocument()
+  })
+})
+
+// Com a Lia conectada e o racha Bar do Zé
+const SIGNED_IN = {
+  'GET /api/me': { status: 200, body: LIA },
+  [`GET /api/groups/${BAR.id}`]: { status: 200, body: BAR },
+  [`GET /api/groups/${BAR.id}/history`]: { status: 200, body: BAR_HISTORY },
+}
+
+describe('rachas', () => {
+  it('o início lista os rachas abertos e abre cada um', async () => {
+    const user = userEvent.setup()
+    mockApi({ ...SIGNED_IN, 'GET /api/groups': { status: 200, body: SUMMARIES } })
+    start('/')
+    expect(await screen.findByRole('heading', { name: HOME })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Viagem de fim de ano/ })).toHaveTextContent('3 pessoas · 0 despesas')
+    await user.click(screen.getByRole('button', { name: /Bar do Zé/ }))
+    expect(await screen.findByRole('heading', { name: 'Bar do Zé' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe(`/rachas/${BAR.id}`)
+  })
+
+  it('sem rachas, o início convida a começar um', async () => {
+    mockApi({ 'GET /api/me': { status: 200, body: LIA }, 'GET /api/groups': { status: 200, body: [] } })
+    start('/')
+    expect(await screen.findByText('Nenhum racha aberto. Bora começar um?')).toBeInTheDocument()
+  })
+
+  it('cria um racha rápido em dois passos: o nome e quem tá na mesa', async () => {
+    const user = userEvent.setup()
+    const api = mockApi({
+      ...SIGNED_IN,
+      'GET /api/groups': { status: 200, body: [] },
+      'POST /api/groups': { status: 201, body: BAR },
+    })
+    start('/')
+    await user.click(await screen.findByRole('button', { name: /Racha rápido/ }))
+    expect(screen.getByText('PASSO 1 DE 2')).toBeInTheDocument()
+    const continuar = screen.getByRole('button', { name: 'Continuar' })
+    expect(continuar).toBeDisabled()
+    await user.type(screen.getByRole('textbox', { name: 'Onde é o rolê?' }), '  Bar do Zé ')
+    await user.click(continuar)
+
+    expect(await screen.findByRole('heading', { name: 'Quem tá na mesa?' })).toHaveFocus()
+    const criar = screen.getByRole('button', { name: 'Criar racha' })
+    expect(criar).toBeDisabled()
+    const field = screen.getByRole('textbox', { name: 'Nome de quem vai entrar no racha' })
+    await user.type(field, 'Ana{Enter}')
+    await user.type(field, 'Bruno')
+    await user.click(screen.getByRole('button', { name: 'Adicionar' }))
+    await user.click(screen.getByRole('button', { name: 'Tirar Bruno do racha' }))
+    await user.type(field, ' ana {Enter}')
+    expect(screen.getByRole('alert')).toHaveTextContent('ana já está na lista.')
+    await user.clear(field)
+    await user.type(field, 'lia{Enter}')
+    expect(screen.getByRole('alert')).toHaveTextContent('lia é o seu nome no racha.')
+
+    await user.click(criar)
+    expect(await screen.findByRole('heading', { name: 'Bar do Zé' })).toBeInTheDocument()
+    expect(api.calls.find((c) => c.method === 'POST' && c.path === '/api/groups')!.body).toEqual({
+      name: 'Bar do Zé',
+      kind: 'quick',
+      people: ['Ana'],
+    })
+    expect(window.location.pathname).toBe(`/rachas/${BAR.id}`)
+  })
+
+  it('o racha fixo pergunta do jeito dele e volta ao passo anterior sem perder o nome', async () => {
+    const user = userEvent.setup()
+    mockApi({ 'GET /api/me': { status: 200, body: LIA } })
+    start('/novo/fixo')
+    await user.type(await screen.findByRole('textbox', { name: 'Qual é o racha?' }), 'Viagem')
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    expect(await screen.findByRole('heading', { name: 'Quem tá no racha?' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Voltar' }))
+    expect(screen.getByRole('textbox', { name: 'Qual é o racha?' })).toHaveValue('Viagem')
+  })
+
+  it('as abas trocam pelo teclado e o endereço acompanha', async () => {
+    const user = userEvent.setup()
+    mockApi({ ...SIGNED_IN })
+    start(`/rachas/${BAR.id}`)
+    expect(await screen.findByText('Nenhuma conta ainda.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'Pessoas' }))
+    expect(window.location.pathname).toBe(`/rachas/${BAR.id}/pessoas`)
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('tab', { name: 'Histórico' })).toHaveFocus()
+    expect(window.location.pathname).toBe(`/rachas/${BAR.id}/historico`)
+    expect(await screen.findByText('Você criou o racha.')).toBeInTheDocument()
+    expect(screen.getByText('Você corrigiu o nome de Dieog para Diego.')).toBeInTheDocument()
+  })
+
+  it('na aba Pessoas, mostra quem tem conta e acrescenta e corrige nomes', async () => {
+    const user = userEvent.setup()
+    const carla = { id: 'm-carla', name: 'Carla', hasAccount: false, isAdmin: false }
+    const api = mockApi({
+      ...SIGNED_IN,
+      [`POST /api/groups/${BAR.id}/members`]: { status: 201, body: carla },
+      [`PATCH /api/groups/${BAR.id}/members/m-ana`]: { status: 200, body: { ...BAR.members[1], name: 'Ana Paula' } },
+    })
+    start(`/rachas/${BAR.id}/pessoas`)
+
+    const lia = (await screen.findByText('Lia')).closest('li')!
+    expect(lia).toHaveTextContent('admin')
+    expect(lia).toHaveTextContent('você')
+    expect(screen.getByText('Ana').closest('li')).toHaveTextContent('sem conta')
+
+    await user.type(screen.getByRole('textbox', { name: 'Chegou mais alguém?' }), 'Carla{Enter}')
+    expect(await screen.findByText('Carla')).toBeInTheDocument()
+    expect(api.calls.find((c) => c.method === 'POST')!.body).toEqual({ name: 'Carla' })
+
+    await user.type(screen.getByRole('textbox', { name: 'Chegou mais alguém?' }), 'diego{Enter}')
+    expect(screen.getByRole('alert')).toHaveTextContent('Já tem diego no racha.')
+
+    expect(screen.getByRole('button', { name: 'Mudar o seu nome no racha' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Corrigir o nome de Ana' }))
+    const field = screen.getByRole('textbox', { name: 'O nome de Ana' })
+    expect(field).toHaveFocus()
+    await user.clear(field)
+    await user.type(field, 'Ana Paula{Enter}')
+    expect(await screen.findByText('Ana Paula')).toBeInTheDocument()
+    expect(api.calls.find((c) => c.method === 'PATCH')!.body).toEqual({ name: 'Ana Paula' })
+    // Ao salvar, o foco volta para o lápis da mesma pessoa
+    expect(screen.getByRole('button', { name: 'Corrigir o nome de Ana Paula' })).toHaveFocus()
+  })
+
+  it('um racha que não existe (ou de outra pessoa) mostra o aviso e volta ao início', async () => {
+    const user = userEvent.setup()
+    const missing = '0193f0b2-0000-7000-8000-00000000dead'
+    mockApi({
+      'GET /api/me': { status: 200, body: LIA },
+      'GET /api/groups': { status: 200, body: [] },
+      [`GET /api/groups/${missing}`]: { status: 404, body: { error: 'Esse racha não existe ou você não está nele.' } },
+    })
+    start(`/rachas/${missing}`)
+    expect(await screen.findByRole('heading', { name: 'Não deu pra abrir o racha' })).toBeInTheDocument()
+    expect(screen.getByText('Esse racha não existe ou você não está nele.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Voltar ao início' }))
+    // O título da tela é a pergunta, e é para ele que o foco vai (o "Racha" do topo é a marca)
+    const home = await screen.findByRole('heading', { name: HOME, level: 1 })
+    await waitFor(() => expect(home).toHaveFocus())
   })
 })
 
@@ -347,7 +491,11 @@ describe('acessibilidade das telas', () => {
     ['perfil', '/perfil', { 'GET /api/me': { status: 200, body: LIA } }],
     ['nome', '/perfil/nome', { 'GET /api/me': { status: 200, body: LIA } }],
     ['instalar', '/perfil/instalar', { 'GET /api/me': { status: 200, body: LIA } }],
-    ['início', '/', { 'GET /api/me': { status: 200, body: LIA } }],
+    ['início', '/', { 'GET /api/me': { status: 200, body: LIA }, 'GET /api/groups': { status: 200, body: SUMMARIES } }],
+    ['racha novo', '/novo/rapido', { 'GET /api/me': { status: 200, body: LIA } }],
+    ['racha: resumo', `/rachas/${BAR.id}`, SIGNED_IN],
+    ['racha: pessoas', `/rachas/${BAR.id}/pessoas`, SIGNED_IN],
+    ['racha: histórico', `/rachas/${BAR.id}/historico`, SIGNED_IN],
   ])('a tela %s não tem violações da WCAG 2.2 AA', async (_, path, routes) => {
     // A tela do e-mail enviado precisa de um pedido em andamento
     if (path === '/entrar/email/enviado') rememberPendingLogin('lia@exemplo.com')

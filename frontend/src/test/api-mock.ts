@@ -34,3 +34,33 @@ export function mockApi(routes: Record<string, Route>) {
 }
 
 export const LIA = { id: '0193f0b2-0000-7000-8000-000000000001', email: 'lia@exemplo.com', name: 'Lia' }
+
+// O racha Bar do Zé, da Lia, com a Ana e o Diego (que já teve o nome corrigido)
+export const BAR = {
+  id: '0193f0b2-0000-7000-8000-0000000000b1',
+  name: 'Bar do Zé',
+  kind: 'quick' as const,
+  createdAt: new Date().toISOString(),
+  you: 'm-lia',
+  members: [
+    { id: 'm-lia', name: 'Lia', hasAccount: true, isAdmin: true },
+    { id: 'm-ana', name: 'Ana', hasAccount: false, isAdmin: false },
+    { id: 'm-diego', name: 'Diego', hasAccount: false, isAdmin: false },
+  ],
+}
+
+export const BAR_HISTORY = [
+  {
+    id: 'e2',
+    at: new Date().toISOString(),
+    actorId: 'm-lia',
+    type: 'member_renamed',
+    data: { memberId: 'm-diego', from: 'Dieog', to: 'Diego' },
+  },
+  { id: 'e1', at: new Date().toISOString(), actorId: 'm-lia', type: 'created', data: { people: ['Ana', 'Dieog'] } },
+]
+
+export const SUMMARIES = [
+  { id: BAR.id, name: 'Bar do Zé', kind: 'quick', people: 3 },
+  { id: '0193f0b2-0000-7000-8000-0000000000f1', name: 'Viagem de fim de ano', kind: 'ongoing', people: 3 },
+]

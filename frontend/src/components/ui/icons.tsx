@@ -49,6 +49,16 @@ export function CloseIcon(props: IconProps) {
   )
 }
 
+// Lápis: corrigir um nome (aba Pessoas do racha)
+export function PencilIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M16 3.5l4.5 4.5L8 20.5H3.5V16z" />
+      <path d="M13.5 6l4.5 4.5" />
+    </Icon>
+  )
+}
+
 export function CheckIcon(props: IconProps) {
   return (
     <Icon {...props}>
