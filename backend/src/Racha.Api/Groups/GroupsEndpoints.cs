@@ -26,6 +26,11 @@ public static class GroupsEndpoints
     private const string InvalidInvite = "Esse convite não vale mais. Peça o link novo pra quem está no racha.";
     private const string Taken = "Esse nome já foi escolhido por outra pessoa. Escolha outro ou entre como pessoa nova.";
     private const string ChooseSomeone = "Escolha o seu nome na lista ou entre como pessoa nova.";
+    private const string OnlyAdmins = "Só quem administra o racha pode fazer isso.";
+    private const string NoAccountAdmin = "Só quem tem conta pode ser admin.";
+    private const string AdminsStay = "Um admin não tira outro admin. Cada admin deixa a função por conta própria.";
+    private const string LastAdmin = "Só você é admin. Para deixar a função, torne outra pessoa admin antes.";
+    private const string NotYourself = "Para sair do racha, use “Sair do racha”, na engrenagem.";
 
     private static readonly string Full = $"O racha pode ter até {Group.MaxMembers} pessoas.";
 
@@ -42,6 +47,11 @@ public static class GroupsEndpoints
         groups.MapPatch("/{groupId:guid}/members/{memberId:guid}", RenameMemberAsync);
         groups.MapGet("/{groupId:guid}/invite", InviteAsync);
         groups.MapPost("/{groupId:guid}/invite", RenewInviteAsync);
+        groups.MapPost("/{groupId:guid}/members/{memberId:guid}/admin", GrantAdminAsync);
+        groups.MapDelete("/{groupId:guid}/members/{memberId:guid}/admin", LeaveAdminAsync);
+        groups.MapDelete("/{groupId:guid}/members/{memberId:guid}", RemoveMemberAsync);
+        groups.MapPost("/{groupId:guid}/leave", LeaveAsync);
+        groups.MapDelete("/{groupId:guid}", DeleteAsync);
 
         // A página do convite abre também para quem ainda não entrou: ela mostra o nome do
         // racha e os nomes sem conta, para a pessoa escolher o dela antes de entrar
@@ -50,6 +60,70 @@ public static class GroupsEndpoints
         invites.MapPost("/{token}/join", JoinAsync).RequireAuthorization();
         return api;
     }
+
+    private static async Task<Results<NoContent, JsonHttpResult<ErrorResponse>>> GrantAdminAsync(
+        Guid groupId, Guid memberId, ClaimsPrincipal principal, GroupService service, CancellationToken cancellationToken)
+    {
+        var you = await service.FindMembershipAsync(groupId, principal.UserId(), cancellationToken);
+        return you is null
+            ? Error(StatusCodes.Status404NotFound, NotFound)
+            : Outcome(await service.GrantAdminAsync(you, memberId, cancellationToken));
+    }
+
+    // Deixar de ser admin: só a própria pessoa (ninguém tira a função de outra)
+    private static async Task<Results<NoContent, JsonHttpResult<ErrorResponse>>> LeaveAdminAsync(
+        Guid groupId, Guid memberId, ClaimsPrincipal principal, GroupService service, CancellationToken cancellationToken)
+    {
+        var you = await service.FindMembershipAsync(groupId, principal.UserId(), cancellationToken);
+        if (you is null)
+        {
+            return Error(StatusCodes.Status404NotFound, NotFound);
+        }
+        return memberId != you.Id
+            ? Error(StatusCodes.Status403Forbidden, AdminsStay)
+            : Outcome(await service.LeaveAdminAsync(you, cancellationToken));
+    }
+
+    private static async Task<Results<NoContent, JsonHttpResult<ErrorResponse>>> RemoveMemberAsync(
+        Guid groupId, Guid memberId, ClaimsPrincipal principal, GroupService service, CancellationToken cancellationToken)
+    {
+        var you = await service.FindMembershipAsync(groupId, principal.UserId(), cancellationToken);
+        return you is null
+            ? Error(StatusCodes.Status404NotFound, NotFound)
+            : Outcome(await service.RemoveMemberAsync(you, memberId, cancellationToken));
+    }
+
+    private static async Task<Results<NoContent, JsonHttpResult<ErrorResponse>>> LeaveAsync(
+        Guid groupId, ClaimsPrincipal principal, GroupService service, CancellationToken cancellationToken)
+    {
+        var you = await service.FindMembershipAsync(groupId, principal.UserId(), cancellationToken);
+        if (you is null)
+        {
+            return Error(StatusCodes.Status404NotFound, NotFound);
+        }
+        await service.LeaveAsync(you, cancellationToken);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<Results<NoContent, JsonHttpResult<ErrorResponse>>> DeleteAsync(
+        Guid groupId, ClaimsPrincipal principal, GroupService service, CancellationToken cancellationToken)
+    {
+        var you = await service.FindMembershipAsync(groupId, principal.UserId(), cancellationToken);
+        return you is null
+            ? Error(StatusCodes.Status404NotFound, NotFound)
+            : Outcome(await service.DeleteAsync(you, cancellationToken));
+    }
+
+    private static Results<NoContent, JsonHttpResult<ErrorResponse>> Outcome(AdminChange change) => change switch
+    {
+        AdminChange.Done => TypedResults.NoContent(),
+        AdminChange.NotFound => Error(StatusCodes.Status404NotFound, PersonNotFound),
+        AdminChange.NotAdmin => Error(StatusCodes.Status403Forbidden, OnlyAdmins),
+        AdminChange.NoAccount => Error(StatusCodes.Status409Conflict, NoAccountAdmin),
+        AdminChange.OtherAdmin => Error(StatusCodes.Status403Forbidden, AdminsStay),
+        AdminChange.Yourself => Error(StatusCodes.Status409Conflict, NotYourself),
+        _ => Error(StatusCodes.Status409Conflict, LastAdmin),
+    };
 
     private static async Task<Results<Ok<InviteResponse>, JsonHttpResult<ErrorResponse>>> InviteAsync(
         Guid groupId, ClaimsPrincipal principal, GroupService service, CancellationToken cancellationToken)

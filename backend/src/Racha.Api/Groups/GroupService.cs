@@ -30,6 +30,27 @@ public enum JoinOutcome
 
 public sealed record JoinResult(JoinOutcome Outcome, Guid GroupId);
 
+public enum AdminChange
+{
+    Done,
+    NotFound,
+
+    /// <summary>Quem pede não é admin.</summary>
+    NotAdmin,
+
+    /// <summary>Só quem tem conta pode ser admin.</summary>
+    NoAccount,
+
+    /// <summary>Um admin não tira outro admin (decisão de 20/11/2026).</summary>
+    OtherAdmin,
+
+    /// <summary>Tirar a si mesmo: para isso existe "Sair do racha".</summary>
+    Yourself,
+
+    /// <summary>O racha ficaria sem admin.</summary>
+    LastAdmin,
+}
+
 /// <summary>
 /// As regras dos rachas e das pessoas deles. Toda mudança entra no histórico do racha, na
 /// mesma gravação que a mudança.
@@ -193,6 +214,7 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
             var name = group.Members.Single(m => m.Id == id).Name;
             Record(group.Id, id, GroupEventTypes.MemberClaimed, new { memberId = id, name, account = user.Name }, now);
             await db.SaveChangesAsync(cancellationToken);
+            await MakeAdminIfNoneAsync(group, id, name, now, cancellationToken);
             return new JoinResult(JoinOutcome.Joined, group.Id);
         }
 
@@ -209,7 +231,161 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
         db.Members.Add(member);
         Record(group.Id, member.Id, GroupEventTypes.MemberJoined, new { memberId = member.Id, name = newName }, now);
         var (result, _) = await SaveOrDuplicateAsync(member, cancellationToken);
-        return new JoinResult(result == MemberChange.Done ? JoinOutcome.Joined : JoinOutcome.DuplicateName, group.Id);
+        if (result != MemberChange.Done)
+        {
+            return new JoinResult(JoinOutcome.DuplicateName, group.Id);
+        }
+        await MakeAdminIfNoneAsync(group, member.Id, member.Name, now, cancellationToken);
+        return new JoinResult(JoinOutcome.Joined, group.Id);
+    }
+
+    /// <summary>Um admin torna admin outra pessoa com conta (dividir a função, ou passar, se depois deixar).</summary>
+    public async Task<AdminChange> GrantAdminAsync(Member actor, Guid memberId, CancellationToken cancellationToken)
+    {
+        if (!actor.IsAdmin)
+        {
+            return AdminChange.NotAdmin;
+        }
+        var member = await db.Members.SingleOrDefaultAsync(m => m.Id == memberId && m.GroupId == actor.GroupId, cancellationToken);
+        if (member is null)
+        {
+            return AdminChange.NotFound;
+        }
+        if (member.UserId is null)
+        {
+            return AdminChange.NoAccount;
+        }
+        if (member.IsAdmin)
+        {
+            return AdminChange.Done;
+        }
+        member.IsAdmin = true;
+        Record(actor.GroupId, actor.Id, GroupEventTypes.AdminGranted, new { memberId = member.Id, name = member.Name }, time.GetUtcNow());
+        await db.SaveChangesAsync(cancellationToken);
+        return AdminChange.Done;
+    }
+
+    /// <summary>
+    /// Um admin deixa a função, desde que sobre outro admin. Ninguém tira a função de outra
+    /// pessoa: cada admin deixa por conta própria (decisão de 20/11/2026).
+    /// </summary>
+    public async Task<AdminChange> LeaveAdminAsync(Member actor, CancellationToken cancellationToken)
+    {
+        if (!actor.IsAdmin)
+        {
+            return AdminChange.Done;
+        }
+        if (!await db.Members.AnyAsync(m => m.GroupId == actor.GroupId && m.Id != actor.Id && m.IsAdmin && m.UserId != null, cancellationToken))
+        {
+            return AdminChange.LastAdmin;
+        }
+        actor.IsAdmin = false;
+        Record(actor.GroupId, actor.Id, GroupEventTypes.AdminLeft, new { memberId = actor.Id }, time.GetUtcNow());
+        await db.SaveChangesAsync(cancellationToken);
+        return AdminChange.Done;
+    }
+
+    /// <summary>
+    /// Um admin tira alguém do racha (decisão de 20/11/2026). Quem tem conta perde o acesso, e o
+    /// nome (com o que deve ou tem a receber) fica no racha, sem conta: é também o jeito de
+    /// desfazer quando alguém assume o nome errado pelo convite. Um nome sem conta sai da lista.
+    /// </summary>
+    public async Task<AdminChange> RemoveMemberAsync(Member actor, Guid memberId, CancellationToken cancellationToken)
+    {
+        if (!actor.IsAdmin)
+        {
+            return AdminChange.NotAdmin;
+        }
+        if (memberId == actor.Id)
+        {
+            return AdminChange.Yourself;
+        }
+        var member = await db.Members.Include(m => m.User).SingleOrDefaultAsync(m => m.Id == memberId && m.GroupId == actor.GroupId, cancellationToken);
+        if (member is null)
+        {
+            return AdminChange.NotFound;
+        }
+        if (member.IsAdmin)
+        {
+            return AdminChange.OtherAdmin;
+        }
+
+        var now = time.GetUtcNow();
+        if (member.UserId is not null)
+        {
+            Record(actor.GroupId, actor.Id, GroupEventTypes.MemberRemoved, new { memberId = member.Id, name = member.Name, account = member.User?.Name }, now);
+            member.UserId = null;
+            member.User = null;
+        }
+        else
+        {
+            // No M2 ainda não há contas no racha. Com as despesas (M3), um nome que já está em
+            // alguma conta não pode sumir, ou a conta deixaria de fechar.
+            Record(actor.GroupId, actor.Id, GroupEventTypes.MemberDeleted, new { memberId = member.Id, name = member.Name }, now);
+            db.Members.Remove(member);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        return AdminChange.Done;
+    }
+
+    /// <summary>
+    /// Sair do racha: a pessoa deixa de ver o racha, e o nome (com o saldo) continua nele, sem
+    /// conta. Se era o último admin, a função passa sozinha para quem tem conta e está no racha há
+    /// mais tempo; se não sobrou ninguém com conta, fica com a próxima pessoa que entrar pelo convite.
+    /// </summary>
+    public async Task LeaveAsync(Member actor, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        var wasAdmin = actor.IsAdmin;
+        // Duas linhas no histórico ("saiu" e, se for o caso, "virou admin"), nessa ordem: cada uma
+        // é gravada na sua vez, porque numa gravação só o banco não garante a ordem. A transação
+        // mantém tudo ou nada.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        actor.UserId = null;
+        actor.IsAdmin = false;
+        Record(actor.GroupId, actor.Id, GroupEventTypes.MemberLeft, new { memberId = actor.Id, name = actor.Name }, now);
+        await db.SaveChangesAsync(cancellationToken);
+
+        if (wasAdmin)
+        {
+            var others = await db.Members
+                .Where(m => m.GroupId == actor.GroupId && m.Id != actor.Id && m.UserId != null)
+                .OrderBy(m => m.AddedAt).ThenBy(m => m.Id)
+                .ToListAsync(cancellationToken);
+            if (others.Count > 0 && !others.Any(m => m.IsAdmin))
+            {
+                var next = others[0];
+                next.IsAdmin = true;
+                Record(actor.GroupId, actor.Id, GroupEventTypes.AdminGranted, new { memberId = next.Id, name = next.Name, automatic = true }, now);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+        }
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>Apaga o racha inteiro, para todo mundo e sem volta (só admin).</summary>
+    public async Task<AdminChange> DeleteAsync(Member actor, CancellationToken cancellationToken)
+    {
+        if (!actor.IsAdmin)
+        {
+            return AdminChange.NotAdmin;
+        }
+        // Só sem dívida em aberto (decisão de 20/11/2026). No M2 ainda não há contas, então não há
+        // dívida; a conferência entra com as despesas (M3).
+        await db.Groups.Where(g => g.Id == actor.GroupId).ExecuteDeleteAsync(cancellationToken);
+        return AdminChange.Done;
+    }
+
+    // Um racha sem admin (o último saiu e ninguém mais tinha conta): quem entra pelo convite assume a função
+    private async Task MakeAdminIfNoneAsync(Group group, Guid memberId, string name, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (await db.Members.AnyAsync(m => m.GroupId == group.Id && m.IsAdmin && m.UserId != null, cancellationToken))
+        {
+            return;
+        }
+        await db.Members.Where(m => m.Id == memberId).ExecuteUpdateAsync(set => set.SetProperty(m => m.IsAdmin, true), cancellationToken);
+        Record(group.Id, memberId, GroupEventTypes.AdminGranted, new { memberId, name, automatic = true }, now);
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     private async Task<(MemberChange, Member?)> SaveOrDuplicateAsync(Member member, CancellationToken cancellationToken)
