@@ -35,7 +35,7 @@ Rode `make` sem argumentos para ver todos os comandos.
 
 ### Entrar no app em desenvolvimento
 
-- **Link no e-mail:** o serviço de e-mail ainda não foi escolhido. Em desenvolvimento, o link de login aparece no terminal da API (`make api`). Fora do desenvolvimento, o pedido responde que o envio está indisponível, e o link nunca vai para o log.
+- **Link e código no e-mail:** o serviço de e-mail ainda não foi escolhido. Em desenvolvimento, o link de login e o código de 6 dígitos aparecem no terminal da API (`make api`). Fora do desenvolvimento, o pedido responde que o envio está indisponível, e nem o link nem o código vão para o log.
 - **Google (opcional):** crie no Google Cloud um cliente OAuth do tipo "Aplicativo da Web", com a origem `http://localhost:5173` e o URI de redirecionamento `http://localhost:5173/api/auth/google/callback`. Guarde as chaves nos segredos do usuário do .NET, fora do repositório (comece a linha com um espaço para o segredo não ficar no histórico do terminal):
 
   ```bash

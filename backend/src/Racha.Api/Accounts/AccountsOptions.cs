@@ -22,6 +22,12 @@ public sealed class AccountsOptions
 
     public TimeSpan LoginLinkWindow { get; set; } = TimeSpan.FromMinutes(15);
 
+    /// <summary>Tentativas de um mesmo código; depois, a pessoa pede outro (decisão de 20/11/2026).</summary>
+    public int CodeAttemptsPerCode { get; set; } = 5;
+
+    /// <summary>Tentativas erradas de código por e-mail em 24 horas; depois, só o link.</summary>
+    public int CodeFailuresPerDay { get; set; } = 10;
+
     /// <summary>Quantos pedidos de link e de entrada um mesmo IP pode fazer por janela.</summary>
     public int LinkRequestsPerIp { get; set; } = 10;
 
@@ -29,6 +35,6 @@ public sealed class AccountsOptions
 
     public TimeSpan IpWindow { get; set; } = TimeSpan.FromMinutes(15);
 
-    /// <summary>De quanto em quanto tempo as sessões e os links vencidos são apagados.</summary>
+    /// <summary>De quanto em quanto tempo as sessões, os links e as tentativas vencidas são apagados.</summary>
     public TimeSpan CleanupInterval { get; set; } = TimeSpan.FromHours(1);
 }

@@ -112,6 +112,7 @@ public static class Routes
     public static readonly Uri Google = new("/api/auth/google", UriKind.Relative);
     public static readonly Uri Link = new("/api/auth/email/link", UriKind.Relative);
     public static readonly Uri Verify = new("/api/auth/email/verify", UriKind.Relative);
+    public static readonly Uri Code = new("/api/auth/email/code", UriKind.Relative);
     public static readonly Uri Logout = new("/api/auth/logout", UriKind.Relative);
     public static readonly Uri LogoutAll = new("/api/auth/logout-all", UriKind.Relative);
     public static readonly Uri Me = new("/api/me", UriKind.Relative);
