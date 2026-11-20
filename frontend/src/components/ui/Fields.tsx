@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, LabelHTMLAttributes } from 'react'
+import type { ComponentProps, InputHTMLAttributes, LabelHTMLAttributes } from 'react'
 import { cx } from './cx.ts'
 
 // Rótulo de campo. "question" é a pergunta grande das telas de uma pergunta só
@@ -34,7 +34,7 @@ export function TextField({
   size = 'md',
   className,
   ...props
-}: Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & { size?: keyof typeof TEXT_FIELD_SIZES }) {
+}: Omit<ComponentProps<'input'>, 'size'> & { size?: keyof typeof TEXT_FIELD_SIZES }) {
   return (
     <input
       className={cx(

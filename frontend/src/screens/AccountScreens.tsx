@@ -5,7 +5,6 @@ import {
   Button,
   Card,
   ConfirmBox,
-  EmptyState,
   ErrorText,
   Heading,
   HelpText,
@@ -21,7 +20,7 @@ import { navigate } from '../router/router.ts'
 import { useSession } from '../session/context.ts'
 import type { ThemePreference } from '../theme/theme.ts'
 import { useTheme } from '../theme/useTheme.ts'
-import { BackHeader, HomeHeader, Screen } from './Screen.tsx'
+import { BackHeader, Screen } from './Screen.tsx'
 
 function messageOf(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Algo deu errado. Tente de novo.'
@@ -204,18 +203,6 @@ export function ProfileScreen() {
 
 // Início. Os rachas chegam no próximo marco; por enquanto, só o estado vazio, sem botões que
 // ainda não levam a lugar nenhum.
-export function HomeScreen() {
-  const user = useUser()
-  return (
-    <Screen header={<HomeHeader />}>
-      <Heading level={2}>Oi, {user.name}!</Heading>
-      <EmptyState title="Nenhum racha ainda.">
-        <HelpText>Os rachas que você criar ou em que entrar vão aparecer aqui.</HelpText>
-      </EmptyState>
-    </Screen>
-  )
-}
-
 // A API não respondeu ao abrir o app. Sem internet, o app abre mesmo assim (o service worker
 // guarda as telas), avisa e tenta de novo sozinho, sem mostrar nenhum dado guardado (decisão
 // de 20/11/2026). Com internet, o Racha pode estar fora do ar.

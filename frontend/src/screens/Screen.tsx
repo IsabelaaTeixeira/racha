@@ -45,7 +45,8 @@ export function BackHeader({ title, backTo, backState }: { title: string; backTo
 export function HomeHeader() {
   return (
     <div className="flex min-h-11 items-center justify-between gap-3">
-      <h1 className="m-0 font-display text-[28px] font-extrabold">Racha</h1>
+      {/* A marca, não o título da tela: o h1 do início é a pergunta "E aí, quem vai rachar hoje?" */}
+      <p className="m-0 font-display text-[28px] font-extrabold">Racha</p>
       <IconButton label="Perfil" onClick={() => navigate('/perfil')}>
         <UserIcon />
       </IconButton>

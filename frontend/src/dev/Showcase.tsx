@@ -21,6 +21,7 @@ import {
   Label,
   LinkButton,
   ListCard,
+  PencilIcon,
   MoneyField,
   OptionCard,
   Pill,
@@ -127,6 +128,9 @@ function ThemeColumn({ theme, title }: { theme: 'light' | 'dark'; title: string 
           </IconButton>
           <GhostIconButton label="Tirar Diego">
             <CloseIcon size={18} />
+          </GhostIconButton>
+          <GhostIconButton label="Corrigir o nome de Diego">
+            <PencilIcon size={18} />
           </GhostIconButton>
         </div>
       </Group>

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { navigate, useLocation } from './router/router.ts'
-import { HomeScreen, NameScreen, ProfileScreen, UnavailableScreen } from './screens/AccountScreens.tsx'
+import { NameScreen, ProfileScreen, UnavailableScreen } from './screens/AccountScreens.tsx'
+import { GroupScreen, HomeScreen, NewGroupScreen } from './screens/GroupScreens.tsx'
 import { InstallScreen } from './screens/InstallScreen.tsx'
 import { EmailSentScreen, EmailSignInScreen, LinkLandingScreen, SignInScreen } from './screens/SignInScreens.tsx'
-import { redirectFor, normalizePath } from './routes.ts'
+import { newGroupKind, normalizePath, parseGroupPath, redirectFor } from './routes.ts'
 import { useSession } from './session/context.ts'
 import { forgetPendingLogin, pendingLoginEmail } from './session/pendingLogin.ts'
 import { SessionProvider } from './session/SessionProvider.tsx'
@@ -36,6 +37,11 @@ function Routes() {
 
   if (session.status === 'loading' || target) return null
   if (session.status === 'unavailable') return <UnavailableScreen onRetry={retry} />
+
+  const groupRoute = parseGroupPath(path)
+  if (groupRoute) return <GroupScreen key={groupRoute.id} id={groupRoute.id} tab={groupRoute.tab} />
+  const newKind = newGroupKind(path)
+  if (newKind) return <NewGroupScreen key={newKind} kind={newKind} />
 
   switch (path) {
     case '/entrar':

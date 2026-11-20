@@ -2,7 +2,7 @@
 
 Aplicativo web para dividir despesas entre amigos. Cada pessoa lança o que pagou, o app calcula quem deve quanto a quem e gera o QR code Pix para acertar as contas.
 
-> Em desenvolvimento. Marco atual: **M1, contas e grupos**: a base visual, o login (link no e-mail e Google) e o app instalável (PWA) estão prontos; grupos vêm a seguir.
+> Em desenvolvimento. O M1 (identidade visual, contas com link no e-mail e Google, e o app instalável) está pronto. Marco atual: **M2, grupos e participantes**: criar e ver rachas já funciona; o convite e os admins vêm a seguir.
 
 ## Stack
 

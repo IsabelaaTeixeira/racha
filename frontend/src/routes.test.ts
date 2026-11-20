@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { normalizePath, redirectFor } from './routes.ts'
+import { groupPath, newGroupKind, normalizePath, parseGroupPath, redirectFor } from './routes.ts'
 import type { SessionState } from './session/context.ts'
 
+const ID = '0193f0b2-0000-7000-8000-0000000000b1'
 const anonymous: SessionState = { status: 'anonymous' }
 const named: SessionState = { status: 'authenticated', user: { id: '1', email: 'lia@exemplo.com', name: 'Lia' } }
 const unnamed: SessionState = { status: 'authenticated', user: { id: '1', email: 'lia@exemplo.com', name: null } }
@@ -16,6 +17,11 @@ describe('para onde cada pessoa vai', () => {
     [named, '/qualquer-coisa', '/'],
     [named, '/perfil', null],
     [named, '/perfil/instalar', null],
+    [named, '/novo/rapido', null],
+    [named, `/rachas/${ID}/pessoas`, null],
+    [named, `/rachas/${ID}/outra-coisa`, '/'],
+    [named, '/rachas/nao-e-um-id', '/'],
+    [anonymous, `/rachas/${ID}`, '/entrar'],
     [anonymous, '/perfil/instalar', '/entrar'],
     [named, '/entrar/link', null],
     [unnamed, '/', '/perfil/nome'],
@@ -32,5 +38,20 @@ describe('para onde cada pessoa vai', () => {
   it('ignora a barra no fim do endereço', () => {
     expect(normalizePath('/perfil/')).toBe('/perfil')
     expect(normalizePath('/')).toBe('/')
+  })
+})
+
+describe('os endereços dos rachas', () => {
+  it('o racha novo diz o tipo pelo endereço', () => {
+    expect(newGroupKind('/novo/rapido')).toBe('quick')
+    expect(newGroupKind('/novo/fixo')).toBe('ongoing')
+    expect(newGroupKind('/novo/outro')).toBeNull()
+  })
+
+  it('a tela do racha tem o resumo no endereço curto e as outras abas no fim', () => {
+    expect(parseGroupPath(`/rachas/${ID}`)).toEqual({ id: ID, tab: 'resumo' })
+    expect(parseGroupPath(`/rachas/${ID}/historico`)).toEqual({ id: ID, tab: 'historico' })
+    expect(groupPath(ID)).toBe(`/rachas/${ID}`)
+    expect(groupPath(ID, 'pessoas')).toBe(`/rachas/${ID}/pessoas`)
   })
 })

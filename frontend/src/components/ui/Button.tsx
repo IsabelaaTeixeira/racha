@@ -1,7 +1,8 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { cx } from './cx.ts'
 
-type NativeButtonProps = ButtonHTMLAttributes<HTMLButtonElement>
+// Com ref: no React 19, ela chega como uma propriedade comum
+type NativeButtonProps = ComponentProps<'button'>
 
 // Botão grande, de largura total, com a sombra "carimbo" (.btn no protótipo).
 // "primary" é o mostarda da ação principal de cada tela.
