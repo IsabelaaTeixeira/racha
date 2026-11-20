@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
@@ -433,38 +433,38 @@ describe('rachas', () => {
     expect(screen.getByText('Você corrigiu o nome de Dieog para Diego.')).toBeInTheDocument()
   })
 
-  it('na aba Pessoas, mostra quem tem conta e acrescenta e corrige nomes', async () => {
+  it('na aba Pessoas, mostra quem tem conta, acrescenta alguém e cada pessoa abre a tela dela', async () => {
     const user = userEvent.setup()
-    const carla = { id: 'm-carla', name: 'Carla', hasAccount: false, isAdmin: false }
+    const carla = { id: '0193f0b2-0000-7000-8000-00000000a004', name: 'Carla', hasAccount: false, isAdmin: false }
     const api = mockApi({
       ...SIGNED_IN,
       [`POST /api/groups/${BAR.id}/members`]: { status: 201, body: carla },
-      [`PATCH /api/groups/${BAR.id}/members/m-ana`]: { status: 200, body: { ...BAR.members[1], name: 'Ana Paula' } },
+      [`PATCH /api/groups/${BAR.id}/members/0193f0b2-0000-7000-8000-00000000a002`]: { status: 200, body: { ...BAR.members[1], name: 'Ana Paula' } },
     })
     start(`/rachas/${BAR.id}/pessoas`)
 
-    const lia = (await screen.findByText('Lia')).closest('li')!
+    const lia = await screen.findByRole('button', { name: /^Lia/ })
     expect(lia).toHaveTextContent('admin')
     expect(lia).toHaveTextContent('você')
-    expect(screen.getByText('Ana').closest('li')).toHaveTextContent('sem conta')
+    expect(screen.getByRole('button', { name: /^Ana/ })).toHaveTextContent('sem conta')
 
     await user.type(screen.getByRole('textbox', { name: 'Chegou mais alguém?' }), 'Carla{Enter}')
-    expect(await screen.findByText('Carla')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Carla/ })).toBeInTheDocument()
     expect(api.calls.find((c) => c.method === 'POST')!.body).toEqual({ name: 'Carla' })
-
     await user.type(screen.getByRole('textbox', { name: 'Chegou mais alguém?' }), 'diego{Enter}')
     expect(screen.getByRole('alert')).toHaveTextContent('Já tem diego no racha.')
 
-    expect(screen.getByRole('button', { name: 'Mudar o seu nome no racha' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Corrigir o nome de Ana' }))
-    const field = screen.getByRole('textbox', { name: 'O nome de Ana' })
-    expect(field).toHaveFocus()
+    // Corrigir o nome mora na tela da pessoa
+    await user.click(screen.getByRole('button', { name: /^Ana/ }))
+    expect(await screen.findByRole('heading', { name: 'Ana', level: 1 })).toBeInTheDocument()
+    expect(window.location.pathname).toBe(`/rachas/${BAR.id}/pessoas/0193f0b2-0000-7000-8000-00000000a002`)
+    const field = screen.getByRole('textbox', { name: 'Nome no racha' })
     await user.clear(field)
-    await user.type(field, 'Ana Paula{Enter}')
-    expect(await screen.findByText('Ana Paula')).toBeInTheDocument()
+    await user.type(field, 'Ana Paula')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(await screen.findByRole('heading', { name: 'Ana Paula', level: 1 })).toBeInTheDocument()
+    expect(screen.getByText('Nome salvo.')).toBeInTheDocument()
     expect(api.calls.find((c) => c.method === 'PATCH')!.body).toEqual({ name: 'Ana Paula' })
-    // Ao salvar, o foco volta para o lápis da mesma pessoa
-    expect(screen.getByRole('button', { name: 'Corrigir o nome de Ana Paula' })).toHaveFocus()
   })
 
   it('um racha que não existe (ou de outra pessoa) mostra o aviso e volta ao início', async () => {
@@ -510,7 +510,7 @@ describe('convite', () => {
   it('quem não é admin não vê "Gerar link novo"', async () => {
     mockApi({
       ...SIGNED_IN,
-      [`GET /api/groups/${BAR.id}`]: { status: 200, body: { ...BAR, you: 'm-ana', members: BAR.members.map((m) => (m.id === 'm-ana' ? { ...m, hasAccount: true } : m)) } },
+      [`GET /api/groups/${BAR.id}`]: { status: 200, body: { ...BAR, you: '0193f0b2-0000-7000-8000-00000000a002', members: BAR.members.map((m) => (m.id === '0193f0b2-0000-7000-8000-00000000a002' ? { ...m, hasAccount: true } : m)) } },
     })
     start(`/rachas/${BAR.id}/pessoas`)
     expect(await screen.findByRole('button', { name: 'Copiar link' })).toBeInTheDocument()
@@ -529,13 +529,13 @@ describe('convite', () => {
     expect(await screen.findByRole('textbox', { name: 'Qual é o seu e-mail?' })).toBeInTheDocument()
     expect(JSON.parse(window.localStorage.getItem('racha.pending-invite')!)).toMatchObject({
       token: INVITE_TOKEN,
-      choice: { memberId: 'm-ana' },
+      choice: { memberId: '0193f0b2-0000-7000-8000-00000000a002' },
     })
   })
 
   it('depois do login, volta ao convite com a escolha marcada e entra no racha', async () => {
     const user = userEvent.setup()
-    rememberPendingInvite(INVITE_TOKEN, { memberId: 'm-ana' })
+    rememberPendingInvite(INVITE_TOKEN, { memberId: '0193f0b2-0000-7000-8000-00000000a002' })
     const api = mockApi({
       ...SIGNED_IN,
       ...INVITE,
@@ -550,7 +550,7 @@ describe('convite', () => {
 
     await user.click(screen.getByRole('button', { name: 'Entrar no racha' }))
     expect(await screen.findByRole('heading', { name: 'Bar do Zé' })).toBeInTheDocument()
-    expect(api.calls.find((c) => c.path.endsWith('/join'))!.body).toEqual({ memberId: 'm-ana' })
+    expect(api.calls.find((c) => c.path.endsWith('/join'))!.body).toEqual({ memberId: '0193f0b2-0000-7000-8000-00000000a002' })
   })
 
   it('"Não estou na lista" entra com o nome digitado, que já vem com o do perfil', async () => {
@@ -588,6 +588,118 @@ describe('convite', () => {
   })
 })
 
+describe('admins e saída', () => {
+  // O Bar do Zé com a Bia, que entrou pelo convite e tem conta
+  const BIA = { id: '0193f0b2-0000-7000-8000-00000000a005', name: 'Bia', hasAccount: true, isAdmin: false }
+  const WITH_BIA = { ...BAR, members: [...BAR.members, BIA] }
+  const group = (body: unknown) => ({ [`GET /api/groups/${BAR.id}`]: { status: 200, body } })
+
+  it('o admin torna admin outra pessoa com conta', async () => {
+    const user = userEvent.setup()
+    const api = mockApi({ ...SIGNED_IN, ...group(WITH_BIA), [`POST /api/groups/${BAR.id}/members/0193f0b2-0000-7000-8000-00000000a005/admin`]: { status: 204 } })
+    start(`/rachas/${BAR.id}/pessoas/0193f0b2-0000-7000-8000-00000000a005`)
+    await user.click(await screen.findByRole('button', { name: 'Tornar admin' }))
+    expect(await screen.findByText('Bia agora é admin.')).toBeInTheDocument()
+    expect(screen.getByText('admin')).toBeInTheDocument()
+    expect(api.calls.some((c) => c.method === 'POST' && c.path.endsWith('/0193f0b2-0000-7000-8000-00000000a005/admin'))).toBe(true)
+    // Já admin: um admin não tira outro
+    expect(screen.getByText(/Um admin não tira outro/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tirar do racha' })).not.toBeInTheDocument()
+  })
+
+  it('tirar do racha pede confirmação e volta para a lista', async () => {
+    const user = userEvent.setup()
+    const api = mockApi({ ...SIGNED_IN, [`DELETE /api/groups/${BAR.id}/members/0193f0b2-0000-7000-8000-00000000a002`]: { status: 204 } })
+    start(`/rachas/${BAR.id}/pessoas/0193f0b2-0000-7000-8000-00000000a002`)
+    expect(await screen.findByRole('heading', { name: 'Ana', level: 1 })).toBeInTheDocument()
+    // Sem conta: não dá para ser admin
+    expect(screen.queryByRole('button', { name: 'Tornar admin' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Tirar do racha' }))
+    expect(screen.getByText('O nome sai da lista do racha.')).toBeInTheDocument()
+    expect(api.calls.some((c) => c.method === 'DELETE')).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Sim, tirar' }))
+    await waitFor(() => expect(window.location.pathname).toBe(`/rachas/${BAR.id}/pessoas`))
+    expect(api.calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/members/0193f0b2-0000-7000-8000-00000000a002'))).toBe(true)
+  })
+
+  it('tirar quem tem conta explica que o nome fica e dá pra voltar pelo convite', async () => {
+    const user = userEvent.setup()
+    mockApi({ ...SIGNED_IN, ...group(WITH_BIA) })
+    start(`/rachas/${BAR.id}/pessoas/0193f0b2-0000-7000-8000-00000000a005`)
+    await user.click(await screen.findByRole('button', { name: 'Tirar do racha' }))
+    expect(screen.getByText(/Bia perde o acesso ao racha. O nome continua aqui, sem conta/)).toBeInTheDocument()
+  })
+
+  it('quem não é admin só corrige nomes sem conta', async () => {
+    mockApi({ ...SIGNED_IN, ...group({ ...WITH_BIA, you: '0193f0b2-0000-7000-8000-00000000a005' }) })
+    start(`/rachas/${BAR.id}/pessoas/0193f0b2-0000-7000-8000-00000000a003`)
+    expect(await screen.findByRole('textbox', { name: 'Nome no racha' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tirar do racha' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tornar admin' })).not.toBeInTheDocument()
+  })
+
+  it('o único admin não deixa a função; com outro admin, deixa com confirmação', async () => {
+    const user = userEvent.setup()
+    mockApi({ ...SIGNED_IN })
+    start(`/rachas/${BAR.id}/pessoas/0193f0b2-0000-7000-8000-00000000a001`)
+    expect(await screen.findByText(/Só você é admin/)).toBeInTheDocument()
+    cleanup()
+
+    const api = mockApi({
+      ...SIGNED_IN,
+      ...group({ ...WITH_BIA, members: [...BAR.members, { ...BIA, isAdmin: true }] }),
+      [`DELETE /api/groups/${BAR.id}/members/0193f0b2-0000-7000-8000-00000000a001/admin`]: { status: 204 },
+    })
+    start(`/rachas/${BAR.id}/pessoas/0193f0b2-0000-7000-8000-00000000a001`)
+    await user.click(await screen.findByRole('button', { name: 'Deixar de ser admin' }))
+    await user.click(screen.getByRole('button', { name: 'Sim, deixar' }))
+    await waitFor(() => expect(screen.queryByText('admin')).not.toBeInTheDocument())
+    expect(api.calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/0193f0b2-0000-7000-8000-00000000a001/admin'))).toBe(true)
+  })
+
+  it('sair do racha pela engrenagem pede confirmação e avisa no início', async () => {
+    const user = userEvent.setup()
+    const api = mockApi({
+      ...SIGNED_IN,
+      'GET /api/groups': { status: 200, body: [] },
+      [`POST /api/groups/${BAR.id}/leave`]: { status: 204 },
+    })
+    start(`/rachas/${BAR.id}`)
+    await user.click(await screen.findByRole('button', { name: 'Configurações do racha' }))
+    expect(await screen.findByRole('heading', { name: 'Configurações' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sair do racha' }))
+    expect(screen.getByText('Você deixa de ver o racha, e o seu saldo continua lá, no seu nome.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sim, sair' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Você saiu de Bar do Zé. O seu saldo continua lá, no seu nome.')
+    expect(window.location.pathname).toBe('/')
+    expect(api.calls.some((c) => c.method === 'POST' && c.path.endsWith('/leave'))).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Ok' }))
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('só admin apaga o racha, com confirmação', async () => {
+    const user = userEvent.setup()
+    const api = mockApi({
+      ...SIGNED_IN,
+      'GET /api/groups': { status: 200, body: [] },
+      [`DELETE /api/groups/${BAR.id}`]: { status: 204 },
+    })
+    start(`/rachas/${BAR.id}/configuracoes`)
+    await user.click(await screen.findByRole('button', { name: 'Apagar o racha' }))
+    expect(screen.getByText('Apagar o racha Bar do Zé para todo mundo?')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sim, apagar' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('O racha Bar do Zé foi apagado.')
+    expect(api.calls.some((c) => c.method === 'DELETE' && c.path === `/api/groups/${BAR.id}`)).toBe(true)
+    cleanup()
+
+    mockApi({ ...SIGNED_IN, ...group({ ...WITH_BIA, you: '0193f0b2-0000-7000-8000-00000000a005' }) })
+    start(`/rachas/${BAR.id}/configuracoes`)
+    expect(await screen.findByRole('button', { name: 'Sair do racha' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Apagar o racha' })).not.toBeInTheDocument()
+  })
+})
+
 describe('acessibilidade das telas', () => {
   it.each([
     ['entrar', '/entrar', ANONYMOUS],
@@ -602,6 +714,8 @@ describe('acessibilidade das telas', () => {
     ['racha: resumo', `/rachas/${BAR.id}`, SIGNED_IN],
     ['racha: pessoas', `/rachas/${BAR.id}/pessoas`, SIGNED_IN],
     ['racha: histórico', `/rachas/${BAR.id}/historico`, SIGNED_IN],
+    ['pessoa', `/rachas/${BAR.id}/pessoas/0193f0b2-0000-7000-8000-00000000a002`, SIGNED_IN],
+    ['configurações', `/rachas/${BAR.id}/configuracoes`, SIGNED_IN],
     ['convite', `/c/${INVITE_TOKEN}`, { ...ANONYMOUS, [`GET /api/invites/${INVITE_TOKEN}`]: { status: 200, body: INVITE_PREVIEW } }],
   ])('a tela %s não tem violações da WCAG 2.2 AA', async (_, path, routes) => {
     // A tela do e-mail enviado precisa de um pedido em andamento

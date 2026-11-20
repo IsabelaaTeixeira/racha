@@ -4,8 +4,17 @@ import { NameScreen, ProfileScreen, UnavailableScreen } from './screens/AccountS
 import { GroupScreen, HomeScreen, NewGroupScreen } from './screens/GroupScreens.tsx'
 import { InstallScreen } from './screens/InstallScreen.tsx'
 import { InviteScreen } from './screens/InviteScreen.tsx'
+import { PersonScreen, SettingsScreen } from './screens/PersonScreens.tsx'
 import { EmailSentScreen, EmailSignInScreen, LinkLandingScreen, SignInScreen } from './screens/SignInScreens.tsx'
-import { newGroupKind, normalizePath, parseGroupPath, parseInvitePath, redirectFor } from './routes.ts'
+import {
+  newGroupKind,
+  normalizePath,
+  parseGroupPath,
+  parseInvitePath,
+  parsePersonPath,
+  parseSettingsPath,
+  redirectFor,
+} from './routes.ts'
 import { useSession } from './session/context.ts'
 import { pendingInvite } from './session/pendingInvite.ts'
 import { forgetPendingLogin, pendingLoginEmail } from './session/pendingLogin.ts'
@@ -52,6 +61,10 @@ function Routes() {
 
   const inviteToken = parseInvitePath(path)
   if (inviteToken) return <InviteScreen key={inviteToken} token={inviteToken} />
+  const personRoute = parsePersonPath(path)
+  if (personRoute) return <PersonScreen key={path} id={personRoute.id} memberId={personRoute.memberId} />
+  const settingsId = parseSettingsPath(path)
+  if (settingsId) return <SettingsScreen key={settingsId} id={settingsId} />
   const groupRoute = parseGroupPath(path)
   if (groupRoute) return <GroupScreen key={groupRoute.id} id={groupRoute.id} tab={groupRoute.tab} />
   const newKind = newGroupKind(path)

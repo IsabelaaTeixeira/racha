@@ -37,6 +37,14 @@ describe('o texto de cada linha do histórico', () => {
     [entry('ana', 'member_claimed', { memberId: 'ana', name: 'Ana', account: 'ana' }), 'Ana entrou pelo convite e assumiu o próprio nome.'],
     [entry('lia', 'member_claimed', { memberId: 'lia', name: 'Lia', account: 'Lia' }), 'Você entrou pelo convite e assumiu o nome Lia.'],
     [entry('bia', 'member_joined', { memberId: 'bia', name: 'Bia' }), 'Bia entrou pelo convite.'],
+    [entry('lia', 'admin_granted', { memberId: 'bia', name: 'Bia' }), 'Você tornou Bia admin.'],
+    [entry('bia', 'admin_granted', { memberId: 'lia', name: 'Lia' }), 'Bia tornou você admin.'],
+    [entry('lia', 'admin_granted', { memberId: 'bia', name: 'Bia', automatic: true }), 'Bia virou admin.'],
+    [entry('bia', 'admin_left', { memberId: 'bia' }), 'Bia deixou de ser admin.'],
+    [entry('lia', 'member_removed', { memberId: 'ana', name: 'Ana', account: 'Diego' }), 'Você tirou Diego do racha. O nome Ana continua, sem conta.'],
+    [entry('lia', 'member_removed', { memberId: 'bia', name: 'Bia', account: 'Bia' }), 'Você tirou Bia do racha. O nome continua, sem conta.'],
+    [entry('lia', 'member_deleted', { memberId: 'x', name: 'Bruno' }), 'Você tirou Bruno do racha.'],
+    [entry('bia', 'member_left', { memberId: 'bia', name: 'Bia' }), 'Bia saiu do racha.'],
   ])('%#: %s', (event, text) => {
     expect(describeEvent(event, GROUP)).toBe(text)
   })
