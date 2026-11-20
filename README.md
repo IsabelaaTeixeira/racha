@@ -2,7 +2,7 @@
 
 Aplicativo web para dividir despesas entre amigos. Cada pessoa lança o que pagou, o app calcula quem deve quanto a quem e gera o QR code Pix para acertar as contas.
 
-> Em desenvolvimento. Marco atual: **M0, esqueleto no ar**: API com `/api/health`, página inicial, CI/CD e deploy preparados.
+> Em desenvolvimento. Marco atual: **M1, contas e grupos**: a base visual e o login (link no e-mail e Google) estão prontos; grupos e o app instalável (PWA) vêm a seguir.
 
 ## Stack
 
@@ -32,6 +32,19 @@ make stack    # tudo em containers, como em produção: http://localhost:8080
 ```
 
 Rode `make` sem argumentos para ver todos os comandos.
+
+### Entrar no app em desenvolvimento
+
+- **Link no e-mail:** o serviço de e-mail ainda não foi escolhido. Em desenvolvimento, o link de login aparece no terminal da API (`make api`). Fora do desenvolvimento, o pedido responde que o envio está indisponível, e o link nunca vai para o log.
+- **Google (opcional):** crie no Google Cloud um cliente OAuth do tipo "Aplicativo da Web", com a origem `http://localhost:5173` e o URI de redirecionamento `http://localhost:5173/api/auth/google/callback`. Guarde as chaves nos segredos do usuário do .NET, fora do repositório (comece a linha com um espaço para o segredo não ficar no histórico do terminal):
+
+  ```bash
+  cd backend/src/Racha.Api
+   dotnet user-secrets set Authentication:Google:ClientId "<id do cliente>"
+   dotnet user-secrets set Authentication:Google:ClientSecret "<segredo do cliente>"
+  ```
+
+  Sem as chaves, a tela de entrar mostra só o link no e-mail.
 
 ## Documentação
 
