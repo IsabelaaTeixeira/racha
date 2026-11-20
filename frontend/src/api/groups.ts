@@ -8,7 +8,13 @@ export type Member = { id: string; name: string; hasAccount: boolean; isAdmin: b
 export type Group = { id: string; name: string; kind: GroupKind; createdAt: string; you: string; members: Member[] }
 export type HistoryEntry = { id: string; at: string; actorId: string | null; type: string; data: Record<string, unknown> }
 
+// O que a página do convite mostra; groupId só vem para quem já está no racha
+export type InvitePreview = { name: string; kind: GroupKind; people: { id: string; name: string }[]; groupId: string | null }
+// Entrar pelo convite: o nome escolhido na lista, ou um nome novo ("Não estou na lista")
+export type InviteChoice = { memberId: string } | { name: string }
+
 const base = (id: string) => `/api/groups/${encodeURIComponent(id)}`
+const invite = (token: string) => `/api/invites/${encodeURIComponent(token)}`
 
 export const groupsApi = {
   list: () => api<GroupSummary[]>('/api/groups'),
@@ -19,6 +25,14 @@ export const groupsApi = {
   addMember: (id: string, name: string) => api<Member>(`${base(id)}/members`, { method: 'POST', body: { name } }),
   renameMember: (id: string, memberId: string, name: string) =>
     api<Member>(`${base(id)}/members/${encodeURIComponent(memberId)}`, { method: 'PATCH', body: { name } }),
+  invite: (id: string) => api<{ url: string }>(`${base(id)}/invite`),
+  renewInvite: (id: string) => api<{ url: string }>(`${base(id)}/invite`, { method: 'POST' }),
+}
+
+export const invitesApi = {
+  preview: (token: string) => api<InvitePreview>(invite(token)),
+  join: (token: string, choice: InviteChoice) =>
+    api<{ groupId: string }>(`${invite(token)}/join`, { method: 'POST', body: choice }),
 }
 
 // Os mesmos limites da API

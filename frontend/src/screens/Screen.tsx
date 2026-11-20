@@ -41,15 +41,28 @@ export function BackHeader({ title, backTo, backState }: { title: string; backTo
   )
 }
 
+// A marca do app no topo. É um texto, não o título da tela (o h1 é a pergunta de cada tela)
+function Brand() {
+  return <p className="m-0 font-display text-[28px] font-extrabold">Racha</p>
+}
+
 // Topo do início: o nome do app e o perfil
 export function HomeHeader() {
   return (
     <div className="flex min-h-11 items-center justify-between gap-3">
-      {/* A marca, não o título da tela: o h1 do início é a pergunta "E aí, quem vai rachar hoje?" */}
-      <p className="m-0 font-display text-[28px] font-extrabold">Racha</p>
+      <Brand />
       <IconButton label="Perfil" onClick={() => navigate('/perfil')}>
         <UserIcon />
       </IconButton>
+    </div>
+  )
+}
+
+// Topo das telas de quem ainda pode não conhecer o Racha (o convite): só a marca
+export function BrandHeader() {
+  return (
+    <div className="flex min-h-11 items-center">
+      <Brand />
     </div>
   )
 }

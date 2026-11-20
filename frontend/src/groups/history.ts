@@ -29,6 +29,18 @@ function describe(entry: HistoryEntry, group: Group): string | null {
           : `${text('from')} mudou o nome no racha para ${text('to')}.`
       }
       return `${actor} corrigiu o nome de ${text('from')} para ${text('to')}.`
+    case 'invite_renewed':
+      return `${actor} gerou um link de convite novo. O antigo parou de funcionar.`
+    case 'member_claimed': {
+      // Quem assumiu: o nome da conta (do perfil) e o nome que já estava no racha
+      if (entry.actorId === group.you) return `Você entrou pelo convite e assumiu o nome ${text('name')}.`
+      const account = text('account')
+      return account && account.toLowerCase() !== text('name').toLowerCase()
+        ? `${account} entrou pelo convite e assumiu o nome ${text('name')}.`
+        : `${text('name')} entrou pelo convite e assumiu o próprio nome.`
+    }
+    case 'member_joined':
+      return entry.actorId === group.you ? 'Você entrou pelo convite.' : `${text('name')} entrou pelo convite.`
     default:
       return null
   }
