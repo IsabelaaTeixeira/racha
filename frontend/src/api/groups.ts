@@ -27,6 +27,15 @@ export const groupsApi = {
     api<Member>(`${base(id)}/members/${encodeURIComponent(memberId)}`, { method: 'PATCH', body: { name } }),
   invite: (id: string) => api<{ url: string }>(`${base(id)}/invite`),
   renewInvite: (id: string) => api<{ url: string }>(`${base(id)}/invite`, { method: 'POST' }),
+  grantAdmin: (id: string, memberId: string) =>
+    api<void>(`${base(id)}/members/${encodeURIComponent(memberId)}/admin`, { method: 'POST' }),
+  // Só a própria pessoa deixa de ser admin (ninguém tira a função de outra)
+  leaveAdmin: (id: string, memberId: string) =>
+    api<void>(`${base(id)}/members/${encodeURIComponent(memberId)}/admin`, { method: 'DELETE' }),
+  removeMember: (id: string, memberId: string) =>
+    api<void>(`${base(id)}/members/${encodeURIComponent(memberId)}`, { method: 'DELETE' }),
+  leave: (id: string) => api<void>(`${base(id)}/leave`, { method: 'POST' }),
+  remove: (id: string) => api<void>(base(id), { method: 'DELETE' }),
 }
 
 export const invitesApi = {
@@ -46,6 +55,11 @@ export function cleanName(value: string): string {
 
 export function nameKey(value: string): string {
   return cleanName(value).toLowerCase()
+}
+
+// A mesma mensagem da API para um nome que já está no racha
+export function duplicateNameMessage(name: string): string {
+  return `Já tem ${name} no racha. Use outro nome, como “${name} B.”.`
 }
 
 export const KIND_LABEL: Record<GroupKind, string> = { quick: 'Racha rápido', ongoing: 'Racha fixo' }

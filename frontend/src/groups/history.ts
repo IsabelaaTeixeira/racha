@@ -41,6 +41,24 @@ function describe(entry: HistoryEntry, group: Group): string | null {
     }
     case 'member_joined':
       return entry.actorId === group.you ? 'Você entrou pelo convite.' : `${text('name')} entrou pelo convite.`
+    case 'admin_granted': {
+      const you = entry.data.memberId === group.you
+      // Sozinho: o último admin saiu (ou o racha estava sem admin) e a função passou
+      if (entry.data.automatic === true) return you ? 'Você virou admin.' : `${text('name')} virou admin.`
+      return `${actor} tornou ${you ? 'você' : text('name')} admin.`
+    }
+    case 'admin_left':
+      return `${actor} deixou de ser admin.`
+    case 'member_removed': {
+      const account = text('account')
+      return account && account.toLowerCase() !== text('name').toLowerCase()
+        ? `${actor} tirou ${account} do racha. O nome ${text('name')} continua, sem conta.`
+        : `${actor} tirou ${text('name')} do racha. O nome continua, sem conta.`
+    }
+    case 'member_deleted':
+      return `${actor} tirou ${text('name')} do racha.`
+    case 'member_left':
+      return entry.actorId === group.you ? 'Você saiu do racha.' : `${text('name')} saiu do racha.`
     default:
       return null
   }

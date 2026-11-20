@@ -24,6 +24,31 @@ export function groupPath(id: string, tab: GroupTab = 'resumo'): string {
   return tab === 'resumo' ? `/rachas/${id}` : `/rachas/${id}/${tab}`
 }
 
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+
+// A tela de uma pessoa do racha: /rachas/<id>/pessoas/<pessoa>
+const PERSON_PATH = new RegExp(`^/rachas/(${UUID})/pessoas/(${UUID})$`)
+
+export function parsePersonPath(path: string): { id: string; memberId: string } | null {
+  const match = PERSON_PATH.exec(path)
+  return match ? { id: match[1], memberId: match[2] } : null
+}
+
+export function personPath(id: string, memberId: string): string {
+  return `/rachas/${id}/pessoas/${memberId}`
+}
+
+// As configurações do racha (a engrenagem): /rachas/<id>/configuracoes
+const SETTINGS_PATH = new RegExp(`^/rachas/(${UUID})/configuracoes$`)
+
+export function parseSettingsPath(path: string): string | null {
+  return SETTINGS_PATH.exec(path)?.[1] ?? null
+}
+
+export function settingsPath(id: string): string {
+  return `/rachas/${id}/configuracoes`
+}
+
 // O convite: /c/<código do link>
 const INVITE_PATH = /^\/c\/([A-Za-z0-9_-]{22})$/
 
@@ -32,7 +57,13 @@ export function parseInvitePath(path: string): string | null {
 }
 
 function isAppPath(path: string): boolean {
-  return APP_PATHS.includes(path) || newGroupKind(path) !== null || parseGroupPath(path) !== null
+  return (
+    APP_PATHS.includes(path) ||
+    newGroupKind(path) !== null ||
+    parseGroupPath(path) !== null ||
+    parsePersonPath(path) !== null ||
+    parseSettingsPath(path) !== null
+  )
 }
 
 // Para onde a pessoa deve ir, ou null se pode ficar onde está:

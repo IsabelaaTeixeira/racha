@@ -3,6 +3,7 @@ import { NAME_MAX_LENGTH } from '../api/accounts.ts'
 import { ApiError } from '../api/client.ts'
 import {
   cleanName,
+  duplicateNameMessage,
   GROUP_NAME_MAX_LENGTH,
   groupsApi,
   MAX_PEOPLE,
@@ -18,6 +19,7 @@ import {
   Button,
   Card,
   ChevronLeftIcon,
+  ChevronRightIcon,
   Chip,
   CloseIcon,
   EmptyState,
@@ -29,27 +31,26 @@ import {
   Label,
   LinkButton,
   ListCard,
-  PencilIcon,
+  SettingsIcon,
   SmallButton,
   StepProgress,
   TabPanel,
   Tabs,
   Tag,
   TextField,
+  Toast,
   type TabItem,
 } from '../components/ui/index.ts'
 import { cx } from '../components/ui/cx.ts'
 import { dayLabel, describeEvent } from '../groups/history.ts'
 import { navigate } from '../router/router.ts'
-import { groupPath, type GroupTab } from '../routes.ts'
+import { groupPath, personPath, settingsPath, type GroupTab } from '../routes.ts'
 import { useSession } from '../session/context.ts'
 import { BackHeader, HomeHeader, Screen } from './Screen.tsx'
 
 function messageOf(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Algo deu errado. Tente de novo.'
 }
-
-const duplicateMessage = (name: string) => `Já tem ${name} no racha. Use outro nome, como “${name} B.”.`
 
 // O botão azul de "Adicionar" ao lado do campo de nome (no criar e na aba Pessoas)
 function AddButton({ disabled }: { disabled?: boolean }) {
@@ -116,8 +117,19 @@ function GroupCard({ group }: { group: GroupSummary }) {
   )
 }
 
+// O aviso que outra tela deixa para o início (ex.: "Você saiu de Bar do Zé...")
+function noticeFrom(state: unknown): string | null {
+  return state && typeof state === 'object' && 'notice' in state && typeof state.notice === 'string' ? state.notice : null
+}
+
 export function HomeScreen() {
+  const [notice, setNotice] = useState(() => noticeFrom(window.history.state))
   const [groups, setGroups] = useState<GroupSummary[] | null>(null)
+
+  // O aviso aparece uma vez: voltar ao início depois não mostra de novo
+  useEffect(() => {
+    if (noticeFrom(window.history.state)) window.history.replaceState(null, '', window.location.pathname)
+  }, [])
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
 
@@ -139,6 +151,11 @@ export function HomeScreen() {
 
   return (
     <Screen header={<HomeHeader />}>
+      {notice && (
+        <Toast actionLabel="Ok" onAction={() => setNotice(null)}>
+          {notice}
+        </Toast>
+      )}
       <Heading>E aí, quem vai rachar hoje?</Heading>
       <div className="grid grid-cols-2 gap-3.5">
         <StartButton kind="quick" />
@@ -412,6 +429,10 @@ export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab
           <ChevronLeftIcon />
         </IconButton>
         <Tag kind={group.kind} />
+        <span className="flex-grow" />
+        <IconButton label="Configurações do racha" onClick={() => navigate(settingsPath(group.id))}>
+          <SettingsIcon />
+        </IconButton>
       </div>
       <div className="flex flex-col gap-0.5">
         <Heading>{group.name}</Heading>
@@ -456,10 +477,6 @@ function sortedMembers(group: Group): Member[] {
 }
 
 function PeopleTab({ group, onChange }: { group: Group; onChange: (group: Group) => void }) {
-  function replace(member: Member) {
-    onChange({ ...group, members: group.members.map((m) => (m.id === member.id ? member : m)) })
-  }
-
   return (
     <>
       <Card className="px-3.5 py-0.5">
@@ -468,13 +485,37 @@ function PeopleTab({ group, onChange }: { group: Group; onChange: (group: Group)
         </Heading>
         <ul className="m-0 list-none p-0">
           {sortedMembers(group).map((member) => (
-            <MemberRow key={member.id} group={group} member={member} onRenamed={replace} />
+            <PersonRow key={member.id} group={group} member={member} />
           ))}
         </ul>
       </Card>
       <InviteCard group={group} />
       <AddPersonCard group={group} onAdded={(member) => onChange({ ...group, members: [...group.members, member] })} />
     </>
+  )
+}
+
+// Cada pessoa abre a tela dela, com o que dá para fazer ali (escolha de 20/11/2026: a lista
+// fica limpa, e a mesma tela recebe a chave Pix de cada pessoa no M5)
+function PersonRow({ group, member }: { group: Group; member: Member }) {
+  const isYou = member.id === group.you
+  return (
+    <li className="border-t-2 border-dashed border-line first:border-t-0">
+      <button
+        type="button"
+        onClick={() => navigate(personPath(group.id, member.id))}
+        className="flex min-h-14 w-full cursor-pointer items-center gap-2 border-0 bg-transparent py-2 text-left text-ink"
+      >
+        <span className="flex flex-grow flex-col items-start gap-1">
+          <span className="text-base font-bold">{member.name}</span>
+          <span className="flex flex-wrap gap-1.5">
+            {member.isAdmin && <Badge variant="blue">admin</Badge>}
+            <Badge>{isYou ? 'você' : member.hasAccount ? 'tem conta' : 'sem conta'}</Badge>
+          </span>
+        </span>
+        <ChevronRightIcon size={18} className="shrink-0 text-ink-2" />
+      </button>
+    </li>
   )
 }
 
@@ -553,111 +594,6 @@ function InviteCard({ group }: { group: Group }) {
   )
 }
 
-function MemberRow({ group, member, onRenamed }: { group: Group; member: Member; onRenamed: (member: Member) => void }) {
-  const isYou = member.id === group.you
-  // O nome de quem não tem conta, qualquer pessoa corrige; o de quem tem, só ela mesma
-  const canRename = isYou || !member.hasAccount
-  const id = useId()
-  const [editing, setEditing] = useState(false)
-  const [name, setName] = useState(member.name)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const field = useRef<HTMLInputElement>(null)
-  const editButton = useRef<HTMLButtonElement>(null)
-  const wasEditing = useRef(false)
-
-  // O foco vai para o campo ao abrir e volta para o botão ao fechar
-  useEffect(() => {
-    if (editing) field.current?.focus()
-    else if (wasEditing.current) editButton.current?.focus()
-    wasEditing.current = editing
-  }, [editing])
-
-  function open() {
-    setName(member.name)
-    setError(null)
-    setEditing(true)
-  }
-
-  async function save(event: FormEvent) {
-    event.preventDefault()
-    const clean = cleanName(name)
-    if (!clean || busy) return
-    if (clean === member.name) {
-      setEditing(false)
-      return
-    }
-    if (group.members.some((m) => m.id !== member.id && nameKey(m.name) === nameKey(clean))) {
-      setError(duplicateMessage(clean))
-      return
-    }
-    setBusy(true)
-    setError(null)
-    try {
-      onRenamed(await groupsApi.renameMember(group.id, member.id, clean))
-      setEditing(false)
-    } catch (failure) {
-      setError(messageOf(failure))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <li className="flex min-h-14 flex-col justify-center gap-1 border-t-2 border-dashed border-line py-2 first:border-t-0">
-      {editing ? (
-        <form onSubmit={save} className="flex flex-col gap-2 py-1" noValidate>
-          <Label htmlFor={`${id}-nome`}>{isYou ? 'O seu nome no racha' : `O nome de ${member.name}`}</Label>
-          <TextField
-            ref={field}
-            id={`${id}-nome`}
-            size="sm"
-            autoComplete="off"
-            maxLength={NAME_MAX_LENGTH}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            aria-invalid={error !== null}
-            aria-describedby={error ? `${id}-erro` : undefined}
-          />
-          {error && (
-            <ErrorText id={`${id}-erro`} role="alert">
-              {error}
-            </ErrorText>
-          )}
-          <div className="flex items-center gap-4">
-            <SmallButton type="submit" disabled={busy || !cleanName(name)}>
-              Salvar
-            </SmallButton>
-            <LinkButton size="sm" onClick={() => setEditing(false)}>
-              Cancelar
-            </LinkButton>
-          </div>
-        </form>
-      ) : (
-        <div className="flex items-center gap-2">
-          <span className="flex flex-grow flex-col items-start gap-1">
-            <span className="text-base font-bold">{member.name}</span>
-            <span className="flex flex-wrap gap-1.5">
-              {member.isAdmin && <Badge variant="blue">admin</Badge>}
-              <Badge>{isYou ? 'você' : member.hasAccount ? 'tem conta' : 'sem conta'}</Badge>
-            </span>
-          </span>
-          {/* Um lápis discreto em vez de um link por pessoa (escolha de 20/11/2026: lista mais limpa) */}
-          {canRename && (
-            <GhostIconButton
-              ref={editButton}
-              label={isYou ? 'Mudar o seu nome no racha' : `Corrigir o nome de ${member.name}`}
-              onClick={open}
-            >
-              <PencilIcon size={18} />
-            </GhostIconButton>
-          )}
-        </div>
-      )}
-    </li>
-  )
-}
-
 // Alguém que chegou depois: entra só com o nome, como na criação do racha
 function AddPersonCard({ group, onAdded }: { group: Group; onAdded: (member: Member) => void }) {
   const id = useId()
@@ -671,7 +607,7 @@ function AddPersonCard({ group, onAdded }: { group: Group; onAdded: (member: Mem
     const clean = cleanName(name)
     if (!clean || busy || full) return
     if (group.members.some((m) => nameKey(m.name) === nameKey(clean))) {
-      setError(duplicateMessage(clean))
+      setError(duplicateNameMessage(clean))
       return
     }
     setBusy(true)

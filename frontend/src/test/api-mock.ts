@@ -41,11 +41,11 @@ export const BAR = {
   name: 'Bar do Zé',
   kind: 'quick' as const,
   createdAt: new Date().toISOString(),
-  you: 'm-lia',
+  you: '0193f0b2-0000-7000-8000-00000000a001',
   members: [
-    { id: 'm-lia', name: 'Lia', hasAccount: true, isAdmin: true },
-    { id: 'm-ana', name: 'Ana', hasAccount: false, isAdmin: false },
-    { id: 'm-diego', name: 'Diego', hasAccount: false, isAdmin: false },
+    { id: '0193f0b2-0000-7000-8000-00000000a001', name: 'Lia', hasAccount: true, isAdmin: true },
+    { id: '0193f0b2-0000-7000-8000-00000000a002', name: 'Ana', hasAccount: false, isAdmin: false },
+    { id: '0193f0b2-0000-7000-8000-00000000a003', name: 'Diego', hasAccount: false, isAdmin: false },
   ],
 }
 
@@ -53,11 +53,11 @@ export const BAR_HISTORY = [
   {
     id: 'e2',
     at: new Date().toISOString(),
-    actorId: 'm-lia',
+    actorId: '0193f0b2-0000-7000-8000-00000000a001',
     type: 'member_renamed',
-    data: { memberId: 'm-diego', from: 'Dieog', to: 'Diego' },
+    data: { memberId: '0193f0b2-0000-7000-8000-00000000a003', from: 'Dieog', to: 'Diego' },
   },
-  { id: 'e1', at: new Date().toISOString(), actorId: 'm-lia', type: 'created', data: { people: ['Ana', 'Dieog'] } },
+  { id: 'e1', at: new Date().toISOString(), actorId: '0193f0b2-0000-7000-8000-00000000a001', type: 'created', data: { people: ['Ana', 'Dieog'] } },
 ]
 
 export const SUMMARIES = [
@@ -71,8 +71,8 @@ export const INVITE_PREVIEW = {
   name: 'Bar do Zé',
   kind: 'quick',
   people: [
-    { id: 'm-ana', name: 'Ana' },
-    { id: 'm-diego', name: 'Diego' },
+    { id: '0193f0b2-0000-7000-8000-00000000a002', name: 'Ana' },
+    { id: '0193f0b2-0000-7000-8000-00000000a003', name: 'Diego' },
   ],
   groupId: null,
 }
