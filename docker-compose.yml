@@ -43,6 +43,8 @@ services:
       # até o serviço de e-mail ser escolhido, sem envio do link de login)
       ConnectionStrings__Racha: Host=db;Port=5432;Database=racha;Username=racha;Password=racha
       Accounts__PublicUrl: http://localhost:8080
+      # Chave dos links de convite, só para este stack local (em produção ela vem do .env)
+      Groups__InviteKey: chave-so-do-stack-local-nunca-use-em-producao
     depends_on:
       migrate:
         condition: service_completed_successfully

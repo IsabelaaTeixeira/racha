@@ -12,6 +12,7 @@ public static class AccountsEndpoints
 {
     public const string LinkRateLimit = "login-link";
     public const string VerifyRateLimit = "login-verify";
+    public const string InviteRateLimit = "invite";
 
     private const string InvalidEmail =
         "Confere o e-mail: ele precisa de um @ e de um domínio, como voce@exemplo.com.";

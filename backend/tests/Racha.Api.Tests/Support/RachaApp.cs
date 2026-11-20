@@ -43,6 +43,8 @@ public sealed class RachaApp(
                 // Os testes fazem muitos pedidos do mesmo "IP"; o limite por IP tem teste próprio
                 ["Accounts:LinkRequestsPerIp"] = "1000",
                 ["Accounts:VerifyRequestsPerIp"] = "1000",
+                ["Accounts:InviteRequestsPerIp"] = "1000",
+                ["Groups:InviteKey"] = TestKeys.Invite,
                 // O Google fica desligado, a não ser nos testes dele: na máquina de quem desenvolve,
                 // os segredos do usuário (com o cliente de verdade) também valem nos testes
                 ["Authentication:Google:ClientId"] = google ? "cliente-de-teste.apps.googleusercontent.com" : "",
@@ -106,6 +108,11 @@ public sealed class RachaApp(
 }
 
 /// <summary>Os endereços da API usados nos testes.</summary>
+public static class TestKeys
+{
+    public const string Invite = "chave-dos-testes-de-convite-com-mais-de-32-caracteres";
+}
+
 public static class Routes
 {
     public static readonly Uri Providers = new("/api/auth/providers", UriKind.Relative);

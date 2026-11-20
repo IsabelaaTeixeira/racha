@@ -53,6 +53,7 @@ public static class AccountsSetup
                     cancellationToken));
             limiter.AddPolicy(AccountsEndpoints.LinkRateLimit, context => PerIp(context, o => o.LinkRequestsPerIp));
             limiter.AddPolicy(AccountsEndpoints.VerifyRateLimit, context => PerIp(context, o => o.VerifyRequestsPerIp));
+            limiter.AddPolicy(AccountsEndpoints.InviteRateLimit, context => PerIp(context, o => o.InviteRequestsPerIp));
         });
 
         return services;

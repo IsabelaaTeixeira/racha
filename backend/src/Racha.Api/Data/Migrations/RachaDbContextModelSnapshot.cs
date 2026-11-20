@@ -203,6 +203,14 @@ namespace Racha.Api.Data.Migrations
                         .HasColumnType("character varying(3)")
                         .HasColumnName("currency");
 
+                    b.Property<byte[]>("InviteTokenHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("invite_token_hash");
+
+                    b.Property<int>("InviteVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("invite_version");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -217,6 +225,10 @@ namespace Racha.Api.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_groups");
+
+                    b.HasIndex("InviteTokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_groups_invite_token_hash");
 
                     b.ToTable("groups");
                 });
@@ -245,6 +257,13 @@ namespace Racha.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("group_id");
 
+                    b.Property<long>("Sequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("sequence");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Sequence"));
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -254,8 +273,8 @@ namespace Racha.Api.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_group_events");
 
-                    b.HasIndex("GroupId", "At")
-                        .HasDatabaseName("ix_group_events_group_id_at");
+                    b.HasIndex("GroupId", "Sequence")
+                        .HasDatabaseName("ix_group_events_group_id_sequence");
 
                     b.ToTable("group_events");
                 });

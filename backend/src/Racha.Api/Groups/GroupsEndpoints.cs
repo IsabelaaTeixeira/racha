@@ -22,6 +22,10 @@ public static class GroupsEndpoints
     private const string NotFound = "Esse racha não existe ou você não está nele.";
     private const string PersonNotFound = "Essa pessoa não está no racha.";
     private const string NotYours = "Só a própria pessoa muda o nome dela no racha.";
+    private const string OnlyAdminsRenew = "Só quem administra o racha gera um link novo.";
+    private const string InvalidInvite = "Esse convite não vale mais. Peça o link novo pra quem está no racha.";
+    private const string Taken = "Esse nome já foi escolhido por outra pessoa. Escolha outro ou entre como pessoa nova.";
+    private const string ChooseSomeone = "Escolha o seu nome na lista ou entre como pessoa nova.";
 
     private static readonly string Full = $"O racha pode ter até {Group.MaxMembers} pessoas.";
 
@@ -36,7 +40,97 @@ public static class GroupsEndpoints
         groups.MapGet("/{groupId:guid}/history", HistoryAsync);
         groups.MapPost("/{groupId:guid}/members", AddMemberAsync);
         groups.MapPatch("/{groupId:guid}/members/{memberId:guid}", RenameMemberAsync);
+        groups.MapGet("/{groupId:guid}/invite", InviteAsync);
+        groups.MapPost("/{groupId:guid}/invite", RenewInviteAsync);
+
+        // A página do convite abre também para quem ainda não entrou: ela mostra o nome do
+        // racha e os nomes sem conta, para a pessoa escolher o dela antes de entrar
+        var invites = api.MapGroup("/invites").WithTags("invites").RequireRateLimiting(AccountsEndpoints.InviteRateLimit);
+        invites.MapGet("/{token}", PreviewInviteAsync);
+        invites.MapPost("/{token}/join", JoinAsync).RequireAuthorization();
         return api;
+    }
+
+    private static async Task<Results<Ok<InviteResponse>, JsonHttpResult<ErrorResponse>>> InviteAsync(
+        Guid groupId, ClaimsPrincipal principal, GroupService service, CancellationToken cancellationToken)
+    {
+        var you = await service.FindMembershipAsync(groupId, principal.UserId(), cancellationToken);
+        if (you is null)
+        {
+            return Error(StatusCodes.Status404NotFound, NotFound);
+        }
+        return TypedResults.Ok(new InviteResponse((await service.InviteUrlAsync(you.Group, cancellationToken)).ToString()));
+    }
+
+    private static async Task<Results<Ok<InviteResponse>, JsonHttpResult<ErrorResponse>>> RenewInviteAsync(
+        Guid groupId, ClaimsPrincipal principal, GroupService service, CancellationToken cancellationToken)
+    {
+        var you = await service.FindMembershipAsync(groupId, principal.UserId(), cancellationToken);
+        if (you is null)
+        {
+            return Error(StatusCodes.Status404NotFound, NotFound);
+        }
+        if (!you.IsAdmin)
+        {
+            return Error(StatusCodes.Status403Forbidden, OnlyAdminsRenew);
+        }
+        return TypedResults.Ok(new InviteResponse((await service.RenewInviteAsync(you, cancellationToken)).ToString()));
+    }
+
+    private static async Task<Results<Ok<InvitePreviewResponse>, JsonHttpResult<ErrorResponse>>> PreviewInviteAsync(
+        string token, ClaimsPrincipal principal, GroupService service, CancellationToken cancellationToken)
+    {
+        var group = await service.FindByInviteAsync(token, cancellationToken);
+        if (group is null)
+        {
+            return Error(StatusCodes.Status404NotFound, InvalidInvite);
+        }
+        var userId = principal.OptionalUserId();
+        var alreadyIn = userId is not null && group.Members.Any(m => m.UserId == userId);
+        var people = group.Members
+            .Where(m => m.UserId is null)
+            .OrderBy(m => m.NameKey, StringComparer.Ordinal)
+            .Select(m => new InviteOptionResponse(m.Id, m.Name))
+            .ToList();
+        // O identificador do racha só vai para quem já está nele (para abrir o racha)
+        return TypedResults.Ok(new InvitePreviewResponse(group.Name, KindName(group.Kind), people, alreadyIn ? group.Id : null));
+    }
+
+    private static async Task<Results<Ok<JoinResponse>, JsonHttpResult<ErrorResponse>, UnauthorizedHttpResult>> JoinAsync(
+        string token, JoinRequest request, ClaimsPrincipal principal, RachaDbContext db, GroupService service, CancellationToken cancellationToken)
+    {
+        var group = await service.FindByInviteAsync(token, cancellationToken);
+        if (group is null)
+        {
+            return Error(StatusCodes.Status404NotFound, InvalidInvite);
+        }
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == principal.UserId(), cancellationToken);
+        if (user is null)
+        {
+            return TypedResults.Unauthorized();
+        }
+        string? name = null;
+        if (request.MemberId is null)
+        {
+            if (request.Name is null)
+            {
+                return Error(StatusCodes.Status400BadRequest, ChooseSomeone);
+            }
+            name = MemberNames.Normalize(request.Name, User.NameMaxLength);
+            if (name is null)
+            {
+                return Error(StatusCodes.Status400BadRequest, InvalidPersonName);
+            }
+        }
+
+        var result = await service.JoinAsync(group, user, request.MemberId, name, cancellationToken);
+        return result.Outcome switch
+        {
+            JoinOutcome.Joined or JoinOutcome.AlreadyMember => TypedResults.Ok(new JoinResponse(result.GroupId)),
+            JoinOutcome.Taken => Error(StatusCodes.Status409Conflict, Taken),
+            JoinOutcome.Full => Error(StatusCodes.Status409Conflict, Full),
+            _ => Error(StatusCodes.Status409Conflict, Duplicate(name!)),
+        };
     }
 
     private static async Task<Ok<List<GroupSummaryResponse>>> ListAsync(
@@ -122,7 +216,7 @@ public static class GroupsEndpoints
         }
         var events = await db.GroupEvents.AsNoTracking()
             .Where(e => e.GroupId == groupId)
-            .OrderByDescending(e => e.At).ThenByDescending(e => e.Id)
+            .OrderByDescending(e => e.Sequence)
             .ToListAsync(cancellationToken);
         return TypedResults.Ok(events.Select(HistoryEntryResponse.From).ToList());
     }
@@ -187,6 +281,18 @@ public static class GroupsEndpoints
 public sealed record CreateGroupRequest(string? Name, string? Kind, IReadOnlyList<string>? People);
 
 public sealed record MemberNameRequest(string? Name);
+
+public sealed record InviteResponse(string Url);
+
+/// <summary>O que a página do convite mostra: o racha e os nomes que ainda não têm conta.</summary>
+public sealed record InvitePreviewResponse(string Name, string Kind, IReadOnlyList<InviteOptionResponse> People, Guid? GroupId);
+
+public sealed record InviteOptionResponse(Guid Id, string Name);
+
+/// <summary>Entrar pelo convite: o nome escolhido na lista (<see cref="MemberId"/>) ou um nome novo.</summary>
+public sealed record JoinRequest(Guid? MemberId, string? Name);
+
+public sealed record JoinResponse(Guid GroupId);
 
 /// <summary>Um racha na lista do início.</summary>
 public sealed record GroupSummaryResponse(Guid Id, string Name, string Kind, int People);
