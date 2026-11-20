@@ -7,6 +7,9 @@ repos:
     hooks:
       - id: trailing-whitespace
       - id: end-of-file-fixer
+        # O NuGet grava os arquivos de lock sem quebra de linha no fim e reescreve a cada
+        # restore: se o hook acrescentar a quebra, o arquivo volta a aparecer como alterado
+        exclude: (^|/)packages\.lock\.json$
       - id: check-yaml
       - id: check-merge-conflict
       - id: check-added-large-files
