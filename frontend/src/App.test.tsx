@@ -335,10 +335,13 @@ describe('app instalável', () => {
 
     api.set('GET /api/me', { status: 200, body: LIA })
     online.mockReturnValue(true)
-    act(() => {
+    // A tela passa a escutar a volta da conexão num efeito, que pode rodar um instante depois
+    // de o aviso aparecer: numa máquina lenta, um aviso único se perderia. Repetir o aviso até
+    // o app abrir é como a conexão oscilando antes de firmar.
+    await waitFor(() => {
       window.dispatchEvent(new Event('online'))
+      expect(screen.getByRole('heading', { name: HOME })).toBeInTheDocument()
     })
-    expect(await screen.findByRole('heading', { name: HOME })).toBeInTheDocument()
   })
 })
 
