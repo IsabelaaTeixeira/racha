@@ -64,3 +64,15 @@ export const SUMMARIES = [
   { id: BAR.id, name: 'Bar do Zé', kind: 'quick', people: 3 },
   { id: '0193f0b2-0000-7000-8000-0000000000f1', name: 'Viagem de fim de ano', kind: 'ongoing', people: 3 },
 ]
+
+// Um código de link de convite (22 caracteres, como os da API)
+export const INVITE_TOKEN = 'convite-do-bar-do-ze-1'
+export const INVITE_PREVIEW = {
+  name: 'Bar do Zé',
+  kind: 'quick',
+  people: [
+    { id: 'm-ana', name: 'Ana' },
+    { id: 'm-diego', name: 'Diego' },
+  ],
+  groupId: null,
+}

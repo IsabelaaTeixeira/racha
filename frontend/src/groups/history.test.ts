@@ -32,6 +32,11 @@ describe('o texto de cada linha do histórico', () => {
     [entry('lia', 'member_renamed', { memberId: 'lia', from: 'Lia', to: 'Lia M.' }), 'Você mudou o seu nome no racha para Lia M.'],
     [entry('bia', 'member_renamed', { memberId: 'bia', from: 'Beatriz', to: 'Bia' }), 'Beatriz mudou o nome no racha para Bia.'],
     [entry('saiu', 'member_added', { name: 'Carla' }), 'Alguém adicionou Carla.'],
+    [entry('lia', 'invite_renewed'), 'Você gerou um link de convite novo. O antigo parou de funcionar.'],
+    [entry('ana', 'member_claimed', { memberId: 'ana', name: 'Ana', account: 'Diego' }), 'Diego entrou pelo convite e assumiu o nome Ana.'],
+    [entry('ana', 'member_claimed', { memberId: 'ana', name: 'Ana', account: 'ana' }), 'Ana entrou pelo convite e assumiu o próprio nome.'],
+    [entry('lia', 'member_claimed', { memberId: 'lia', name: 'Lia', account: 'Lia' }), 'Você entrou pelo convite e assumiu o nome Lia.'],
+    [entry('bia', 'member_joined', { memberId: 'bia', name: 'Bia' }), 'Bia entrou pelo convite.'],
   ])('%#: %s', (event, text) => {
     expect(describeEvent(event, GROUP)).toBe(text)
   })

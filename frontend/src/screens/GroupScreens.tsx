@@ -472,8 +472,84 @@ function PeopleTab({ group, onChange }: { group: Group; onChange: (group: Group)
           ))}
         </ul>
       </Card>
+      <InviteCard group={group} />
       <AddPersonCard group={group} onAdded={(member) => onChange({ ...group, members: [...group.members, member] })} />
     </>
+  )
+}
+
+// Convidar pelo link (aba Pessoas, tela 28 do protótipo). Qualquer pessoa copia; só admin gera um
+// link novo, que faz o antigo parar de funcionar
+function InviteCard({ group }: { group: Group }) {
+  const isAdmin = group.members.some((m) => m.id === group.you && m.isAdmin)
+  const [url, setUrl] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const [status, setStatus] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    groupsApi.invite(group.id).then(
+      (invite) => active && setUrl(invite.url),
+      (failure: unknown) => active && setError(messageOf(failure)),
+    )
+    return () => {
+      active = false
+    }
+  }, [group.id])
+
+  async function copy() {
+    if (!url) return
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      setError(null)
+    } catch {
+      setError('Não deu pra copiar. Segure o link pra copiar à mão.')
+    }
+  }
+
+  async function renew() {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      setUrl((await groupsApi.renewInvite(group.id)).url)
+      setCopied(false)
+      setStatus('Link novo gerado. O antigo parou de funcionar.')
+    } catch (failure) {
+      setError(messageOf(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card className="flex flex-col gap-2.5 p-3.5">
+      <Heading level={2}>Convidar pelo link</Heading>
+      <HelpText>Quem entrar pelo link escolhe o próprio nome na lista e passa a acompanhar o racha.</HelpText>
+      {url && (
+        <span className="rounded-sm border-2 border-dashed border-line-strong bg-background px-3 py-2.5 text-[15px] font-bold break-all">
+          {url.replace(/^https?:\/\//, '')}
+        </span>
+      )}
+      <div className="flex flex-wrap gap-2.5">
+        <SmallButton onClick={copy} disabled={!url}>
+          {copied ? 'Link copiado!' : 'Copiar link'}
+        </SmallButton>
+        {isAdmin && (
+          <SmallButton onClick={renew} disabled={!url || busy}>
+            Gerar link novo
+          </SmallButton>
+        )}
+      </div>
+      {isAdmin && <HelpText>Gerar um link novo faz o antigo parar de funcionar, caso ele tenha vazado.</HelpText>}
+      {error && <ErrorText role="alert">{error}</ErrorText>}
+      <p role="status" className="m-0 text-sm font-semibold empty:hidden">
+        {status}
+      </p>
+    </Card>
   )
 }
 

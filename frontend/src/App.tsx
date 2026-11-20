@@ -3,9 +3,11 @@ import { navigate, useLocation } from './router/router.ts'
 import { NameScreen, ProfileScreen, UnavailableScreen } from './screens/AccountScreens.tsx'
 import { GroupScreen, HomeScreen, NewGroupScreen } from './screens/GroupScreens.tsx'
 import { InstallScreen } from './screens/InstallScreen.tsx'
+import { InviteScreen } from './screens/InviteScreen.tsx'
 import { EmailSentScreen, EmailSignInScreen, LinkLandingScreen, SignInScreen } from './screens/SignInScreens.tsx'
-import { newGroupKind, normalizePath, parseGroupPath, redirectFor } from './routes.ts'
+import { newGroupKind, normalizePath, parseGroupPath, parseInvitePath, redirectFor } from './routes.ts'
 import { useSession } from './session/context.ts'
+import { pendingInvite } from './session/pendingInvite.ts'
 import { forgetPendingLogin, pendingLoginEmail } from './session/pendingLogin.ts'
 import { SessionProvider } from './session/SessionProvider.tsx'
 import { useTheme } from './theme/useTheme.ts'
@@ -35,9 +37,21 @@ function Routes() {
     }
   }, [resumeEmail, target, session.status, path])
 
+  // Voltando do login no meio de um convite: de volta ao convite, uma vez, com a escolha marcada
+  // (o Google e o link do e-mail trazem a pessoa para o início ou para "Como você quer aparecer")
+  const [inviteToResume] = useState(() => pendingInvite()?.token ?? null)
+  const inviteChecked = useRef(false)
+  useEffect(() => {
+    if (inviteChecked.current || !inviteToResume || target || session.status !== 'authenticated') return
+    inviteChecked.current = true
+    if (parseInvitePath(path) === null) navigate(`/c/${inviteToResume}`, { replace: true })
+  }, [inviteToResume, target, session.status, path])
+
   if (session.status === 'loading' || target) return null
   if (session.status === 'unavailable') return <UnavailableScreen onRetry={retry} />
 
+  const inviteToken = parseInvitePath(path)
+  if (inviteToken) return <InviteScreen key={inviteToken} token={inviteToken} />
   const groupRoute = parseGroupPath(path)
   if (groupRoute) return <GroupScreen key={groupRoute.id} id={groupRoute.id} tab={groupRoute.tab} />
   const newKind = newGroupKind(path)

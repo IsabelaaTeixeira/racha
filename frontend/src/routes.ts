@@ -24,6 +24,13 @@ export function groupPath(id: string, tab: GroupTab = 'resumo'): string {
   return tab === 'resumo' ? `/rachas/${id}` : `/rachas/${id}/${tab}`
 }
 
+// O convite: /c/<código do link>
+const INVITE_PATH = /^\/c\/([A-Za-z0-9_-]{22})$/
+
+export function parseInvitePath(path: string): string | null {
+  return INVITE_PATH.exec(path)?.[1] ?? null
+}
+
 function isAppPath(path: string): boolean {
   return APP_PATHS.includes(path) || newGroupKind(path) !== null || parseGroupPath(path) !== null
 }
@@ -31,9 +38,11 @@ function isAppPath(path: string): boolean {
 // Para onde a pessoa deve ir, ou null se pode ficar onde está:
 // - quem não entrou só vê as telas de entrar;
 // - quem entrou não volta para elas e, sem nome, primeiro diz como quer aparecer;
-// - o link do e-mail abre para todos (pode ser outra conta).
+// - o link do e-mail e o convite abrem para todos (o convite, também para quem ainda não
+//   disse o nome: a pessoa escolhe ou digita o nome dela no próprio convite).
 export function redirectFor(session: SessionState, path: string): string | null {
   if (session.status === 'loading' || session.status === 'unavailable' || path === '/entrar/link') return null
+  if (parseInvitePath(path) !== null) return null
   if (session.status === 'anonymous') return SIGN_IN_PATHS.includes(path) ? null : '/entrar'
   if (SIGN_IN_PATHS.includes(path) || !isAppPath(path)) return '/'
   if (!session.user.name && path !== '/perfil/nome') return '/perfil/nome'

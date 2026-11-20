@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
 import { watchInstall } from './pwa/install.ts'
 import { rememberPendingLogin } from './session/pendingLogin.ts'
-import { BAR, BAR_HISTORY, LIA, mockApi, SUMMARIES } from './test/api-mock.ts'
+import { BAR, BAR_HISTORY, INVITE_PREVIEW, INVITE_TOKEN, LIA, mockApi, SUMMARIES } from './test/api-mock.ts'
+import { rememberPendingInvite } from './session/pendingInvite.ts'
 import { axeViolations } from './test/axe.ts'
 
 function start(path: string) {
@@ -345,6 +346,7 @@ const SIGNED_IN = {
   'GET /api/me': { status: 200, body: LIA },
   [`GET /api/groups/${BAR.id}`]: { status: 200, body: BAR },
   [`GET /api/groups/${BAR.id}/history`]: { status: 200, body: BAR_HISTORY },
+  [`GET /api/groups/${BAR.id}/invite`]: { status: 200, body: { url: `http://localhost:3000/c/${INVITE_TOKEN}` } },
 }
 
 describe('rachas', () => {
@@ -482,6 +484,108 @@ describe('rachas', () => {
   })
 })
 
+describe('convite', () => {
+  const INVITE = { [`GET /api/invites/${INVITE_TOKEN}`]: { status: 200, body: INVITE_PREVIEW } }
+
+  it('na aba Pessoas, qualquer um copia o link, e o admin gera um novo', async () => {
+    const user = userEvent.setup()
+    const api = mockApi({
+      ...SIGNED_IN,
+      [`POST /api/groups/${BAR.id}/invite`]: { status: 200, body: { url: 'http://localhost:3000/c/link-novo-do-bar-do-z' } },
+    })
+    start(`/rachas/${BAR.id}/pessoas`)
+    expect(await screen.findByText(`localhost:3000/c/${INVITE_TOKEN}`)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Copiar link' }))
+    expect(await navigator.clipboard.readText()).toBe(`http://localhost:3000/c/${INVITE_TOKEN}`)
+    expect(screen.getByRole('button', { name: 'Link copiado!' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Gerar link novo' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Link novo gerado. O antigo parou de funcionar.')
+    expect(screen.getByText('localhost:3000/c/link-novo-do-bar-do-z')).toBeInTheDocument()
+    expect(api.calls.some((c) => c.method === 'POST' && c.path === `/api/groups/${BAR.id}/invite`)).toBe(true)
+  })
+
+  it('quem não é admin não vê "Gerar link novo"', async () => {
+    mockApi({
+      ...SIGNED_IN,
+      [`GET /api/groups/${BAR.id}`]: { status: 200, body: { ...BAR, you: 'm-ana', members: BAR.members.map((m) => (m.id === 'm-ana' ? { ...m, hasAccount: true } : m)) } },
+    })
+    start(`/rachas/${BAR.id}/pessoas`)
+    expect(await screen.findByRole('button', { name: 'Copiar link' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Gerar link novo' })).not.toBeInTheDocument()
+  })
+
+  it('sem conta conectada, escolhe o nome, entra pelo e-mail e volta para o convite com a escolha marcada', async () => {
+    const user = userEvent.setup()
+    mockApi({ ...ANONYMOUS, ...INVITE })
+    start(`/c/${INVITE_TOKEN}`)
+    expect(await screen.findByRole('heading', { name: 'Te chamaram pro racha Bar do Zé' })).toBeInTheDocument()
+    const email = await screen.findByRole('button', { name: 'Receber link no e-mail' })
+    expect(email).toBeDisabled()
+    await user.click(screen.getByRole('radio', { name: 'Ana' }))
+    await user.click(email)
+    expect(await screen.findByRole('textbox', { name: 'Qual é o seu e-mail?' })).toBeInTheDocument()
+    expect(JSON.parse(window.localStorage.getItem('racha.pending-invite')!)).toMatchObject({
+      token: INVITE_TOKEN,
+      choice: { memberId: 'm-ana' },
+    })
+  })
+
+  it('depois do login, volta ao convite com a escolha marcada e entra no racha', async () => {
+    const user = userEvent.setup()
+    rememberPendingInvite(INVITE_TOKEN, { memberId: 'm-ana' })
+    const api = mockApi({
+      ...SIGNED_IN,
+      ...INVITE,
+      'GET /api/groups': { status: 200, body: [] },
+      [`POST /api/invites/${INVITE_TOKEN}/join`]: { status: 200, body: { groupId: BAR.id } },
+    })
+    start('/')
+    expect(await screen.findByRole('radio', { name: 'Ana' })).toBeChecked()
+    expect(window.location.pathname).toBe(`/c/${INVITE_TOKEN}`)
+    expect(window.localStorage.getItem('racha.pending-invite')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Entrar no racha' }))
+    expect(await screen.findByRole('heading', { name: 'Bar do Zé' })).toBeInTheDocument()
+    expect(api.calls.find((c) => c.path.endsWith('/join'))!.body).toEqual({ memberId: 'm-ana' })
+  })
+
+  it('"Não estou na lista" entra com o nome digitado, que já vem com o do perfil', async () => {
+    const user = userEvent.setup()
+    const api = mockApi({
+      ...SIGNED_IN,
+      ...INVITE,
+      [`POST /api/invites/${INVITE_TOKEN}/join`]: { status: 200, body: { groupId: BAR.id } },
+    })
+    start(`/c/${INVITE_TOKEN}`)
+    await user.click(await screen.findByRole('radio', { name: 'Não estou na lista' }))
+    expect(screen.getByRole('textbox', { name: 'Seu nome' })).toHaveValue('Lia')
+    await user.click(screen.getByRole('button', { name: 'Entrar no racha' }))
+    expect(await screen.findByRole('heading', { name: 'Bar do Zé' })).toBeInTheDocument()
+    expect(api.calls.find((c) => c.path.endsWith('/join'))!.body).toEqual({ name: 'Lia' })
+  })
+
+  it('quem já está no racha vai direto para ele', async () => {
+    const user = userEvent.setup()
+    mockApi({ ...SIGNED_IN, [`GET /api/invites/${INVITE_TOKEN}`]: { status: 200, body: { ...INVITE_PREVIEW, groupId: BAR.id } } })
+    start(`/c/${INVITE_TOKEN}`)
+    expect(await screen.findByRole('heading', { name: 'Você já está nesse racha' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Abrir o racha' }))
+    expect(await screen.findByRole('heading', { name: 'Bar do Zé' })).toBeInTheDocument()
+  })
+
+  it('um convite que não vale mais explica e leva ao início', async () => {
+    mockApi({
+      ...ANONYMOUS,
+      [`GET /api/invites/${INVITE_TOKEN}`]: { status: 404, body: { error: "Esse convite não vale mais. Peça o link novo pra quem está no racha." } },
+    })
+    start(`/c/${INVITE_TOKEN}`)
+    expect(await screen.findByRole('heading', { name: 'Esse convite não vale mais' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ir para o início' })).toBeInTheDocument()
+  })
+})
+
 describe('acessibilidade das telas', () => {
   it.each([
     ['entrar', '/entrar', ANONYMOUS],
@@ -496,6 +600,7 @@ describe('acessibilidade das telas', () => {
     ['racha: resumo', `/rachas/${BAR.id}`, SIGNED_IN],
     ['racha: pessoas', `/rachas/${BAR.id}/pessoas`, SIGNED_IN],
     ['racha: histórico', `/rachas/${BAR.id}/historico`, SIGNED_IN],
+    ['convite', `/c/${INVITE_TOKEN}`, { ...ANONYMOUS, [`GET /api/invites/${INVITE_TOKEN}`]: { status: 200, body: INVITE_PREVIEW } }],
   ])('a tela %s não tem violações da WCAG 2.2 AA', async (_, path, routes) => {
     // A tela do e-mail enviado precisa de um pedido em andamento
     if (path === '/entrar/email/enviado') rememberPendingLogin('lia@exemplo.com')
