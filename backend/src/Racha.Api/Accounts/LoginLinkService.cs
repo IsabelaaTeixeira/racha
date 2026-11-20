@@ -146,6 +146,7 @@ public sealed partial class LoginLinkService(
             : await db.LoginLinks.AsNoTracking()
                 .Where(l => l.Email == email && l.UsedAt == null && l.ExpiresAt > now)
                 .OrderByDescending(l => l.CreatedAt)
+                .ThenByDescending(l => l.Id) // desempate fixo: a escolha nunca alterna entre dois pedidos
                 .FirstOrDefaultAsync(cancellationToken);
         if (digits is null || link?.CodeHash is null)
         {
