@@ -1,0 +1,220 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+using Racha.Api.Accounts;
+using Racha.Api.Data;
+using Racha.Api.Security;
+
+namespace Racha.Api.Groups;
+
+/// <summary>
+/// As rotas dos rachas (/api/groups). Todas exigem login, e cada uma confere que quem pede
+/// está no racha: quem não está recebe 404, como se o racha não existisse.
+/// </summary>
+public static class GroupsEndpoints
+{
+    private const string InvalidGroupName = "O nome do racha precisa ter de 1 a 60 caracteres.";
+    private const string InvalidKind = "Escolha entre racha rápido e racha fixo.";
+    private const string InvalidPersonName = "O nome precisa ter de 1 a 60 caracteres.";
+    private const string NeedsPeople = "O racha precisa de pelo menos mais uma pessoa além de você.";
+    private const string NoProfileName = "Diga como você quer aparecer nos rachas antes de criar um.";
+    private const string NotFound = "Esse racha não existe ou você não está nele.";
+    private const string PersonNotFound = "Essa pessoa não está no racha.";
+    private const string NotYours = "Só a própria pessoa muda o nome dela no racha.";
+
+    private static readonly string Full = $"O racha pode ter até {Group.MaxMembers} pessoas.";
+
+    private static string Duplicate(string name) => $"Já tem {name} no racha. Use outro nome, como “{name} B.”.";
+
+    public static RouteGroupBuilder MapGroups(this RouteGroupBuilder api)
+    {
+        var groups = api.MapGroup("/groups").WithTags("groups").RequireAuthorization();
+        groups.MapGet("/", ListAsync);
+        groups.MapPost("/", CreateAsync);
+        groups.MapGet("/{groupId:guid}", GetAsync);
+        groups.MapGet("/{groupId:guid}/history", HistoryAsync);
+        groups.MapPost("/{groupId:guid}/members", AddMemberAsync);
+        groups.MapPatch("/{groupId:guid}/members/{memberId:guid}", RenameMemberAsync);
+        return api;
+    }
+
+    private static async Task<Ok<List<GroupSummaryResponse>>> ListAsync(
+        ClaimsPrincipal principal, RachaDbContext db, CancellationToken cancellationToken)
+    {
+        var userId = principal.UserId();
+        var rows = await db.Members.AsNoTracking()
+            .Where(m => m.UserId == userId)
+            .OrderByDescending(m => m.Group.CreatedAt)
+            .Select(m => new { m.Group.Id, m.Group.Name, m.Group.Kind, People = m.Group.Members.Count })
+            .ToListAsync(cancellationToken);
+        return TypedResults.Ok(rows.Select(r => new GroupSummaryResponse(r.Id, r.Name, KindName(r.Kind), r.People)).ToList());
+    }
+
+    private static async Task<Results<Created<GroupResponse>, JsonHttpResult<ErrorResponse>, UnauthorizedHttpResult>> CreateAsync(
+        CreateGroupRequest request, ClaimsPrincipal principal, RachaDbContext db, GroupService service, CancellationToken cancellationToken)
+    {
+        var name = MemberNames.Normalize(request.Name, Group.NameMaxLength);
+        if (name is null)
+        {
+            return Error(StatusCodes.Status400BadRequest, InvalidGroupName);
+        }
+        if (ParseKind(request.Kind) is not { } kind)
+        {
+            return Error(StatusCodes.Status400BadRequest, InvalidKind);
+        }
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == principal.UserId(), cancellationToken);
+        if (user is null)
+        {
+            return TypedResults.Unauthorized();
+        }
+        if (user.Name is null)
+        {
+            return Error(StatusCodes.Status400BadRequest, NoProfileName);
+        }
+
+        var people = new List<string>();
+        var keys = new HashSet<string> { MemberNames.Key(user.Name) };
+        foreach (var raw in request.People ?? [])
+        {
+            if (MemberNames.Normalize(raw, User.NameMaxLength) is not { } person)
+            {
+                return Error(StatusCodes.Status400BadRequest, InvalidPersonName);
+            }
+            if (!keys.Add(MemberNames.Key(person)))
+            {
+                return Error(StatusCodes.Status400BadRequest, Duplicate(person));
+            }
+            people.Add(person);
+        }
+        if (people.Count == 0)
+        {
+            return Error(StatusCodes.Status400BadRequest, NeedsPeople);
+        }
+        if (people.Count + 1 > Group.MaxMembers)
+        {
+            return Error(StatusCodes.Status400BadRequest, Full);
+        }
+
+        var group = await service.CreateAsync(user, user.Name, name, kind, people, cancellationToken);
+        var you = group.Members.Single(m => m.UserId == user.Id);
+        return TypedResults.Created($"/api/groups/{group.Id}", GroupResponse.From(group, group.Members, you));
+    }
+
+    private static async Task<Results<Ok<GroupResponse>, JsonHttpResult<ErrorResponse>>> GetAsync(
+        Guid groupId, ClaimsPrincipal principal, RachaDbContext db, GroupService service, CancellationToken cancellationToken)
+    {
+        var you = await service.FindMembershipAsync(groupId, principal.UserId(), cancellationToken);
+        if (you is null)
+        {
+            return Error(StatusCodes.Status404NotFound, NotFound);
+        }
+        var members = await db.Members.AsNoTracking().Where(m => m.GroupId == groupId).ToListAsync(cancellationToken);
+        return TypedResults.Ok(GroupResponse.From(you.Group, members, you));
+    }
+
+    private static async Task<Results<Ok<List<HistoryEntryResponse>>, JsonHttpResult<ErrorResponse>>> HistoryAsync(
+        Guid groupId, ClaimsPrincipal principal, RachaDbContext db, GroupService service, CancellationToken cancellationToken)
+    {
+        if (await service.FindMembershipAsync(groupId, principal.UserId(), cancellationToken) is null)
+        {
+            return Error(StatusCodes.Status404NotFound, NotFound);
+        }
+        var events = await db.GroupEvents.AsNoTracking()
+            .Where(e => e.GroupId == groupId)
+            .OrderByDescending(e => e.At).ThenByDescending(e => e.Id)
+            .ToListAsync(cancellationToken);
+        return TypedResults.Ok(events.Select(HistoryEntryResponse.From).ToList());
+    }
+
+    private static async Task<Results<Created<MemberResponse>, JsonHttpResult<ErrorResponse>>> AddMemberAsync(
+        Guid groupId, MemberNameRequest request, ClaimsPrincipal principal, GroupService service, CancellationToken cancellationToken)
+    {
+        var actor = await service.FindMembershipAsync(groupId, principal.UserId(), cancellationToken);
+        if (actor is null)
+        {
+            return Error(StatusCodes.Status404NotFound, NotFound);
+        }
+        if (MemberNames.Normalize(request.Name, User.NameMaxLength) is not { } name)
+        {
+            return Error(StatusCodes.Status400BadRequest, InvalidPersonName);
+        }
+        var (result, member) = await service.AddMemberAsync(actor, name, cancellationToken);
+        return result switch
+        {
+            MemberChange.Done => TypedResults.Created($"/api/groups/{groupId}/members/{member!.Id}", MemberResponse.From(member)),
+            MemberChange.Full => Error(StatusCodes.Status409Conflict, Full),
+            _ => Error(StatusCodes.Status409Conflict, Duplicate(name)),
+        };
+    }
+
+    private static async Task<Results<Ok<MemberResponse>, JsonHttpResult<ErrorResponse>>> RenameMemberAsync(
+        Guid groupId, Guid memberId, MemberNameRequest request, ClaimsPrincipal principal, GroupService service, CancellationToken cancellationToken)
+    {
+        var actor = await service.FindMembershipAsync(groupId, principal.UserId(), cancellationToken);
+        if (actor is null)
+        {
+            return Error(StatusCodes.Status404NotFound, NotFound);
+        }
+        if (MemberNames.Normalize(request.Name, User.NameMaxLength) is not { } name)
+        {
+            return Error(StatusCodes.Status400BadRequest, InvalidPersonName);
+        }
+        var (result, member) = await service.RenameMemberAsync(actor, memberId, name, cancellationToken);
+        return result switch
+        {
+            MemberChange.Done => TypedResults.Ok(MemberResponse.From(member!)),
+            MemberChange.NotFound => Error(StatusCodes.Status404NotFound, PersonNotFound),
+            MemberChange.NotYours => Error(StatusCodes.Status403Forbidden, NotYours),
+            _ => Error(StatusCodes.Status409Conflict, Duplicate(name)),
+        };
+    }
+
+    internal static string KindName(GroupKind kind) => kind == GroupKind.Quick ? "quick" : "ongoing";
+
+    internal static GroupKind? ParseKind(string? kind) => kind switch
+    {
+        "quick" => GroupKind.Quick,
+        "ongoing" => GroupKind.Ongoing,
+        _ => null,
+    };
+
+    private static JsonHttpResult<ErrorResponse> Error(int status, string message) =>
+        TypedResults.Json(new ErrorResponse(message), statusCode: status);
+}
+
+/// <summary>Um racha novo: o nome, o tipo ("quick" ou "ongoing") e as outras pessoas.</summary>
+public sealed record CreateGroupRequest(string? Name, string? Kind, IReadOnlyList<string>? People);
+
+public sealed record MemberNameRequest(string? Name);
+
+/// <summary>Um racha na lista do início.</summary>
+public sealed record GroupSummaryResponse(Guid Id, string Name, string Kind, int People);
+
+public sealed record MemberResponse(Guid Id, string Name, bool HasAccount, bool IsAdmin)
+{
+    public static MemberResponse From(Member member) => new(member.Id, member.Name, member.UserId is not null, member.IsAdmin);
+}
+
+/// <summary>Um racha, com as pessoas e quem você é nele (<see cref="You"/>).</summary>
+public sealed record GroupResponse(
+    Guid Id, string Name, string Kind, DateTimeOffset CreatedAt, Guid You, IReadOnlyList<MemberResponse> Members)
+{
+    public static GroupResponse From(Group group, IEnumerable<Member> members, Member you) => new(
+        group.Id,
+        group.Name,
+        GroupsEndpoints.KindName(group.Kind),
+        group.CreatedAt,
+        you.Id,
+        [.. members.OrderBy(m => m.NameKey, StringComparer.Ordinal).Select(MemberResponse.From)]);
+}
+
+/// <summary>Uma linha do histórico; o texto é montado no site a partir do tipo e dos dados.</summary>
+public sealed record HistoryEntryResponse(Guid Id, DateTimeOffset At, Guid? ActorId, string Type, JsonElement Data)
+{
+    public static HistoryEntryResponse From(GroupEvent entry)
+    {
+        using var data = JsonDocument.Parse(entry.Data);
+        return new(entry.Id, entry.At, entry.ActorMemberId, entry.Type, data.RootElement.Clone());
+    }
+}

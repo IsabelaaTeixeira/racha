@@ -1,0 +1,83 @@
+using Racha.Api.Accounts;
+
+namespace Racha.Api.Groups;
+
+/// <summary>Os dois jeitos de usar o Racha (docs/visao.md).</summary>
+public enum GroupKind
+{
+    /// <summary>Racha rápido: a conta na hora (bar, passeio).</summary>
+    Quick,
+
+    /// <summary>Racha fixo: o grupo ao longo do tempo (viagem, república, família).</summary>
+    Ongoing,
+}
+
+/// <summary>Um racha. Na interface é sempre "racha"; no código, um grupo de pessoas.</summary>
+public sealed class Group
+{
+    public const int NameMaxLength = 60;
+
+    /// <summary>Pessoas por racha, contra abuso (decisão de 20/11/2026).</summary>
+    public const int MaxMembers = 50;
+
+    public Guid Id { get; set; }
+    public required string Name { get; set; }
+    public GroupKind Kind { get; set; }
+
+    /// <summary>Só real por enquanto, mas guardada desde já para outras moedas entrarem depois.</summary>
+    public string Currency { get; set; } = "BRL";
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public List<Member> Members { get; } = [];
+}
+
+/// <summary>
+/// Uma pessoa do racha. Só quem cria precisa ter conta: as outras entram só com o nome
+/// (<see cref="UserId"/> vazio) e podem, depois, entrar pelo convite e assumir o próprio nome.
+/// </summary>
+public sealed class Member
+{
+    public Guid Id { get; set; }
+    public Guid GroupId { get; set; }
+    public Group Group { get; set; } = null!;
+
+    /// <summary>O nome como o grupo conhece a pessoa (pode ser diferente do nome do perfil).</summary>
+    public required string Name { get; set; }
+
+    /// <summary>
+    /// O nome em minúsculas e com espaços simples, só para não haver duas "Ana" no mesmo racha.
+    /// </summary>
+    public required string NameKey { get; set; }
+
+    public Guid? UserId { get; set; }
+    public User? User { get; set; }
+    public bool IsAdmin { get; set; }
+    public DateTimeOffset AddedAt { get; set; }
+}
+
+/// <summary>
+/// Uma linha do histórico do racha, que todo mundo do racha vê. Guarda o tipo e os dados do
+/// que aconteceu (com os nomes da época); o texto é montado no site.
+/// </summary>
+public sealed class GroupEvent
+{
+    public Guid Id { get; set; }
+    public Guid GroupId { get; set; }
+    public DateTimeOffset At { get; set; }
+
+    /// <summary>Quem fez (uma pessoa do racha com conta).</summary>
+    public Guid? ActorMemberId { get; set; }
+
+    public required string Type { get; set; }
+
+    /// <summary>Os detalhes, em JSON (ex.: {"name":"Bruno"}).</summary>
+    public required string Data { get; set; }
+}
+
+/// <summary>Os tipos de linha do histórico.</summary>
+public static class GroupEventTypes
+{
+    public const string Created = "created";
+    public const string MemberAdded = "member_added";
+    public const string MemberRenamed = "member_renamed";
+}

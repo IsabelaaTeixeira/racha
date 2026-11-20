@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Racha.Api.Accounts;
+using Racha.Api.Groups;
 
 namespace Racha.Api.Data;
 
@@ -14,6 +15,9 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<LoginLink> LoginLinks => Set<LoginLink>();
     public DbSet<LoginCodeFailure> LoginCodeFailures => Set<LoginCodeFailure>();
+    public DbSet<Group> Groups => Set<Group>();
+    public DbSet<Member> Members => Set<Member>();
+    public DbSet<GroupEvent> GroupEvents => Set<GroupEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -48,6 +52,35 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
             // Para contar as tentativas erradas de um e-mail nas últimas 24 horas
             failure.HasIndex(f => new { f.Email, f.FailedAt });
             failure.HasIndex(f => f.FailedAt);
+        });
+
+        modelBuilder.Entity<Group>(group =>
+        {
+            group.Property(g => g.Name).HasMaxLength(Group.NameMaxLength);
+            group.Property(g => g.Kind).HasConversion<string>().HasMaxLength(16);
+            group.Property(g => g.Currency).HasMaxLength(3);
+            group.HasMany(g => g.Members).WithOne(m => m.Group).HasForeignKey(m => m.GroupId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Member>(member =>
+        {
+            member.Property(m => m.Name).HasMaxLength(User.NameMaxLength);
+            member.Property(m => m.NameKey).HasMaxLength(User.NameMaxLength);
+            // Não há duas "Ana" no mesmo racha, nem a mesma conta duas vezes
+            member.HasIndex(m => new { m.GroupId, m.NameKey }).IsUnique();
+            member.HasIndex(m => new { m.GroupId, m.UserId }).IsUnique().HasFilter("user_id IS NOT NULL");
+            // Para listar os rachas de uma conta
+            member.HasIndex(m => m.UserId);
+            // Se um dia a conta for apagada, a pessoa continua no racha pelo nome
+            member.HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<GroupEvent>(entry =>
+        {
+            entry.Property(e => e.Type).HasMaxLength(40);
+            entry.Property(e => e.Data).HasColumnType("jsonb");
+            entry.HasIndex(e => new { e.GroupId, e.At });
+            entry.HasOne<Group>().WithMany().HasForeignKey(e => e.GroupId).OnDelete(DeleteBehavior.Cascade);
         });
 
         UseSnakeCaseNames(modelBuilder);
