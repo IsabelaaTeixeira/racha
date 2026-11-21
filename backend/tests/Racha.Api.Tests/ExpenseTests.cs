@@ -642,6 +642,35 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
     }
 
     [Fact]
+    public async Task O_saldo_de_cada_pessoa_soma_as_contas_e_aparece_no_inicio()
+    {
+        await using var racha = await RachaAsync("saldos");
+        var (lia, ana, bruno, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bruno"), racha.IdOf("Bia"));
+        await CreateAsync(racha, racha.Lia, Equal(9000, lia, [lia, ana, bruno]));
+        await CreateAsync(racha, racha.Bia, Equal(3000, bia, [lia, bia], description: "Uber"));
+        // A conta apagada não conta
+        var deleted = await CreateAsync(racha, racha.Lia, Equal(50000, lia, [lia, ana]));
+        await DeleteAsync(racha, racha.Lia, deleted);
+
+        var balances = (await racha.Bia.GetFromJsonAsync<List<BalanceResponse>>(Url($"/api/groups/{racha.Group.Id}/balances"), Cancellation))!;
+        var byId = balances.ToDictionary(b => b.MemberId);
+        var outside = await racha.Caio.GetAsync(Url($"/api/groups/{racha.Group.Id}/balances"), Cancellation);
+        var home = (await racha.Lia.GetFromJsonAsync<List<GroupSummaryResponse>>(Url("/api/groups"), Cancellation))!;
+
+        // A Lia pagou 90 e consumiu 30 + 15; a Bia pagou 30 e consumiu 15
+        Assert.Equal((9000L, 4500L, 4500L), (byId[lia].Paid, byId[lia].Consumed, byId[lia].Balance));
+        Assert.Equal(-3000, byId[ana].Balance);
+        Assert.Equal(-3000, byId[bruno].Balance);
+        Assert.Equal(1500, byId[bia].Balance);
+        Assert.Equal(0, balances.Sum(b => b.Balance));
+        Assert.Equal(HttpStatusCode.NotFound, outside.StatusCode);
+        var summary = Assert.Single(home);
+        Assert.Equal((2, 4500L), (summary.Expenses, summary.YourBalance));
+        var list = await ListAsync(racha, racha.Lia);
+        Assert.Equal(PaymentMethods.OnePayer, list[0].PaymentMethod);
+    }
+
+    [Fact]
     public async Task O_historico_e_as_respostas_nao_trazem_o_e_mail_de_ninguem()
     {
         await using var racha = await RachaAsync("privacidade");
