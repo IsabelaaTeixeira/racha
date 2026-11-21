@@ -218,9 +218,20 @@ public static class GroupsEndpoints
         var rows = await db.Members.AsNoTracking()
             .Where(m => m.UserId == userId)
             .OrderByDescending(m => m.Group.CreatedAt)
-            .Select(m => new { m.Group.Id, m.Group.Name, m.Group.Kind, People = m.Group.Members.Count })
+            .Select(m => new
+            {
+                m.Group.Id,
+                m.Group.Name,
+                m.Group.Kind,
+                People = m.Group.Members.Count,
+                Expenses = db.Expenses.Count(e => e.GroupId == m.GroupId && e.DeletedAt == null),
+                // O seu saldo no racha: o que você pagou menos o que consumiu
+                Balance = db.ExpenseShares
+                    .Where(s => s.MemberId == m.Id && db.Expenses.Any(e => e.Id == s.ExpenseId && e.DeletedAt == null))
+                    .Sum(s => s.Paid - s.Total),
+            })
             .ToListAsync(cancellationToken);
-        return TypedResults.Ok(rows.Select(r => new GroupSummaryResponse(r.Id, r.Name, KindName(r.Kind), r.People)).ToList());
+        return TypedResults.Ok(rows.Select(r => new GroupSummaryResponse(r.Id, r.Name, KindName(r.Kind), r.People, r.Expenses, r.Balance)).ToList());
     }
 
     private static async Task<Results<Created<GroupResponse>, JsonHttpResult<ErrorResponse>, UnauthorizedHttpResult>> CreateAsync(
@@ -372,8 +383,8 @@ public sealed record JoinRequest(Guid? MemberId, string? Name);
 
 public sealed record JoinResponse(Guid GroupId);
 
-/// <summary>Um racha na lista do início.</summary>
-public sealed record GroupSummaryResponse(Guid Id, string Name, string Kind, int People);
+/// <summary>Um racha na lista do início, com quantas contas tem e o seu saldo nele.</summary>
+public sealed record GroupSummaryResponse(Guid Id, string Name, string Kind, int People, int Expenses, long YourBalance);
 
 public sealed record MemberResponse(Guid Id, string Name, bool HasAccount, bool IsAdmin)
 {

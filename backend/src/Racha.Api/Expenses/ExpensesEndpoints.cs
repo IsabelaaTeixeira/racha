@@ -42,7 +42,30 @@ public static class ExpensesEndpoints
         expenses.MapPut("/{expenseId:guid}", UpdateAsync);
         expenses.MapDelete("/{expenseId:guid}", DeleteAsync);
         expenses.MapPost("/{expenseId:guid}/undo", UndoAsync);
+        api.MapGet("/groups/{groupId:guid}/balances", BalancesAsync).WithTags("expenses").RequireAuthorization();
         return api;
+    }
+
+    // O saldo de cada pessoa do racha: quanto pagou menos quanto consumiu, somando as contas.
+    // Quem pagou para quem (e marcar como pago) chega com o acerto (M4)
+    private static async Task<Results<Ok<List<BalanceResponse>>, JsonHttpResult<ErrorResponse>>> BalancesAsync(
+        Guid groupId, ClaimsPrincipal principal, GroupService groups, ExpenseService service, CancellationToken cancellationToken)
+    {
+        var you = await groups.FindMembershipAsync(groupId, principal.UserId(), cancellationToken);
+        if (you is null)
+        {
+            return Error(StatusCodes.Status404NotFound, GroupNotFound);
+        }
+        var members = await service.MembersAsync(groupId, cancellationToken);
+        var totals = await service.BalancesAsync(groupId, cancellationToken);
+        return TypedResults.Ok(members
+            .OrderBy(m => m.NameKey, StringComparer.Ordinal)
+            .Select(m =>
+            {
+                var (paid, consumed) = totals.GetValueOrDefault(m.Id);
+                return new BalanceResponse(m.Id, paid, consumed, paid - consumed);
+            })
+            .ToList());
     }
 
     private static async Task<Results<Ok<List<ExpenseSummaryResponse>>, JsonHttpResult<ErrorResponse>>> ListAsync(
@@ -208,13 +231,25 @@ public sealed record VersionRequest(int Version);
 /// <summary>Depois de apagar: a versão nova e até quando dá para desfazer.</summary>
 public sealed record UndoResponse(int Version, DateTimeOffset UndoUntil);
 
+/// <summary>O saldo de uma pessoa: positivo, ela recebe; negativo, ela deve.</summary>
+public sealed record BalanceResponse(Guid MemberId, long Paid, long Consumed, long Balance);
+
 public sealed record ShareResponse(Guid MemberId, long Consumption, long Fee, long Total, long Paid, int ExtraCents);
 
 /// <summary>Uma conta na lista: o suficiente para a aba Contas.</summary>
 /// <param name="PaidBy">Quem pagou, na ordem fixa.</param>
 /// <param name="YourTotal">A sua parte na conta (0 se você não consumiu).</param>
+/// <param name="PaymentMethod">Como foi pago ("single", "several" ou "each"), para a linha "pago por".</param>
 public sealed record ExpenseSummaryResponse(
-    Guid Id, string Description, DateOnly Date, long Total, Guid? CreatedById, IReadOnlyList<Guid> PaidBy, long YourTotal, int Version)
+    Guid Id,
+    string Description,
+    DateOnly Date,
+    long Total,
+    Guid? CreatedById,
+    string PaymentMethod,
+    IReadOnlyList<Guid> PaidBy,
+    long YourTotal,
+    int Version)
 {
     public static ExpenseSummaryResponse From(Expense expense, Member you)
     {
@@ -225,6 +260,7 @@ public sealed record ExpenseSummaryResponse(
             expense.Date,
             expense.Total,
             expense.CreatedByMemberId,
+            ExpenseService.PaymentOf(expense).Method!,
             [.. shares.Where(s => s.Paid > 0).Select(s => s.MemberId)],
             shares.SingleOrDefault(s => s.MemberId == you.Id)?.Total ?? 0,
             expense.Version);

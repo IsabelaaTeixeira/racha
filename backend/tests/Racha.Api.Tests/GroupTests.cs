@@ -140,7 +140,7 @@ public sealed class GroupTests(TestDatabase database) : IClassFixture<TestDataba
         var list = (await lia.GetFromJsonAsync<List<GroupSummaryResponse>>(Groups, Cancellation))!;
 
         Assert.Equal([trip.Id, bar.Id], list.Select(g => g.Id));
-        Assert.Equal(new GroupSummaryResponse(trip.Id, "Viagem", "ongoing", 4), list[0]);
+        Assert.Equal(new GroupSummaryResponse(trip.Id, "Viagem", "ongoing", 4, 0, 0), list[0]);
     }
 
     [Fact]
