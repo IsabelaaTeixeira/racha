@@ -39,10 +39,11 @@ public sealed record ItemsSplit(IReadOnlyList<Item> Items) : Split;
 
 /// <summary>
 /// Misto: quem está em <see cref="OwnItems"/> paga o que consumiu (os valores dos itens dela); o
-/// resto da conta é dividido por igual entre todas as outras pessoas da conta. Sem ninguém
-/// marcado, todo mundo divide por igual.
+/// resto da conta é dividido por igual entre quem está em <see cref="Division"/>. Cada pessoa
+/// fica num dos dois lados, e quem não está em nenhum (como alguém que só pagou) não consome
+/// nada. Sem ninguém marcado, o app põe todo mundo na divisão.
 /// </summary>
-public sealed record MixedSplit(IReadOnlyDictionary<Guid, IReadOnlyList<long>> OwnItems) : Split;
+public sealed record MixedSplit(IReadOnlyDictionary<Guid, IReadOnlyList<long>> OwnItems, IReadOnlyCollection<Guid> Division) : Split;
 
 public sealed record Item(string Description, long Cents, IReadOnlyCollection<Guid> Consumers);
 
@@ -93,6 +94,7 @@ public enum SplitErrorKind
     ItemsShort,
     ItemsOver,
     OwnItemsOver,
+    OwnAndDivision,
     NobodyInDivision,
     PaymentNegative,
     PaymentsShort,
@@ -392,7 +394,16 @@ public static class Splitter
     private static Consumption SplitMixed(long subtotal, MixedSplit split, Dictionary<Guid, int> index, int[] extra)
     {
         var cents = new long[index.Count];
-        var inDivision = Enumerable.Repeat(1L, index.Count).ToArray();
+        var inDivision = new long[index.Count];
+        foreach (var person in split.Division)
+        {
+            if (!index.TryGetValue(person, out var i))
+            {
+                return Unknown();
+            }
+            inDivision[i] = 1;
+        }
+        var ownItems = 0;
         long own = 0;
         foreach (var (person, items) in split.OwnItems)
         {
@@ -400,7 +411,12 @@ public static class Splitter
             {
                 return Unknown();
             }
-            if (items.Count > MaxItems)
+            if (inDivision[i] == 1)
+            {
+                return Consumption.Fail(SplitErrorKind.OwnAndDivision, "Cada pessoa paga o que consumiu ou entra na divisão, não as duas coisas.");
+            }
+            ownItems += items.Count;
+            if (ownItems > MaxItems)
             {
                 return Consumption.Fail(SplitErrorKind.TooManyItems, $"A conta pode ter até {MaxItems} itens.");
             }
@@ -413,7 +429,6 @@ public static class Splitter
                 cents[i] += item;
                 own += item;
             }
-            inDivision[i] = 0;
         }
         var rest = subtotal - own;
         if (rest < 0)

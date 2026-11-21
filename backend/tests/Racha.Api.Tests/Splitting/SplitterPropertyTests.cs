@@ -333,7 +333,8 @@ public sealed class SplitterPropertyTests
                     ownItems[own[i]] = Cut(perPerson[i], random.Next(1, 5), allowZero: false);
                 }
             }
-            return Make(people, subtotal, new MixedSplit(ownItems));
+            // Quem não paga só o que consumiu entra na divisão do resto
+            return Make(people, subtotal, new MixedSplit(ownItems, [.. people.Where(p => !ownItems.ContainsKey(p))]));
         }
     }
 }
