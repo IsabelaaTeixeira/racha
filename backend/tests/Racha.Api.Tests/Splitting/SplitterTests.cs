@@ -61,7 +61,7 @@ public sealed class SplitterTests
     public void Bar_do_Ze_no_modo_misto_a_Ana_paga_so_o_que_consumiu()
     {
         // As telas do protótipo: "Você pagou R$ 215,60", a Ana R$ 17,60 e cada um dos outros R$ 66,00
-        var mixed = new MixedSplit(new Dictionary<Guid, IReadOnlyList<long>> { [Ana] = [1600] });
+        var mixed = new MixedSplit(new Dictionary<Guid, IReadOnlyList<long>> { [Ana] = [1600] }, [You, Carla, Diego]);
         var result = Ok(new Expense(19600, 1000, Table, mixed, new SinglePayer(You)));
 
         Assert.Equal(21560, result.Total);
@@ -83,9 +83,20 @@ public sealed class SplitterTests
     [Fact]
     public void No_modo_misto_sem_ninguem_marcado_todo_mundo_divide_por_igual()
     {
-        var result = Ok(new Expense(10000, 0, Table, new MixedSplit(new Dictionary<Guid, IReadOnlyList<long>>()), new SinglePayer(You)));
+        var result = Ok(new Expense(10000, 0, Table, new MixedSplit(new Dictionary<Guid, IReadOnlyList<long>>(), Table), new SinglePayer(You)));
 
         Assert.All(result.Shares, s => Assert.Equal(2500, s.Total));
+    }
+
+    [Fact]
+    public void No_modo_misto_quem_so_pagou_nao_entra_na_divisao()
+    {
+        // O Diego passou o cartão, mas não estava na mesa
+        var mixed = new MixedSplit(new Dictionary<Guid, IReadOnlyList<long>> { [Ana] = [1600] }, [You, Carla]);
+        var result = Ok(new Expense(10000, 0, Table, mixed, new SinglePayer(Diego)));
+
+        Assert.Equal([4200L, 1600L, 4200L, 0L], result.Shares.Select(s => s.Total));
+        Assert.Equal(10000, result.Shares.Single(s => s.Person == Diego).Paid);
     }
 
     [Fact]
@@ -204,8 +215,10 @@ public sealed class SplitterTests
         { new(10000, 0, Table, new ItemsSplit([new(" ", 10000, [])]), new SinglePayer(You)), SplitErrorKind.ItemWithoutConsumers, "Falta marcar quem consumiu o item 1." },
         { new(10000, 0, Table, new ItemsSplit([new("Pastel", 8000, [You])]), new SinglePayer(You)), SplitErrorKind.ItemsShort, "Falta anotar R$ 20,00 pra fechar a conta." },
         { new(10000, 0, Table, new ItemsSplit([new("Pastel", 12345, [You])]), new SinglePayer(You)), SplitErrorKind.ItemsOver, "Os itens passam R$ 23,45 do valor da conta." },
-        { new(10000, 0, Table, new MixedSplit(new Dictionary<Guid, IReadOnlyList<long>> { [Ana] = [11000] }), new SinglePayer(You)), SplitErrorKind.OwnItemsOver, "O que foi consumido passa R$ 10,00 do valor da conta." },
-        { new(10000, 0, [Ana], new MixedSplit(new Dictionary<Guid, IReadOnlyList<long>> { [Ana] = [4000] }), new SinglePayer(Ana)), SplitErrorKind.NobodyInDivision, "Sobram R$ 60,00 sem ninguém na divisão." },
+        { new(10000, 0, Table, new MixedSplit(new Dictionary<Guid, IReadOnlyList<long>> { [Ana] = [11000] }, [You]), new SinglePayer(You)), SplitErrorKind.OwnItemsOver, "O que foi consumido passa R$ 10,00 do valor da conta." },
+        { new(10000, 0, Table, new MixedSplit(new Dictionary<Guid, IReadOnlyList<long>> { [Ana] = [4000] }, []), new SinglePayer(Ana)), SplitErrorKind.NobodyInDivision, "Sobram R$ 60,00 sem ninguém na divisão." },
+        { new(10000, 0, Table, new MixedSplit(new Dictionary<Guid, IReadOnlyList<long>> { [Ana] = [4000] }, [Ana, You]), new SinglePayer(Ana)), SplitErrorKind.OwnAndDivision, "Cada pessoa paga o que consumiu ou entra na divisão, não as duas coisas." },
+        { new(10000, 0, Table, new MixedSplit(new Dictionary<Guid, IReadOnlyList<long>> { [Ana] = [.. Enumerable.Repeat(25L, 101)], [Carla] = [.. Enumerable.Repeat(25L, 100)] }, [You]), new SinglePayer(Ana)), SplitErrorKind.TooManyItems, "A conta pode ter até 200 itens." },
         { new(10000, 1000, [You, Ana], new EqualSplit([You, Ana]), new SeveralPayers(new Dictionary<Guid, long> { [You] = 5000 })), SplitErrorKind.PaymentsShort, "Faltam R$ 60,00 no que foi pago pra bater com o total de R$ 110,00." },
         { new(10000, 0, [You, Ana], new EqualSplit([You, Ana]), new SeveralPayers(new Dictionary<Guid, long> { [You] = 7000, [Ana] = 7000 })), SplitErrorKind.PaymentsOver, "O que foi pago passa R$ 40,00 do total de R$ 100,00." },
         { new(10000, 0, [You], new EqualSplit([You]), new SinglePayer(Ana)), SplitErrorKind.UnknownPerson, "Essa pessoa não está na conta." },
