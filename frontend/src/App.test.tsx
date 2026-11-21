@@ -351,6 +351,8 @@ const SIGNED_IN = {
   [`GET /api/groups/${BAR.id}`]: { status: 200, body: BAR },
   [`GET /api/groups/${BAR.id}/history`]: { status: 200, body: BAR_HISTORY },
   [`GET /api/groups/${BAR.id}/invite`]: { status: 200, body: { url: `http://localhost:3000/c/${INVITE_TOKEN}` } },
+  [`GET /api/groups/${BAR.id}/expenses`]: { status: 200, body: [] },
+  [`GET /api/groups/${BAR.id}/balances`]: { status: 200, body: [] },
 }
 
 describe('rachas', () => {

@@ -61,8 +61,8 @@ export const BAR_HISTORY = [
 ]
 
 export const SUMMARIES = [
-  { id: BAR.id, name: 'Bar do Zé', kind: 'quick', people: 3 },
-  { id: '0193f0b2-0000-7000-8000-0000000000f1', name: 'Viagem de fim de ano', kind: 'ongoing', people: 3 },
+  { id: BAR.id, name: 'Bar do Zé', kind: 'quick', people: 3, expenses: 0, yourBalance: 0 },
+  { id: '0193f0b2-0000-7000-8000-0000000000f1', name: 'Viagem de fim de ano', kind: 'ongoing', people: 3, expenses: 0, yourBalance: 0 },
 ]
 
 // Um código de link de convite (22 caracteres, como os da API)

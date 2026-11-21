@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { groupPath, newGroupKind, normalizePath, parseGroupPath, redirectFor } from './routes.ts'
+import {
+  expensePath,
+  groupPath,
+  newExpensePath,
+  newGroupKind,
+  normalizePath,
+  parseExpensePath,
+  parseGroupPath,
+  parseNewExpensePath,
+  redirectFor,
+} from './routes.ts'
 import type { SessionState } from './session/context.ts'
 
 const ID = '0193f0b2-0000-7000-8000-0000000000b1'
@@ -59,5 +69,18 @@ describe('os endereços dos rachas', () => {
     expect(parseGroupPath(`/rachas/${ID}/historico`)).toEqual({ id: ID, tab: 'historico' })
     expect(groupPath(ID)).toBe(`/rachas/${ID}`)
     expect(groupPath(ID, 'pessoas')).toBe(`/rachas/${ID}/pessoas`)
+  })
+
+  it('as contas: a nova, uma conta e a edição, e quem entrou pode abrir todas', () => {
+    const EXPENSE = '0193f0b2-0000-7000-8000-0000000000c1'
+    expect(parseNewExpensePath(newExpensePath(ID))).toBe(ID)
+    expect(parseExpensePath(expensePath(ID, EXPENSE))).toEqual({ id: ID, expenseId: EXPENSE, edit: false })
+    expect(parseExpensePath(expensePath(ID, EXPENSE, true))).toEqual({ id: ID, expenseId: EXPENSE, edit: true })
+    expect(parseExpensePath(`/rachas/${ID}/contas/nova`)).toBeNull()
+    expect(parseExpensePath(`/rachas/${ID}/contas/nao-e-um-id`)).toBeNull()
+    for (const path of [newExpensePath(ID), expensePath(ID, EXPENSE), expensePath(ID, EXPENSE, true)]) {
+      expect(redirectFor(named, path)).toBeNull()
+      expect(redirectFor(anonymous, path)).toBe('/entrar')
+    }
   })
 })
