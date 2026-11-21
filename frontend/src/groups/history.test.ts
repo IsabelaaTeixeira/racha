@@ -45,6 +45,40 @@ describe('o texto de cada linha do histórico', () => {
     [entry('lia', 'member_removed', { memberId: 'bia', name: 'Bia', account: 'Bia' }), 'Você tirou Bia do racha. O nome continua, sem conta.'],
     [entry('lia', 'member_deleted', { memberId: 'x', name: 'Bruno' }), 'Você tirou Bruno do racha.'],
     [entry('bia', 'member_left', { memberId: 'bia', name: 'Bia' }), 'Bia saiu do racha.'],
+    [entry('bia', 'expense_added', { expenseId: 'x', description: 'Pizza', total: 8000, payers: ['Bia'] }), 'Bia lançou Pizza (R$ 80,00).'],
+    [entry('lia', 'expense_deleted', { expenseId: 'x', description: 'Pizza', total: 8000 }), 'Você apagou Pizza (R$ 80,00).'],
+    [
+      entry('bia', 'expense_changed', { expenseId: 'x', description: 'Pousada', changes: [{ field: 'total', from: 120000, to: 125000 }] }),
+      'Bia mudou Pousada: R$ 1.200,00 → R$ 1.250,00.',
+    ],
+    [
+      entry('lia', 'expense_changed', {
+        description: 'Mercado',
+        changes: [
+          { field: 'description', from: 'Mercado', to: 'Feira' },
+          { field: 'date', from: '2026-11-18', to: '2026-11-17' },
+          { field: 'serviceFee', from: 0, to: 1000 },
+          { field: 'split', from: 'equal', to: 'shares' },
+          { field: 'payment', method: 'several', payers: ['Ana', 'Bia'] },
+        ],
+      }),
+      'Você mudou Mercado: agora se chama Feira; agora é de 17/11; agora com taxa de 10%; agora por partes; agora pago por Ana e Bia.',
+    ],
+    [
+      entry('bia', 'expense_changed', {
+        description: 'Uber',
+        changes: [
+          { field: 'serviceFee', from: 1000, to: 0 },
+          { field: 'split', from: 'equal', to: 'equal' },
+          { field: 'payment', method: 'each', payers: ['Ana', 'Bia'] },
+        ],
+      }),
+      'Bia mudou Uber: agora sem taxa; a divisão mudou; agora cada um pagou a sua parte.',
+    ],
+    [entry('bia', 'expense_changed', { description: 'Uber', changes: [{ field: 'algo-novo' }] }), 'Bia mudou Uber.'],
+    [entry('lia', 'expense_undone', { description: 'Pizza', undone: 'added' }), 'Você desfez o lançamento de Pizza.'],
+    [entry('lia', 'expense_undone', { description: 'Pizza', undone: 'deleted' }), 'Você desfez: Pizza voltou.'],
+    [entry('bia', 'expense_undone', { description: 'Pousada', undone: 'changed' }), 'Bia desfez a mudança em Pousada.'],
   ])('%#: %s', (event, text) => {
     expect(describeEvent(event, GROUP)).toBe(text)
   })

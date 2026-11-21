@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { navigate, useLocation } from './router/router.ts'
 import { NameScreen, ProfileScreen, UnavailableScreen } from './screens/AccountScreens.tsx'
+import { ExpenseFlowScreen, ExpenseScreen } from './screens/ExpenseScreens.tsx'
 import { GroupScreen, HomeScreen, NewGroupScreen } from './screens/GroupScreens.tsx'
 import { InstallScreen } from './screens/InstallScreen.tsx'
 import { InviteScreen } from './screens/InviteScreen.tsx'
@@ -9,7 +10,9 @@ import { EmailSentScreen, EmailSignInScreen, LinkLandingScreen, SignInScreen } f
 import {
   newGroupKind,
   normalizePath,
+  parseExpensePath,
   parseGroupPath,
+  parseNewExpensePath,
   parseInvitePath,
   parsePersonPath,
   parseSettingsPath,
@@ -65,6 +68,11 @@ function Routes() {
   if (personRoute) return <PersonScreen key={path} id={personRoute.id} memberId={personRoute.memberId} />
   const settingsId = parseSettingsPath(path)
   if (settingsId) return <SettingsScreen key={settingsId} id={settingsId} />
+  const newExpenseGroup = parseNewExpensePath(path)
+  if (newExpenseGroup) return <ExpenseFlowScreen key={path} id={newExpenseGroup} />
+  const expenseRoute = parseExpensePath(path)
+  if (expenseRoute?.edit) return <ExpenseFlowScreen key={path} id={expenseRoute.id} expenseId={expenseRoute.expenseId} />
+  if (expenseRoute) return <ExpenseScreen key={path} id={expenseRoute.id} expenseId={expenseRoute.expenseId} />
   const groupRoute = parseGroupPath(path)
   if (groupRoute) return <GroupScreen key={groupRoute.id} id={groupRoute.id} tab={groupRoute.tab} />
   const newKind = newGroupKind(path)

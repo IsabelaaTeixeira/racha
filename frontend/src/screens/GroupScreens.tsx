@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { NAME_MAX_LENGTH } from '../api/accounts.ts'
 import { ApiError } from '../api/client.ts'
+import { expensesApi, type Balance, type ExpenseSummary } from '../api/expenses.ts'
 import {
   cleanName,
   duplicateNameMessage,
@@ -26,11 +27,13 @@ import {
   ErrorText,
   GhostIconButton,
   Heading,
+  Hero,
   HelpText,
   IconButton,
   Label,
   LinkButton,
   ListCard,
+  Row,
   SettingsIcon,
   SmallButton,
   StepProgress,
@@ -42,9 +45,12 @@ import {
   type TabItem,
 } from '../components/ui/index.ts'
 import { cx } from '../components/ui/cx.ts'
+import { noticeOf, type ExpenseNotice } from '../expenses/notice.ts'
 import { dayLabel, describeEvent } from '../groups/history.ts'
+import { displayName, inlineName, sortedMembers } from '../groups/members.ts'
+import { dateLabel, formatMoney } from '../money.ts'
 import { navigate } from '../router/router.ts'
-import { groupPath, personPath, settingsPath, type GroupTab } from '../routes.ts'
+import { expensePath, groupPath, newExpensePath, personPath, settingsPath, type GroupTab } from '../routes.ts'
 import { useSession } from '../session/context.ts'
 import { BackHeader, HomeHeader, Screen } from './Screen.tsx'
 
@@ -100,6 +106,34 @@ function StartButton({ kind }: { kind: GroupKind }) {
   )
 }
 
+// O seu saldo no racha, como no protótipo: recebe, deve, tudo certo ou sem contas ainda
+function BalanceChip({ group }: { group: GroupSummary }) {
+  if (group.yourBalance > 0) {
+    return (
+      <Chip variant="paid" size="lg">
+        Você recebe {formatMoney(group.yourBalance)}
+      </Chip>
+    )
+  }
+  if (group.yourBalance < 0) {
+    return (
+      <Chip variant="owing" size="lg">
+        Você deve {formatMoney(-group.yourBalance)}
+      </Chip>
+    )
+  }
+  return (
+    <Chip variant="neutral" size="lg">
+      {group.expenses > 0 ? 'Tudo certo' : 'Sem contas ainda'}
+    </Chip>
+  )
+}
+
+function expenseCount(kind: GroupKind, count: number): string {
+  const word = kind === 'quick' ? (count === 1 ? 'conta' : 'contas') : count === 1 ? 'despesa' : 'despesas'
+  return `${count} ${word}`
+}
+
 function GroupCard({ group }: { group: GroupSummary }) {
   return (
     <ListCard onClick={() => navigate(groupPath(group.id))}>
@@ -108,11 +142,9 @@ function GroupCard({ group }: { group: GroupSummary }) {
         <Tag kind={group.kind} />
       </span>
       <span className="text-[13px] text-ink-2">
-        {group.people} pessoas · {group.kind === 'quick' ? '0 contas' : '0 despesas'}
+        {group.people} pessoas · {expenseCount(group.kind, group.expenses)}
       </span>
-      <Chip variant="neutral" size="lg">
-        Sem contas ainda
-      </Chip>
+      <BalanceChip group={group} />
     </ListCard>
   )
 }
@@ -385,11 +417,44 @@ const TABS: Record<GroupKind, ReadonlyArray<TabItem<GroupTab>>> = {
   ],
 }
 
+// As contas e os saldos de um racha, carregados juntos; reload busca de novo (depois de desfazer)
+function useExpenses(id: string) {
+  const [data, setData] = useState<{ expenses: ExpenseSummary[]; balances: Balance[] } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    Promise.all([expensesApi.list(id), expensesApi.balances(id)]).then(
+      ([expenses, balances]) => {
+        if (!active) return
+        setData({ expenses, balances })
+        setError(null)
+      },
+      (failure: unknown) => active && setError(messageOf(failure)),
+    )
+    return () => {
+      active = false
+    }
+  }, [id, attempt])
+
+  return { data, error, reload: () => setAttempt((n) => n + 1) }
+}
+
+const LAUNCH: Record<GroupKind, { first: string; other: string }> = {
+  quick: { first: 'Lançar a conta', other: 'Lançar outra conta' },
+  ongoing: { first: 'Lançar a primeira despesa', other: 'Lançar outra despesa' },
+}
+
 export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab }) {
   const [group, setGroup] = useState<Group | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<GroupTab>(initialTab)
   const tabsId = useId()
+  const expenses = useExpenses(id)
+  // O aviso que a conta nova (ou a edição, ou o apagar) deixou, com o "Desfazer"
+  const [notice, setNotice] = useState<ExpenseNotice | null>(() => noticeOf(window.history.state))
+  const [undoing, setUndoing] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -401,6 +466,26 @@ export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab
       active = false
     }
   }, [id])
+
+  // O aviso aparece uma vez: voltar a esta tela depois não mostra de novo. Ele fica até a pessoa
+  // sair da tela (sem sumir sozinho, para dar tempo de ler e de desfazer)
+  useEffect(() => {
+    if (noticeOf(window.history.state)) window.history.replaceState(null, '', window.location.pathname)
+  }, [])
+
+  async function undo() {
+    if (!notice?.undo || undoing) return
+    setUndoing(true)
+    try {
+      await expensesApi.undo(id, notice.undo.expenseId, notice.undo.version)
+      setNotice({ text: 'Pronto, desfeito.' })
+      expenses.reload()
+    } catch (failure) {
+      setNotice({ text: messageOf(failure) })
+    } finally {
+      setUndoing(false)
+    }
+  }
 
   // A aba vai para o endereço sem navegar: navegar levaria o foco para o título, e quem
   // troca de aba pelo teclado precisa continuar nas abas
@@ -444,11 +529,31 @@ export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab
     </div>
   )
 
+  // Lançar fica no rodapé do resumo e da lista de contas
+  const count = expenses.data?.expenses.length ?? 0
+  const footer =
+    (tab === 'resumo' || tab === 'contas') && expenses.data ? (
+      <Button onClick={() => navigate(newExpensePath(group.id))}>{count === 0 ? LAUNCH[group.kind].first : LAUNCH[group.kind].other}</Button>
+    ) : undefined
+
   return (
-    <Screen header={header}>
+    <Screen header={header} footer={footer}>
+      {notice && (
+        <Toast actionLabel={notice.undo ? 'Desfazer' : 'Ok'} onAction={notice.undo ? undo : () => setNotice(null)}>
+          {notice.text}
+        </Toast>
+      )}
       <TabPanel idPrefix={tabsId} tab={tab} className="flex flex-col gap-3.5">
-        {tab === 'resumo' && <SummaryTab kind={group.kind} />}
-        {tab === 'contas' && <HelpText>{group.kind === 'quick' ? 'Nenhuma conta ainda.' : 'Nenhuma despesa ainda.'}</HelpText>}
+        {(tab === 'resumo' || tab === 'contas') && expenses.error && (
+          <>
+            <ErrorText role="alert">{expenses.error}</ErrorText>
+            <LinkButton size="sm" className="self-start" onClick={expenses.reload}>
+              Tentar de novo
+            </LinkButton>
+          </>
+        )}
+        {tab === 'resumo' && expenses.data && <SummaryTab group={group} balances={expenses.data.balances} count={count} />}
+        {tab === 'contas' && expenses.data && <ExpensesTab group={group} expenses={expenses.data.expenses} />}
         {tab === 'pessoas' && <PeopleTab group={group} onChange={setGroup} />}
         {tab === 'historico' && <HistoryTab group={group} />}
       </TabPanel>
@@ -456,23 +561,119 @@ export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab
   )
 }
 
-// Os botões de lançar contas chegam com as despesas (M3): até lá, o resumo só explica
-function SummaryTab({ kind }: { kind: GroupKind }) {
+const EMPTY: Record<GroupKind, { title: string; text: string }> = {
+  quick: { title: 'Nenhuma conta ainda.', text: 'Quando a conta chegar, lance aqui embaixo e o Racha faz as contas.' },
+  ongoing: { title: 'Nenhuma despesa ainda.', text: 'Lança aqui cada gasto do grupo: a pousada, o mercado, a gasolina.' },
+}
+
+// O destaque do resumo, como no protótipo, mas só com o saldo: quem paga para quem chega com o
+// acerto (M4)
+function SummaryHero({ group, balances }: { group: Group; balances: Balance[] }) {
+  const you = balances.find((b) => b.memberId === group.you)
+  const yours = you?.balance ?? 0
+  const pending = balances.reduce((sum, b) => sum + Math.max(0, b.balance), 0)
+  let title: string
+  let text: string
+  let value: number | null = null
+  if (yours > 0) {
+    title = 'A conta, sem treta.'
+    text = `Você pagou ${formatMoney(you?.paid ?? 0)}. Falta voltar:`
+    value = yours
+  } else if (yours < 0) {
+    title = 'A sua parte'
+    text = 'Você deve:'
+    value = -yours
+  } else if (pending > 0) {
+    title = 'Você tá quite.'
+    text = 'Falta a galera acertar entre si:'
+    value = pending
+  } else {
+    title = 'Tudo certo.'
+    text = 'Ninguém deve nada agora.'
+  }
   return (
-    <EmptyState title={kind === 'quick' ? 'Nenhuma conta ainda.' : 'Nenhuma despesa ainda.'}>
-      <HelpText>
-        {kind === 'quick'
-          ? 'Quando o racha tiver contas, quem deve quanto aparece aqui.'
-          : 'Quando o racha tiver despesas, o saldo de cada pessoa aparece aqui.'}
-      </HelpText>
-    </EmptyState>
+    <Hero>
+      <p className="m-0 font-display text-[21px] font-semibold">{title}</p>
+      <p className="m-0 text-[15px]">{text}</p>
+      {value !== null && <p className="m-0 font-display text-4xl font-extrabold tabular-nums">{formatMoney(value)}</p>}
+    </Hero>
   )
 }
 
-// Você primeiro; depois, em ordem alfabética
-function sortedMembers(group: Group): Member[] {
-  return [...group.members].sort((a, b) =>
-    a.id === group.you ? -1 : b.id === group.you ? 1 : a.name.localeCompare(b.name, 'pt-BR'),
+// O resumo: o seu saldo em destaque e o saldo de cada pessoa (quanto pagou menos o que consumiu)
+function SummaryTab({ group, balances, count }: { group: Group; balances: Balance[]; count: number }) {
+  if (count === 0) {
+    return (
+      <EmptyState title={EMPTY[group.kind].title}>
+        <HelpText>{EMPTY[group.kind].text}</HelpText>
+      </EmptyState>
+    )
+  }
+  const byMember = new Map(balances.map((b) => [b.memberId, b.balance]))
+  return (
+    <>
+      <SummaryHero group={group} balances={balances} />
+      <Card className="px-3.5 py-0.5">
+        <Heading level={2} className="py-2.5">
+          Saldo de cada um
+        </Heading>
+        <ul className="m-0 list-none p-0">
+          {sortedMembers(group).map((member) => {
+            const balance = byMember.get(member.id) ?? 0
+            return (
+              <li key={member.id}>
+                <Row>
+                  <span className="flex-1 text-[15px] font-bold">{displayName(group, member.id)}</span>
+                  {balance < 0 ? (
+                    <Chip variant="owing">deve {formatMoney(-balance)}</Chip>
+                  ) : balance > 0 ? (
+                    <Chip variant="paid">recebe {formatMoney(balance)}</Chip>
+                  ) : (
+                    <Chip variant="neutral">em dia</Chip>
+                  )}
+                </Row>
+              </li>
+            )
+          })}
+        </ul>
+      </Card>
+    </>
+  )
+}
+
+// "pago por você", "pago por mais de uma pessoa" ou "cada um pagou no caixa"
+function paidByLine(group: Group, expense: ExpenseSummary): string {
+  if (expense.paymentMethod === 'each') return 'cada um pagou no caixa'
+  if (expense.paidBy.length > 1) return 'pago por mais de uma pessoa'
+  return `pago por ${inlineName(group, expense.paidBy[0] ?? null)}`
+}
+
+// A lista de contas, da mais recente para a mais antiga; cada uma abre a tela dela
+function ExpensesTab({ group, expenses }: { group: Group; expenses: ExpenseSummary[] }) {
+  if (expenses.length === 0) {
+    return (
+      <EmptyState title={EMPTY[group.kind].title}>
+        <HelpText>{EMPTY[group.kind].text}</HelpText>
+      </EmptyState>
+    )
+  }
+  return (
+    <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+      {expenses.map((expense) => (
+        <li key={expense.id}>
+          <ListCard onClick={() => navigate(expensePath(group.id, expense.id))}>
+            <span className="flex w-full items-baseline gap-2">
+              <span className="flex-grow text-base font-bold">{expense.description}</span>
+              <span className="text-base font-bold tabular-nums">{formatMoney(expense.total)}</span>
+            </span>
+            <span className="text-[13px] text-ink-2">
+              {paidByLine(group, expense)}
+              {expense.createdById ? ` · lançada por ${inlineName(group, expense.createdById)}` : ''} · {dateLabel(expense.date)}
+            </span>
+          </ListCard>
+        </li>
+      ))}
+    </ul>
   )
 }
 

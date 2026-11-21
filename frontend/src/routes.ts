@@ -49,6 +49,28 @@ export function settingsPath(id: string): string {
   return `/rachas/${id}/configuracoes`
 }
 
+// As contas de um racha: a conta nova (/rachas/<id>/contas/nova), uma conta
+// (/rachas/<id>/contas/<conta>) e a edição (/rachas/<id>/contas/<conta>/editar)
+const NEW_EXPENSE_PATH = new RegExp(`^/rachas/(${UUID})/contas/nova$`)
+const EXPENSE_PATH = new RegExp(`^/rachas/(${UUID})/contas/(${UUID})(/editar)?$`)
+
+export function parseNewExpensePath(path: string): string | null {
+  return NEW_EXPENSE_PATH.exec(path)?.[1] ?? null
+}
+
+export function parseExpensePath(path: string): { id: string; expenseId: string; edit: boolean } | null {
+  const match = EXPENSE_PATH.exec(path)
+  return match ? { id: match[1], expenseId: match[2], edit: match[3] !== undefined } : null
+}
+
+export function newExpensePath(id: string): string {
+  return `/rachas/${id}/contas/nova`
+}
+
+export function expensePath(id: string, expenseId: string, edit = false): string {
+  return `/rachas/${id}/contas/${expenseId}${edit ? '/editar' : ''}`
+}
+
 // O convite: /c/<código do link>
 const INVITE_PATH = /^\/c\/([A-Za-z0-9_-]{22})$/
 
@@ -62,7 +84,9 @@ function isAppPath(path: string): boolean {
     newGroupKind(path) !== null ||
     parseGroupPath(path) !== null ||
     parsePersonPath(path) !== null ||
-    parseSettingsPath(path) !== null
+    parseSettingsPath(path) !== null ||
+    parseNewExpensePath(path) !== null ||
+    parseExpensePath(path) !== null
   )
 }
 

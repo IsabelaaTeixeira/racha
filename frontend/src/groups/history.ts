@@ -1,4 +1,5 @@
 import type { Group, HistoryEntry } from '../api/groups.ts'
+import { formatMoney, formatPercent } from '../money.ts'
 
 // O texto de uma linha do histórico. A API guarda o tipo e os dados do que aconteceu (com os
 // nomes da época); quem fez aparece com o nome de agora, ou "Você". Tipos que este site ainda
@@ -15,6 +16,10 @@ function describe(entry: HistoryEntry, group: Group): string | null {
   const text = (key: string) => {
     const value = entry.data[key]
     return typeof value === 'string' ? value : ''
+  }
+  const money = (key: string) => {
+    const value = entry.data[key]
+    return typeof value === 'number' ? formatMoney(value) : ''
   }
 
   switch (entry.type) {
@@ -59,9 +64,60 @@ function describe(entry: HistoryEntry, group: Group): string | null {
       return `${actor} tirou ${text('name')} do racha.`
     case 'member_left':
       return entry.actorId === group.you ? 'Você saiu do racha.' : `${text('name')} saiu do racha.`
+    case 'expense_added':
+      return `${actor} lançou ${text('description')} (${money('total')}).`
+    case 'expense_changed': {
+      const changes = describeChanges(entry.data.changes)
+      return changes ? `${actor} mudou ${text('description')}: ${changes}.` : `${actor} mudou ${text('description')}.`
+    }
+    case 'expense_deleted':
+      return `${actor} apagou ${text('description')} (${money('total')}).`
+    case 'expense_undone':
+      if (text('undone') === 'added') return `${actor} desfez o lançamento de ${text('description')}.`
+      if (text('undone') === 'deleted') return `${actor} desfez: ${text('description')} voltou.`
+      return `${actor} desfez a mudança em ${text('description')}.`
     default:
       return null
   }
+}
+
+const METHOD_TEXT: Record<string, string> = {
+  equal: 'por igual',
+  shares: 'por partes',
+  percentages: 'por porcentagem',
+  amounts: 'por valores',
+  items: 'por itens',
+  mixed: 'no misto',
+}
+
+// "Ana", "Ana e Bia", "Ana, Bia e Caio"
+function joinNames(names: string[]): string {
+  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`
+}
+
+// O que mudou numa conta, campo a campo, numa linha só (decisão de 20/11/2026: sem os valores
+// de cada pessoa). Ex.: "R$ 1.200,00 → R$ 1.250,00; agora por partes"
+function describeChanges(changes: unknown): string {
+  if (!Array.isArray(changes)) return ''
+  const parts: string[] = []
+  for (const change of changes as Record<string, unknown>[]) {
+    const { field, from, to } = change
+    if (field === 'description' && typeof to === 'string') parts.push(`agora se chama ${to}`)
+    else if (field === 'date' && typeof to === 'string') parts.push(`agora é de ${to.slice(8, 10)}/${to.slice(5, 7)}`)
+    else if (field === 'total' && typeof from === 'number' && typeof to === 'number') parts.push(`${formatMoney(from)} → ${formatMoney(to)}`)
+    else if (field === 'serviceFee' && typeof from === 'number' && typeof to === 'number') {
+      if (to === 0) parts.push('agora sem taxa')
+      else if (from === 0) parts.push(`agora com taxa de ${formatPercent(to)}`)
+      else parts.push(`taxa de ${formatPercent(from)} → ${formatPercent(to)}`)
+    } else if (field === 'split' && typeof to === 'string') {
+      parts.push(from === to ? 'a divisão mudou' : `agora ${METHOD_TEXT[to] ?? 'dividida de outro jeito'}`)
+    } else if (field === 'payment') {
+      const payers = Array.isArray(change.payers) ? change.payers.filter((p): p is string => typeof p === 'string') : []
+      if (change.method === 'each') parts.push('agora cada um pagou a sua parte')
+      else if (payers.length > 0) parts.push(`agora pago por ${joinNames(payers)}`)
+    }
+  }
+  return parts.join('; ')
 }
 
 // "hoje", "ontem" ou o dia e o mês (20/11), no fuso do aparelho
