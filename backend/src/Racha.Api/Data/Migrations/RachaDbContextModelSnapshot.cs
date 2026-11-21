@@ -186,6 +186,150 @@ namespace Racha.Api.Data.Migrations
                     b.ToTable("users");
                 });
 
+            modelBuilder.Entity("Racha.Api.Expenses.Expense", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedByMemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_member_id");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("description");
+
+                    b.Property<long>("Fee")
+                        .HasColumnType("bigint")
+                        .HasColumnName("fee");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("Payment")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payment");
+
+                    b.Property<int>("ServiceFeeBasisPoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("service_fee_basis_points");
+
+                    b.Property<string>("Split")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("split");
+
+                    b.Property<long>("Subtotal")
+                        .HasColumnType("bigint")
+                        .HasColumnName("subtotal");
+
+                    b.Property<long>("Total")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total");
+
+                    b.Property<string>("UndoKind")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("undo_kind");
+
+                    b.Property<Guid?>("UndoMemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("undo_member_id");
+
+                    b.Property<string>("UndoSnapshot")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("undo_snapshot");
+
+                    b.Property<DateTimeOffset?>("UndoUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("undo_until");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_expenses");
+
+                    b.HasIndex("CreatedByMemberId")
+                        .HasDatabaseName("ix_expenses_created_by_member_id");
+
+                    b.HasIndex("DeletedAt")
+                        .HasDatabaseName("ix_expenses_deleted_at")
+                        .HasFilter("deleted_at IS NOT NULL");
+
+                    b.HasIndex("GroupId", "Date")
+                        .HasDatabaseName("ix_expenses_group_id_date");
+
+                    b.ToTable("expenses");
+                });
+
+            modelBuilder.Entity("Racha.Api.Expenses.ExpenseShare", b =>
+                {
+                    b.Property<Guid>("ExpenseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("expense_id");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<long>("Consumption")
+                        .HasColumnType("bigint")
+                        .HasColumnName("consumption");
+
+                    b.Property<int>("ExtraCents")
+                        .HasColumnType("integer")
+                        .HasColumnName("extra_cents");
+
+                    b.Property<long>("Fee")
+                        .HasColumnType("bigint")
+                        .HasColumnName("fee");
+
+                    b.Property<long>("Paid")
+                        .HasColumnType("bigint")
+                        .HasColumnName("paid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<long>("Total")
+                        .HasColumnType("bigint")
+                        .HasColumnName("total");
+
+                    b.HasKey("ExpenseId", "MemberId")
+                        .HasName("pk_expense_shares");
+
+                    b.HasIndex("MemberId")
+                        .HasDatabaseName("ix_expense_shares_member_id");
+
+                    b.ToTable("expense_shares");
+                });
+
             modelBuilder.Entity("Racha.Api.Groups.Group", b =>
                 {
                     b.Property<Guid>("Id")
@@ -344,6 +488,39 @@ namespace Racha.Api.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Racha.Api.Expenses.Expense", b =>
+                {
+                    b.HasOne("Racha.Api.Groups.Member", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByMemberId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_expenses_members_created_by_member_id");
+
+                    b.HasOne("Racha.Api.Groups.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_expenses_groups_group_id");
+                });
+
+            modelBuilder.Entity("Racha.Api.Expenses.ExpenseShare", b =>
+                {
+                    b.HasOne("Racha.Api.Expenses.Expense", null)
+                        .WithMany("Shares")
+                        .HasForeignKey("ExpenseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_expense_shares_expenses_expense_id");
+
+                    b.HasOne("Racha.Api.Groups.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_expense_shares_members_member_id");
+                });
+
             modelBuilder.Entity("Racha.Api.Groups.GroupEvent", b =>
                 {
                     b.HasOne("Racha.Api.Groups.Group", null)
@@ -372,6 +549,11 @@ namespace Racha.Api.Data.Migrations
                     b.Navigation("Group");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Racha.Api.Expenses.Expense", b =>
+                {
+                    b.Navigation("Shares");
                 });
 
             modelBuilder.Entity("Racha.Api.Groups.Group", b =>

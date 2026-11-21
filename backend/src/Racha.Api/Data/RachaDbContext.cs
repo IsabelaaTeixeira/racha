@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Racha.Api.Accounts;
+using Racha.Api.Expenses;
 using Racha.Api.Groups;
 
 namespace Racha.Api.Data;
@@ -18,6 +19,8 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
     public DbSet<Group> Groups => Set<Group>();
     public DbSet<Member> Members => Set<Member>();
     public DbSet<GroupEvent> GroupEvents => Set<GroupEvent>();
+    public DbSet<Expense> Expenses => Set<Expense>();
+    public DbSet<ExpenseShare> ExpenseShares => Set<ExpenseShare>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -84,6 +87,34 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
             entry.Property(e => e.Sequence).UseIdentityAlwaysColumn();
             entry.HasIndex(e => new { e.GroupId, e.Sequence });
             entry.HasOne<Group>().WithMany().HasForeignKey(e => e.GroupId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Expense>(expense =>
+        {
+            expense.Property(e => e.Description).HasMaxLength(Expense.DescriptionMaxLength);
+            expense.Property(e => e.Split).HasColumnType("jsonb");
+            expense.Property(e => e.Payment).HasColumnType("jsonb");
+            expense.Property(e => e.UndoKind).HasMaxLength(16);
+            expense.Property(e => e.UndoSnapshot).HasColumnType("jsonb");
+            // Duas edições ao mesmo tempo: a gravação confere a versão, e só a primeira passa
+            expense.Property(e => e.Version).IsConcurrencyToken();
+            // Para listar as contas de um racha, da mais recente para a mais antiga
+            expense.HasIndex(e => new { e.GroupId, e.Date });
+            // Para a limpeza achar as contas apagadas
+            expense.HasIndex(e => e.DeletedAt).HasFilter("deleted_at IS NOT NULL");
+            expense.HasOne<Group>().WithMany().HasForeignKey(e => e.GroupId).OnDelete(DeleteBehavior.Cascade);
+            // Se o nome de quem lançou sair do racha, a conta fica, e só os admins editam
+            expense.HasOne<Member>().WithMany().HasForeignKey(e => e.CreatedByMemberId).OnDelete(DeleteBehavior.SetNull);
+            expense.HasMany(e => e.Shares).WithOne().HasForeignKey(s => s.ExpenseId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ExpenseShare>(share =>
+        {
+            share.HasKey(s => new { s.ExpenseId, s.MemberId });
+            // Um nome que está numa conta não sai do racha: o banco também segura (a conferência
+            // fica para o fim do comando, para apagar o racha inteiro de uma vez)
+            share.HasIndex(s => s.MemberId);
+            share.HasOne<Member>().WithMany().HasForeignKey(s => s.MemberId).OnDelete(DeleteBehavior.NoAction);
         });
 
         UseSnakeCaseNames(modelBuilder);

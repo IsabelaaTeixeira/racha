@@ -5,8 +5,9 @@ using Racha.Api.Data;
 namespace Racha.Api.Accounts;
 
 /// <summary>
-/// Apaga de hora em hora as sessões e os links de login vencidos. Eles já não valem (a busca
-/// confere o vencimento); a limpeza só evita guardar o que não serve mais para nada.
+/// Apaga de hora em hora as sessões e os links de login vencidos e as contas apagadas que já
+/// não dá para desfazer. Eles já não valem (a busca confere o vencimento); a limpeza só evita
+/// guardar o que não serve mais para nada.
 /// </summary>
 public sealed partial class ExpiredRecordsCleanup(
     IServiceScopeFactory scopes,
@@ -43,7 +44,10 @@ public sealed partial class ExpiredRecordsCleanup(
         // As tentativas erradas de código só contam por 24 horas
         var dayStart = now - TimeSpan.FromDays(1);
         var failures = await db.LoginCodeFailures.Where(f => f.FailedAt <= dayStart).ExecuteDeleteAsync(cancellationToken);
-        return sessions + links + failures;
+        // As contas apagadas ficam guardadas só enquanto dá para desfazer
+        var undoStart = now - Expenses.ExpenseService.UndoWindow;
+        var expenses = await db.Expenses.Where(e => e.DeletedAt != null && e.DeletedAt <= undoStart).ExecuteDeleteAsync(cancellationToken);
+        return sessions + links + failures + expenses;
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "A limpeza de sessões e links vencidos falhou")]
