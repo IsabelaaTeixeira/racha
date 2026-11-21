@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Racha.Api.Accounts;
 
 namespace Racha.Api.Groups;
@@ -86,6 +87,18 @@ public sealed class GroupEvent
 
     /// <summary>Os detalhes, em JSON (ex.: {"name":"Bruno"}).</summary>
     public required string Data { get; set; }
+
+    private static readonly JsonSerializerOptions DataJson = new(JsonSerializerDefaults.Web);
+
+    public static GroupEvent Of(Guid groupId, Guid actorMemberId, string type, object data, DateTimeOffset now) => new()
+    {
+        Id = Guid.CreateVersion7(now),
+        GroupId = groupId,
+        At = now,
+        ActorMemberId = actorMemberId,
+        Type = type,
+        Data = JsonSerializer.Serialize(data, DataJson),
+    };
 }
 
 /// <summary>Os tipos de linha do histórico.</summary>
@@ -112,4 +125,16 @@ public static class GroupEventTypes
     /// <summary>Um admin tirou do racha um nome sem conta: o nome sai da lista.</summary>
     public const string MemberDeleted = "member_deleted";
     public const string MemberLeft = "member_left";
+
+    /// <summary>Uma conta lançada: o que foi, o total e quem pagou.</summary>
+    public const string ExpenseAdded = "expense_added";
+
+    /// <summary>Uma conta editada: o que mudou, campo a campo (sem os valores de cada pessoa).</summary>
+    public const string ExpenseChanged = "expense_changed";
+
+    /// <summary>Uma conta apagada, com o total e a parte de cada pessoa, para dar para lançar de novo.</summary>
+    public const string ExpenseDeleted = "expense_deleted";
+
+    /// <summary>Quem fez desfez a última mudança da conta (lançar, editar ou apagar).</summary>
+    public const string ExpenseUndone = "expense_undone";
 }

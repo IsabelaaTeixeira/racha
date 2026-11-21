@@ -82,6 +82,7 @@ public static class GroupsSetup
             .ValidateOnStart();
         services.AddSingleton<InviteLinks>();
         services.AddScoped<GroupService>();
+        services.AddScoped<Expenses.ExpenseService>();
         return services;
     }
 }

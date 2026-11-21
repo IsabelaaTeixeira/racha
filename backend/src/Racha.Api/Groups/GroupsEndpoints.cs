@@ -31,6 +31,8 @@ public static class GroupsEndpoints
     private const string AdminsStay = "Um admin não tira outro admin. Cada admin deixa a função por conta própria.";
     private const string LastAdmin = "Só você é admin. Para deixar a função, torne outra pessoa admin antes.";
     private const string NotYourself = "Para sair do racha, use “Sair do racha”, na engrenagem.";
+    private const string InExpenses = "Esse nome está em contas do racha, então não pode sair da lista.";
+    private const string HasExpenses = "Esse racha tem contas lançadas. Por enquanto, apague as contas antes de apagar o racha.";
 
     private static readonly string Full = $"O racha pode ter até {Group.MaxMembers} pessoas.";
 
@@ -122,6 +124,8 @@ public static class GroupsEndpoints
         AdminChange.NoAccount => Error(StatusCodes.Status409Conflict, NoAccountAdmin),
         AdminChange.OtherAdmin => Error(StatusCodes.Status403Forbidden, AdminsStay),
         AdminChange.Yourself => Error(StatusCodes.Status409Conflict, NotYourself),
+        AdminChange.InExpenses => Error(StatusCodes.Status409Conflict, InExpenses),
+        AdminChange.HasExpenses => Error(StatusCodes.Status409Conflict, HasExpenses),
         _ => Error(StatusCodes.Status409Conflict, LastAdmin),
     };
 

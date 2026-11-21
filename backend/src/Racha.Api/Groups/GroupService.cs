@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Racha.Api.Accounts;
@@ -49,6 +48,12 @@ public enum AdminChange
 
     /// <summary>O racha ficaria sem admin.</summary>
     LastAdmin,
+
+    /// <summary>O nome está em alguma conta: sem ele, a conta deixaria de fechar.</summary>
+    InExpenses,
+
+    /// <summary>O racha tem contas lançadas.</summary>
+    HasExpenses,
 }
 
 /// <summary>
@@ -57,8 +62,6 @@ public enum AdminChange
 /// </summary>
 public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLinks invites)
 {
-    private static readonly JsonSerializerOptions EventJson = new(JsonSerializerDefaults.Web);
-
     /// <summary>
     /// A pessoa que o usuário é naquele racha, ou null se ele não está no racha (ou o racha não
     /// existe: as duas respostas são iguais, para não revelar quais rachas existem).
@@ -319,12 +322,29 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
         }
         else
         {
-            // No M2 ainda não há contas no racha. Com as despesas (M3), um nome que já está em
-            // alguma conta não pode sumir, ou a conta deixaria de fechar.
+            // Um nome que está em alguma conta não pode sumir, ou a conta deixaria de fechar
+            // (decisão de 20/11/2026)
+            if (await db.Expenses.AnyAsync(e => e.DeletedAt == null && e.Shares.Any(s => s.MemberId == member.Id), cancellationToken))
+            {
+                return AdminChange.InExpenses;
+            }
+            // As contas apagadas em que o nome aparece, guardadas só para desfazer, vão embora de vez
+            await db.Expenses
+                .Where(e => e.GroupId == actor.GroupId && e.DeletedAt != null && e.Shares.Any(s => s.MemberId == member.Id))
+                .ExecuteDeleteAsync(cancellationToken);
             Record(actor.GroupId, actor.Id, GroupEventTypes.MemberDeleted, new { memberId = member.Id, name = member.Name }, now);
             db.Members.Remove(member);
         }
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException error) when ((error.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+        {
+            // Alguém lançou uma conta com o nome no mesmo instante: a trava do banco segura o nome
+            db.ChangeTracker.Clear();
+            return AdminChange.InExpenses;
+        }
         return AdminChange.Done;
     }
 
@@ -370,9 +390,18 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
         {
             return AdminChange.NotAdmin;
         }
-        // Só sem dívida em aberto (decisão de 20/11/2026). No M2 ainda não há contas, então não há
-        // dívida; a conferência entra com as despesas (M3).
+        // Só sem dívida em aberto (decisão de 20/11/2026). Até o acerto existir (M4), isso quer
+        // dizer sem contas lançadas
+        if (await db.Expenses.AnyAsync(e => e.GroupId == actor.GroupId && e.DeletedAt == null, cancellationToken))
+        {
+            return AdminChange.HasExpenses;
+        }
+        // As contas apagadas que ainda dava para desfazer saem antes: o banco não deixa uma pessoa
+        // sumir enquanto ela está em alguma conta, nem no meio de apagar o racha inteiro
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Expenses.Where(e => e.GroupId == actor.GroupId).ExecuteDeleteAsync(cancellationToken);
         await db.Groups.Where(g => g.Id == actor.GroupId).ExecuteDeleteAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return AdminChange.Done;
     }
 
@@ -416,13 +445,5 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
     };
 
     private void Record(Guid groupId, Guid actorMemberId, string type, object data, DateTimeOffset now) =>
-        db.GroupEvents.Add(new GroupEvent
-        {
-            Id = Guid.CreateVersion7(now),
-            GroupId = groupId,
-            At = now,
-            ActorMemberId = actorMemberId,
-            Type = type,
-            Data = JsonSerializer.Serialize(data, EventJson),
-        });
+        db.GroupEvents.Add(GroupEvent.Of(groupId, actorMemberId, type, data, now));
 }

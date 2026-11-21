@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using Racha.Api.Accounts;
 using Racha.Api.Data;
+using Racha.Api.Expenses;
 using Racha.Api.Groups;
 using Racha.Api.Health;
 using Racha.Api.Security;
@@ -102,6 +103,7 @@ var api = app.MapGroup("/api");
 api.MapHealth();
 api.MapAccounts();
 api.MapGroups();
+api.MapExpenses();
 
 app.Run();
 
