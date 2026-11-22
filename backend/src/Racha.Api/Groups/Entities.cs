@@ -36,6 +36,18 @@ public sealed class Group
     /// <summary>O hash do link de convite atual (o link em si não fica no banco; veja <see cref="InviteLinks"/>).</summary>
     public byte[]? InviteTokenHash { get; set; }
 
+    /// <summary>
+    /// Simplificar as dívidas: o app junta as dívidas do grupo para cada pessoa fazer o mínimo de
+    /// transferências. Vem ligada; só admin muda (decisão de 21/11/2026).
+    /// </summary>
+    public bool SimplifyDebts { get; set; } = true;
+
+    /// <summary>
+    /// Quando um admin encerrou o Racha rápido com dívidas faltando. Lançar outra conta reabre o
+    /// racha. Com tudo pago, o rápido se encerra sozinho, sem precisar disso.
+    /// </summary>
+    public DateTimeOffset? ClosedAt { get; set; }
+
     public List<Member> Members { get; } = [];
 }
 
@@ -137,4 +149,19 @@ public static class GroupEventTypes
 
     /// <summary>Quem fez desfez a última mudança da conta (lançar, editar ou apagar).</summary>
     public const string ExpenseUndone = "expense_undone";
+
+    /// <summary>Quem recebeu (ou um admin) marcou que alguém pagou: quem, pra quem e quanto.</summary>
+    public const string PaymentRecorded = "payment_recorded";
+
+    /// <summary>Um pagamento marcado por engano foi apagado: a dívida volta.</summary>
+    public const string PaymentDeleted = "payment_deleted";
+
+    /// <summary>Quem fez desfez a última mudança do pagamento (marcar ou apagar).</summary>
+    public const string PaymentUndone = "payment_undone";
+
+    /// <summary>Um admin ligou ou desligou a simplificação das dívidas.</summary>
+    public const string SimplifyChanged = "simplify_changed";
+
+    /// <summary>Um admin encerrou o Racha rápido com dívidas faltando (e quanto faltava).</summary>
+    public const string Closed = "closed";
 }

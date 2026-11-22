@@ -574,21 +574,19 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
     }
 
     [Fact]
-    public async Task Um_racha_com_contas_nao_pode_ser_apagado()
+    public async Task Apagar_o_racha_sem_divida_leva_junto_as_contas()
     {
-        await using var racha = await RachaAsync("rachapreso");
+        await using var racha = await RachaAsync("rachacontas");
         var lia = racha.IdOf("Lia");
-        var expense = await CreateAsync(racha, racha.Lia, Equal(1000, lia, [lia]));
-        var group = Url($"/api/groups/{racha.Group.Id}");
+        // Uma conta que só a Lia consumiu não deixa dívida (com dívida, veja SettlementTests)
+        await CreateAsync(racha, racha.Lia, Equal(1000, lia, [lia]));
+        var old = await CreateAsync(racha, racha.Lia, Equal(2000, lia, [lia]));
+        await DeleteAsync(racha, racha.Lia, old);
 
-        var blocked = await racha.Lia.DeleteAsync(group, Cancellation);
-        await DeleteAsync(racha, racha.Lia, expense);
-        var deleted = await racha.Lia.DeleteAsync(group, Cancellation);
+        var deleted = await racha.Lia.DeleteAsync(Url($"/api/groups/{racha.Group.Id}"), Cancellation);
 
-        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
-        Assert.Equal("Esse racha tem contas lançadas. Por enquanto, apague as contas antes de apagar o racha.", await ErrorOf(blocked));
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
-        // Apagar o racha leva junto a conta apagada que estava guardada para desfazer
+        // Leva junto também a conta apagada que estava guardada para desfazer
         await using var db = database.CreateContext();
         Assert.False(await db.Expenses.AnyAsync(e => e.GroupId == racha.Group.Id, Cancellation));
     }

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Racha.Api.Accounts;
 using Racha.Api.Data;
 using Racha.Api.Security;
+using Racha.Api.Settling;
 
 namespace Racha.Api.Groups;
 
@@ -32,7 +33,8 @@ public static class GroupsEndpoints
     private const string LastAdmin = "Só você é admin. Para deixar a função, torne outra pessoa admin antes.";
     private const string NotYourself = "Para sair do racha, use “Sair do racha”, na engrenagem.";
     private const string InExpenses = "Esse nome está em contas do racha, então não pode sair da lista.";
-    private const string HasExpenses = "Esse racha tem contas lançadas. Por enquanto, apague as contas antes de apagar o racha.";
+    private const string InPayments = "Esse nome está em pagamentos do racha, então não pode sair da lista.";
+    private const string HasDebts = "Ainda tem gente devendo nesse racha. Dá pra apagar quando tudo estiver pago.";
 
     private static readonly string Full = $"O racha pode ter até {Group.MaxMembers} pessoas.";
 
@@ -125,7 +127,8 @@ public static class GroupsEndpoints
         AdminChange.OtherAdmin => Error(StatusCodes.Status403Forbidden, AdminsStay),
         AdminChange.Yourself => Error(StatusCodes.Status409Conflict, NotYourself),
         AdminChange.InExpenses => Error(StatusCodes.Status409Conflict, InExpenses),
-        AdminChange.HasExpenses => Error(StatusCodes.Status409Conflict, HasExpenses),
+        AdminChange.InPayments => Error(StatusCodes.Status409Conflict, InPayments),
+        AdminChange.HasDebts => Error(StatusCodes.Status409Conflict, HasDebts),
         _ => Error(StatusCodes.Status409Conflict, LastAdmin),
     };
 
@@ -212,7 +215,7 @@ public static class GroupsEndpoints
     }
 
     private static async Task<Ok<List<GroupSummaryResponse>>> ListAsync(
-        ClaimsPrincipal principal, RachaDbContext db, CancellationToken cancellationToken)
+        ClaimsPrincipal principal, RachaDbContext db, SettlementService settlements, CancellationToken cancellationToken)
     {
         var userId = principal.UserId();
         var rows = await db.Members.AsNoTracking()
@@ -223,15 +226,23 @@ public static class GroupsEndpoints
                 m.Group.Id,
                 m.Group.Name,
                 m.Group.Kind,
+                m.Group.SimplifyDebts,
+                m.Group.ClosedAt,
                 People = m.Group.Members.Count,
                 Expenses = db.Expenses.Count(e => e.GroupId == m.GroupId && e.DeletedAt == null),
-                // O seu saldo no racha: o que você pagou menos o que consumiu
+                // O seu saldo no racha: o que você pagou menos o que consumiu, mais o que você já
+                // pagou a alguém, menos o que já recebeu
                 Balance = db.ExpenseShares
                     .Where(s => s.MemberId == m.Id && db.Expenses.Any(e => e.Id == s.ExpenseId && e.DeletedAt == null))
-                    .Sum(s => s.Paid - s.Total),
+                    .Sum(s => s.Paid - s.Total)
+                    + db.Payments.Where(p => p.FromMemberId == m.Id && p.DeletedAt == null).Sum(p => p.Amount)
+                    - db.Payments.Where(p => p.ToMemberId == m.Id && p.DeletedAt == null).Sum(p => p.Amount),
             })
             .ToListAsync(cancellationToken);
-        return TypedResults.Ok(rows.Select(r => new GroupSummaryResponse(r.Id, r.Name, KindName(r.Kind), r.People, r.Expenses, r.Balance)).ToList());
+        var statuses = await settlements.StatusesAsync(
+            [.. rows.Where(r => r.Expenses > 0).Select(r => new GroupState(r.Id, r.Kind, r.SimplifyDebts, r.ClosedAt))], cancellationToken);
+        return TypedResults.Ok(rows.Select(r => new GroupSummaryResponse(
+            r.Id, r.Name, KindName(r.Kind), r.People, r.Expenses, r.Balance, statuses.GetValueOrDefault(r.Id, SettlementStatus.Open))).ToList());
     }
 
     private static async Task<Results<Created<GroupResponse>, JsonHttpResult<ErrorResponse>, UnauthorizedHttpResult>> CreateAsync(
@@ -383,8 +394,9 @@ public sealed record JoinRequest(Guid? MemberId, string? Name);
 
 public sealed record JoinResponse(Guid GroupId);
 
-/// <summary>Um racha na lista do início, com quantas contas tem e o seu saldo nele.</summary>
-public sealed record GroupSummaryResponse(Guid Id, string Name, string Kind, int People, int Expenses, long YourBalance);
+/// <summary>Um racha na lista do início, com quantas contas tem, o seu saldo nele e se já se encerrou.</summary>
+/// <param name="Status">"open", "settled" (rápido com tudo pago) ou "closedWithPending" (veja <see cref="SettlementStatus"/>).</param>
+public sealed record GroupSummaryResponse(Guid Id, string Name, string Kind, int People, int Expenses, long YourBalance, string Status);
 
 public sealed record MemberResponse(Guid Id, string Name, bool HasAccount, bool IsAdmin)
 {

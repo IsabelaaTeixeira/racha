@@ -55,17 +55,6 @@ public sealed class ExpenseService(RachaDbContext db, TimeProvider time)
             .OrderByDescending(e => e.Date).ThenByDescending(e => e.CreatedAt).ThenByDescending(e => e.Id)
             .ToListAsync(cancellationToken);
 
-    /// <summary>Quanto cada pessoa pagou e consumiu, somando as contas do racha (as apagadas não contam).</summary>
-    public async Task<Dictionary<Guid, (long Paid, long Consumed)>> BalancesAsync(Guid groupId, CancellationToken cancellationToken)
-    {
-        var rows = await db.ExpenseShares
-            .Where(s => db.Expenses.Any(e => e.Id == s.ExpenseId && e.GroupId == groupId && e.DeletedAt == null))
-            .GroupBy(s => s.MemberId)
-            .Select(g => new { MemberId = g.Key, Paid = g.Sum(s => s.Paid), Consumed = g.Sum(s => s.Total) })
-            .ToListAsync(cancellationToken);
-        return rows.ToDictionary(r => r.MemberId, r => (r.Paid, r.Consumed));
-    }
-
     /// <summary>Uma conta do racha (não apagada), ou null.</summary>
     public Task<Expense?> FindAsync(Guid groupId, Guid expenseId, CancellationToken cancellationToken) =>
         db.Expenses.Include(e => e.Shares).SingleOrDefaultAsync(e => e.Id == expenseId && e.GroupId == groupId && e.DeletedAt == null, cancellationToken);
@@ -100,6 +89,8 @@ public sealed class ExpenseService(RachaDbContext db, TimeProvider time)
         Apply(expense, StateOf(draft));
         AllowUndo(expense, actor, UndoKinds.Added, null, now);
         db.Expenses.Add(expense);
+        // Lançar outra conta num Racha rápido encerrado reabre o racha (decisão de 21/11/2026)
+        actor.Group.ClosedAt = null;
         db.GroupEvents.Add(GroupEvent.Of(actor.GroupId, actor.Id, GroupEventTypes.ExpenseAdded, new
         {
             expenseId = expense.Id,

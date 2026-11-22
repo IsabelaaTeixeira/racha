@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Racha.Api.Accounts;
 using Racha.Api.Expenses;
 using Racha.Api.Groups;
+using Racha.Api.Settling;
 
 namespace Racha.Api.Data;
 
@@ -21,6 +22,7 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
     public DbSet<GroupEvent> GroupEvents => Set<GroupEvent>();
     public DbSet<Expense> Expenses => Set<Expense>();
     public DbSet<ExpenseShare> ExpenseShares => Set<ExpenseShare>();
+    public DbSet<Payment> Payments => Set<Payment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -115,6 +117,23 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
             // fica para o fim do comando, para apagar o racha inteiro de uma vez)
             share.HasIndex(s => s.MemberId);
             share.HasOne<Member>().WithMany().HasForeignKey(s => s.MemberId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<Payment>(payment =>
+        {
+            payment.Property(p => p.UndoKind).HasMaxLength(16);
+            // Apagar e desfazer ao mesmo tempo: a gravação confere a versão, e só a primeira passa
+            payment.Property(p => p.Version).IsConcurrencyToken();
+            payment.HasIndex(p => p.GroupId);
+            // Para a limpeza achar os pagamentos apagados
+            payment.HasIndex(p => p.DeletedAt).HasFilter("deleted_at IS NOT NULL");
+            payment.HasOne<Group>().WithMany().HasForeignKey(p => p.GroupId).OnDelete(DeleteBehavior.Cascade);
+            // Como nas contas, um nome que está num pagamento não sai do racha
+            payment.HasIndex(p => p.FromMemberId);
+            payment.HasIndex(p => p.ToMemberId);
+            payment.HasOne<Member>().WithMany().HasForeignKey(p => p.FromMemberId).OnDelete(DeleteBehavior.NoAction);
+            payment.HasOne<Member>().WithMany().HasForeignKey(p => p.ToMemberId).OnDelete(DeleteBehavior.NoAction);
+            payment.HasOne<Member>().WithMany().HasForeignKey(p => p.RecordedByMemberId).OnDelete(DeleteBehavior.SetNull);
         });
 
         UseSnakeCaseNames(modelBuilder);
