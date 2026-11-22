@@ -130,7 +130,9 @@ describe('lançar uma conta', () => {
     await user.click(continueButton())
 
     expect(await screen.findByRole('heading', { name: 'Como dividir os R$ 150,00?' })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: /Por igual/ })).toBeChecked()
+    // No rápido, o misto vem marcado, como na visão
+    expect(screen.getByRole('radio', { name: /Misto/ })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: /Por igual/ }))
     await user.click(continueButton())
 
     expect(await screen.findByRole('heading', { name: 'Quem entra na divisão?' })).toBeInTheDocument()
@@ -330,7 +332,8 @@ describe('lançar uma conta', () => {
     await user.type(await screen.findByLabelText('Quanto deu a comanda?'), '150')
     await user.click(continueButton())
     await user.click(await screen.findByRole('button', { name: 'Continuar' }))
-    await user.click(await screen.findByRole('button', { name: 'Continuar' }))
+    await user.click(await screen.findByRole('radio', { name: /Por igual/ }))
+    await user.click(continueButton())
     await user.click(await screen.findByRole('checkbox', { name: 'Diego' }))
     await user.click(continueButton())
 
@@ -376,6 +379,187 @@ describe('lançar uma conta', () => {
     expect(screen.getByLabelText('O que foi?')).toHaveValue('Despesa')
     expect(screen.getByLabelText('Quando foi?')).toHaveValue(localToday())
     expect(screen.getByRole('button', { name: 'Salvar despesa' })).toBeInTheDocument()
+  })
+})
+
+describe('por itens e misto', () => {
+  async function toMethod(user: ReturnType<typeof userEvent.setup>, value: string, method: RegExp | null) {
+    await user.type(await screen.findByLabelText('Quanto deu a comanda?'), value)
+    await user.click(continueButton())
+    await user.click(await screen.findByRole('button', { name: 'Continuar' }))
+    if (method) await user.click(await screen.findByRole('radio', { name: method }))
+    await user.click(continueButton())
+  }
+
+  it('por itens: cada item vai para quem consumiu, e a conta só fecha quando os itens somam o valor', async () => {
+    const user = userEvent.setup()
+    const api = mockApi({ ...EMPTY_RACHA, [`POST ${GROUP}/expenses/preview`]: { status: 200, body: PREVIEW } })
+    start(`/rachas/${BAR.id}/contas/nova`)
+    await toMethod(user, '100', /Por itens/)
+
+    expect(await screen.findByRole('heading', { name: 'O que veio na conta?' })).toBeInTheDocument()
+    // Já abre com uma linha de item
+    await user.type(screen.getByLabelText('Nome do item 1'), 'Porção')
+    await user.type(screen.getByLabelText('Valor do item 1'), '40')
+    expect(screen.getByText('Toque em quem consumiu.')).toBeInTheDocument()
+    expect(screen.getByText('Falta marcar quem consumiu Porção.')).toBeInTheDocument()
+    const porcao = screen.getByRole('group', { name: 'Quem consumiu Porção' })
+    for (const name of ['Você', 'Ana', 'Diego']) await user.click(within(porcao).getByRole('button', { name }))
+    expect(within(porcao).getByRole('button', { name: 'Ana' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('R$ 13,33 pra cada um dos 3; você paga 1 centavo a mais.')).toBeInTheDocument()
+    expect(screen.getByText('Falta anotar R$ 60,00 pra fechar a conta.')).toBeInTheDocument()
+    expect(continueButton()).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: '+ Adicionar item' }))
+    await user.type(screen.getByLabelText('Nome do item 2'), 'Balde')
+    await user.type(screen.getByLabelText('Valor do item 2'), '70')
+    await user.click(within(screen.getByRole('group', { name: 'Quem consumiu Balde' })).getByRole('button', { name: 'Diego' }))
+    expect(screen.getByText('Tudo pra Diego.')).toBeInTheDocument()
+    expect(screen.getByText('Os itens passam R$ 10,00 do valor da conta.')).toBeInTheDocument()
+    await user.clear(screen.getByLabelText('Valor do item 2'))
+    await user.type(screen.getByLabelText('Valor do item 2'), '60')
+    expect(screen.getByText('Anotado: R$ 100,00 de R$ 100,00.')).toBeInTheDocument()
+    // Uma linha toda em branco não atrapalha
+    await user.click(screen.getByRole('button', { name: '+ Adicionar item' }))
+    expect(continueButton()).toBeEnabled()
+    await user.click(continueButton())
+
+    await screen.findByRole('heading', { name: 'Quem paga quanto' })
+    const preview = api.calls.find((c) => c.path === `${GROUP}/expenses/preview`)!
+    expect((preview.body as { split: unknown }).split).toEqual({
+      method: 'items',
+      items: [
+        { description: 'Porção', cents: 4000, consumers: [YOU, ANA, DIEGO] },
+        { description: 'Balde', cents: 6000, consumers: [DIEGO] },
+      ],
+    })
+    // As notas do protótipo: quantos itens cada um consumiu
+    expect(screen.getAllByText('1 item')).toHaveLength(2)
+  })
+
+  it('tirar um item tira a linha', async () => {
+    const user = userEvent.setup()
+    mockApi({ ...EMPTY_RACHA })
+    start(`/rachas/${BAR.id}/contas/nova`)
+    await toMethod(user, '100', /Por itens/)
+    await user.type(await screen.findByLabelText('Nome do item 1'), 'Porção')
+    await user.click(screen.getByRole('button', { name: 'Tirar Porção' }))
+    expect(screen.queryByLabelText('Nome do item 1')).not.toBeInTheDocument()
+    expect(screen.getByText('Falta anotar R$ 100,00 pra fechar a conta.')).toBeInTheDocument()
+  })
+
+  it('misto: quem marca anota o que consumiu, e o resto é dividido entre quem não marcou', async () => {
+    const user = userEvent.setup()
+    const api = mockApi({ ...EMPTY_RACHA, [`POST ${GROUP}/expenses/preview`]: { status: 200, body: PREVIEW } })
+    start(`/rachas/${BAR.id}/contas/nova`)
+    await toMethod(user, '196', null)
+
+    expect(await screen.findByRole('heading', { name: 'Alguém vai pagar só o que consumiu?' })).toBeInTheDocument()
+    expect(screen.getByText('Resto pra dividir: R$ 196,00 entre 3 pessoas.')).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: 'Ana' }))
+    // Marcar já abre a linha do primeiro item
+    await user.type(screen.getByLabelText('Item 1 de Ana'), '2 refrigerantes')
+    await user.type(screen.getByLabelText('Valor do item 1 de Ana'), '16')
+    expect(screen.getByText('Total: R$ 16,00')).toBeInTheDocument()
+    expect(screen.getByText('Resto pra dividir: R$ 180,00 entre 2 pessoas.')).toBeInTheDocument()
+
+    // O Diego só passou o cartão: marcado e sem item, não consumiu nada
+    await user.click(screen.getByRole('checkbox', { name: 'Diego' }))
+    await user.click(screen.getByRole('button', { name: 'Tirar o item 1 de Diego' }))
+    expect(screen.getByRole('checkbox', { name: 'Diego' })).toHaveAccessibleDescription('não consumiu nada')
+    expect(screen.getByRole('checkbox', { name: 'Ana' })).toHaveAccessibleDescription('paga só o que consumiu')
+    expect(screen.getByText('Resto pra dividir: R$ 180,00 entre 1 pessoa.')).toBeInTheDocument()
+    await user.click(continueButton())
+
+    await screen.findByRole('heading', { name: 'Quem paga quanto' })
+    const preview = api.calls.find((c) => c.path === `${GROUP}/expenses/preview`)!
+    expect((preview.body as { split: unknown }).split).toEqual({
+      method: 'mixed',
+      ownItems: { [ANA]: [{ description: '2 refrigerantes', cents: 1600 }], [DIEGO]: [] },
+      division: [YOU],
+    })
+  })
+
+  it('misto: o que foi consumido não pode passar do valor da conta', async () => {
+    const user = userEvent.setup()
+    mockApi({ ...EMPTY_RACHA })
+    start(`/rachas/${BAR.id}/contas/nova`)
+    await toMethod(user, '50', null)
+    await user.click(await screen.findByRole('checkbox', { name: 'Ana' }))
+    await user.type(screen.getByLabelText('Valor do item 1 de Ana'), '60')
+    expect(screen.getByText('O que foi consumido passa R$ 10,00 do valor da conta.')).toBeInTheDocument()
+    expect(continueButton()).toBeDisabled()
+  })
+
+  it('a tela da conta mostra os itens num "Ver os itens", e editar abre com os itens preenchidos', async () => {
+    const user = userEvent.setup()
+    const comanda: Expense = {
+      ...PIZZA,
+      description: 'Comanda',
+      split: {
+        method: 'items',
+        items: [
+          { description: 'Porção', cents: 4000, consumers: [YOU, ANA, DIEGO] },
+          { description: 'Balde', cents: 5000, consumers: [DIEGO] },
+        ],
+      },
+      shares: [
+        { memberId: YOU, consumption: 1334, fee: 0, total: 1334, paid: 9000, extraCents: 1 },
+        { memberId: ANA, consumption: 1333, fee: 0, total: 1333, paid: 0, extraCents: 0 },
+        { memberId: DIEGO, consumption: 6333, fee: 0, total: 6333, paid: 0, extraCents: 0 },
+      ],
+    }
+    mockApi({ ...WITH_PIZZA, [`GET ${GROUP}/expenses/${PIZZA_ID}`]: { status: 200, body: comanda } })
+    start(`/rachas/${BAR.id}/contas/${PIZZA_ID}`)
+    expect(await screen.findByText('2 itens')).toBeInTheDocument()
+    expect(screen.getByText('1 item · 1 centavo a mais')).toBeInTheDocument()
+    expect(screen.queryByText('Balde')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Ver os itens' }))
+    expect(screen.getByText('Balde')).toBeInTheDocument()
+    expect(screen.getByText('Você, Ana e Diego')).toBeInTheDocument()
+    expect(screen.getByText('R$ 50,00')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    await user.click(await screen.findByRole('button', { name: 'Continuar' }))
+    await user.click(await screen.findByRole('button', { name: 'Continuar' }))
+    expect(await screen.findByRole('radio', { name: /Por itens/ })).toBeChecked()
+    await user.click(continueButton())
+    expect(await screen.findByLabelText('Nome do item 2')).toHaveValue('Balde')
+    expect(screen.getByLabelText('Valor do item 1')).toHaveValue('40,00')
+    expect(within(screen.getByRole('group', { name: 'Quem consumiu Balde' })).getByRole('button', { name: 'Diego' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
+  it('no misto, a tela da conta explica o resto, e editar volta com quem não consumiu nada', async () => {
+    const user = userEvent.setup()
+    const comanda: Expense = {
+      ...PIZZA,
+      description: 'Comanda',
+      split: { method: 'mixed', ownItems: { [ANA]: [{ description: '2 refrigerantes', cents: 1600 }] }, division: [YOU] },
+      shares: [
+        { memberId: YOU, consumption: 7400, fee: 0, total: 7400, paid: 9000, extraCents: 0 },
+        { memberId: ANA, consumption: 1600, fee: 0, total: 1600, paid: 0, extraCents: 0 },
+      ],
+    }
+    mockApi({ ...WITH_PIZZA, [`GET ${GROUP}/expenses/${PIZZA_ID}`]: { status: 200, body: comanda } })
+    start(`/rachas/${BAR.id}/contas/${PIZZA_ID}`)
+    expect(await screen.findByText('só o que consumiu')).toBeInTheDocument()
+    expect(screen.getByText('na divisão')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ver os itens' }))
+    expect(screen.getByText('2 refrigerantes')).toBeInTheDocument()
+    expect(screen.getByText('O resto, R$ 74,00, foi dividido por igual entre Você.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
+    await user.click(await screen.findByRole('button', { name: 'Continuar' }))
+    await user.click(await screen.findByRole('button', { name: 'Continuar' }))
+    await user.click(await screen.findByRole('button', { name: 'Continuar' }))
+    expect(await screen.findByLabelText('Valor do item 1 de Ana')).toHaveValue('16,00')
+    expect(screen.getByRole('checkbox', { name: 'Diego' })).toHaveAccessibleDescription('não consumiu nada')
+    expect(screen.getByRole('checkbox', { name: 'Você' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Você' })).toHaveAccessibleDescription('entra na divisão')
   })
 })
 
@@ -532,8 +716,10 @@ describe('acessibilidade das telas das contas', () => {
     ['o valor', 0, null],
     ['quem pagou', 1, null],
     ['como dividir', 2, null],
-    ['quem entra', 3, null],
+    ['o misto', 3, null],
     ['o resumo', 4, null],
+    ['quem entra', 3, /Por igual/],
+    ['por itens', 3, /Por itens/],
     ['valores', 3, /Valores/],
     ['porcentagem', 3, /Porcentagem/],
     ['partes', 3, /Partes/],

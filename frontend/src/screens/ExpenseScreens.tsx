@@ -8,15 +8,19 @@ import {
   type PaymentInput,
   type Preview,
   type Share,
+  type SplitInput,
 } from '../api/expenses.ts'
 import type { Group, GroupKind } from '../api/groups.ts'
 import {
+  Block,
   Button,
   Card,
   CheckCard,
   ChevronLeftIcon,
+  CloseIcon,
   ConfirmBox,
   ErrorText,
+  GhostIconButton,
   Heading,
   HelpText,
   IconButton,
@@ -24,6 +28,7 @@ import {
   LinkButton,
   MoneyField,
   OptionCard,
+  Pill,
   Row,
   SmallButton,
   StepProgress,
@@ -32,22 +37,30 @@ import {
   Toast,
 } from '../components/ui/index.ts'
 import {
-  canEditHere,
   consumptionPreview,
   draftFrom,
+  emptyItem,
+  emptyOwnItem,
   feeOf,
+  isBlank,
+  INVALID_MONEY,
+  itemsCheck,
   MAX_PARTS,
   METHODS,
+  mixedCheck,
   newDraft,
   partsOf,
   prefill,
   requestOf,
+  splitHint,
   subtotalOf,
   sumMoney,
   sumPercent,
   totalOf,
   type Draft,
   type DraftMethod,
+  type ItemRow,
+  type OwnRow,
 } from '../expenses/draft.ts'
 import { noticeOf, noticeState, type ExpenseNotice } from '../expenses/notice.ts'
 import { displayName, inlineName, sortedMembers } from '../groups/members.ts'
@@ -206,9 +219,6 @@ export function ExpenseFlowScreen({ id, expenseId }: { id: string; expenseId?: s
   const error = groupError ?? loadError
   if (error) return <Unavailable message={error} backTo={expenseId ? groupPath(id, 'contas') : groupPath(id)} />
   if (!group || !draft) return null
-  if (expense && !canEditHere(expense.split.method)) {
-    return <Unavailable message="Essa conta foi dividida de um jeito que esta tela ainda não edita." backTo={origin} />
-  }
 
   const words = WORDS[group.kind]
   const flow: Flow = {
@@ -469,8 +479,6 @@ function SumStatus({ text, error }: { text: string; error: string | null }) {
   )
 }
 
-const INVALID_MONEY = 'Confira os valores: use só números, como 45,50.'
-
 // Passo 2b: quanto cada um pagou, quando foi mais de uma pessoa
 function PayersStep({ flow }: { flow: Flow }) {
   const { draft, update } = flow
@@ -542,6 +550,10 @@ function DetailStep({ flow }: { flow: Flow }) {
       return <PercentagesDetail flow={flow} />
     case 'shares':
       return <SharesDetail flow={flow} />
+    case 'items':
+      return <ItemsDetail flow={flow} />
+    case 'mixed':
+      return <MixedDetail flow={flow} />
   }
 }
 
@@ -549,19 +561,10 @@ function DetailStep({ flow }: { flow: Flow }) {
 function EqualDetail({ flow }: { flow: Flow }) {
   const { group, draft, update } = flow
   const marked = draft.participants
-  const values = consumptionPreview(draft, group, flow.launcherId)
-  let hint: string
-  if (marked.length === 0) hint = 'Marque pelo menos uma pessoa.'
-  else if (marked.length === 1) hint = `Tudo pra ${inlineName(group, marked[0])}.`
-  else {
-    const base = Math.floor((subtotalOf(draft) ?? 0) / marked.length)
-    const more = sortedMembers(group).filter((m) => marked.includes(m.id) && values[m.id] > base)
-    hint = `${formatMoney(base)} pra cada um dos ${marked.length}`
-    if (more.length > 0) {
-      hint += `; ${joinNames(more.map((m) => inlineName(group, m.id)))} ${more.length === 1 ? 'paga' : 'pagam'} 1 centavo a mais`
-    }
-    hint += '.'
-  }
+  const inOrder = sortedMembers(group)
+    .filter((m) => marked.includes(m.id))
+    .map((m) => m.id)
+  const hint = splitHint(subtotalOf(draft) ?? 0, inOrder, group, flow.launcherId, (id) => inlineName(group, id), 'Marque pelo menos uma pessoa.')
 
   function toggle(memberId: string, on: boolean) {
     update({ participants: on ? [...marked, memberId] : marked.filter((p) => p !== memberId) })
@@ -587,6 +590,201 @@ function EqualDetail({ flow }: { flow: Flow }) {
           </CheckCard>
         ))}
       </div>
+    </Screen>
+  )
+}
+
+// Os campos de um item: o nome, o valor e o botão de tirar (por itens e misto)
+function ItemFields({
+  row,
+  nameLabel,
+  valueLabel,
+  removeLabel,
+  onChange,
+  onRemove,
+}: {
+  row: { description: string; value: string }
+  nameLabel: string
+  valueLabel: string
+  removeLabel: string
+  onChange: (patch: { description?: string; value?: string }) => void
+  onRemove: () => void
+}) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <TextField
+        size="sm"
+        className="h-11 min-w-0 flex-1 px-2.5 text-[15px]"
+        placeholder="Item"
+        autoComplete="off"
+        maxLength={DESCRIPTION_MAX_LENGTH}
+        aria-label={nameLabel}
+        value={row.description}
+        onChange={(event) => onChange({ description: event.target.value })}
+      />
+      <MoneyField
+        size="sm"
+        className="w-28 shrink-0 px-2"
+        placeholder="0,00"
+        aria-label={valueLabel}
+        value={row.value}
+        onChange={(event) => onChange({ value: event.target.value })}
+      />
+      <GhostIconButton label={removeLabel} onClick={onRemove}>
+        <CloseIcon size={16} />
+      </GhostIconButton>
+    </div>
+  )
+}
+
+// Por itens: a conta inteira anotada item por item, e cada item vai para quem consumiu (um item
+// de várias pessoas é dividido por igual entre elas). A conta só fecha quando os itens somam o valor.
+function ItemsDetail({ flow }: { flow: Flow }) {
+  const { group, draft, update } = flow
+  const { sum, error } = itemsCheck(draft)
+  const people = sortedMembers(group)
+
+  function change(key: string, patch: Partial<ItemRow>) {
+    update({ items: draft.items.map((row) => (row.key === key ? { ...row, ...patch } : row)) })
+  }
+
+  function toggle(row: ItemRow, memberId: string) {
+    const consumers = row.consumers.includes(memberId) ? row.consumers.filter((id) => id !== memberId) : [...row.consumers, memberId]
+    change(row.key, { consumers })
+  }
+
+  return (
+    <Screen
+      header={flow.header}
+      footer={
+        <Button disabled={error !== null} onClick={() => flow.go('resumo')}>
+          Continuar
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-1.5">
+        <Heading className="text-[26px]">O que veio na conta?</Heading>
+        <HelpText>Anote cada item e toque em quem consumiu. Item de mais de uma pessoa é dividido entre elas.</HelpText>
+      </div>
+      {draft.items.map((row, index) => {
+        const name = row.description.trim() || `item ${index + 1}`
+        const cents = parseMoney(row.value) ?? 0
+        const consumers = people.filter((m) => row.consumers.includes(m.id)).map((m) => m.id)
+        return (
+          <Block key={row.key} className="flex flex-col gap-2.5 py-3 pr-2.5 pl-3.5">
+            <ItemFields
+              row={row}
+              nameLabel={`Nome do item ${index + 1}`}
+              valueLabel={`Valor do item ${index + 1}`}
+              removeLabel={`Tirar ${name}`}
+              onChange={(patch) => change(row.key, patch)}
+              onRemove={() => update({ items: draft.items.filter((other) => other.key !== row.key) })}
+            />
+            <div role="group" aria-label={`Quem consumiu ${name}`} className="flex flex-wrap gap-2">
+              {people.map((member) => (
+                <Pill key={member.id} className="px-3" pressed={row.consumers.includes(member.id)} onClick={() => toggle(row, member.id)}>
+                  {displayName(group, member.id)}
+                </Pill>
+              ))}
+            </div>
+            <p className="m-0 text-[13px] text-ink-2 tabular-nums">
+              {splitHint(cents, consumers, group, flow.launcherId, (id) => inlineName(group, id), 'Toque em quem consumiu.')}
+            </p>
+          </Block>
+        )
+      })}
+      <SmallButton className="self-start" onClick={() => update({ items: [...draft.items, emptyItem()] })}>
+        + Adicionar item
+      </SmallButton>
+      <SumStatus text={`Anotado: ${formatMoney(sum)} de ${formatMoney(subtotalOf(draft) ?? 0)}.`} error={error} />
+    </Screen>
+  )
+}
+
+// Misto: quem marca paga só o que consumiu (e anota os próprios itens); quem não marca entra na
+// divisão do resto, por igual. Marcado e sem item, não consumiu nada.
+function MixedDetail({ flow }: { flow: Flow }) {
+  const { group, draft, update } = flow
+  const id = useId()
+  const { own, rest, division, error } = mixedCheck(draft, group)
+
+  function toggle(memberId: string, on: boolean) {
+    if (!on) {
+      update({ ownOn: draft.ownOn.filter((id) => id !== memberId) })
+      return
+    }
+    // Marcar já abre uma linha para o primeiro item
+    const rows = draft.own[memberId]?.length ? draft.own[memberId] : [emptyOwnItem()]
+    update({ ownOn: [...draft.ownOn, memberId], own: { ...draft.own, [memberId]: rows } })
+  }
+
+  function setRows(memberId: string, rows: OwnRow[]) {
+    update({ own: { ...draft.own, [memberId]: rows } })
+  }
+
+  return (
+    <Screen
+      header={flow.header}
+      footer={
+        <Button disabled={error !== null} onClick={() => flow.go('resumo')}>
+          Continuar
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-1.5">
+        <Heading className="text-[26px]">Alguém vai pagar só o que consumiu?</Heading>
+        <HelpText>Quem não marcar entra na divisão do resto, por igual.</HelpText>
+      </div>
+      {sortedMembers(group).map((member) => {
+        const on = draft.ownOn.includes(member.id)
+        const rows = draft.own[member.id] ?? []
+        const name = displayName(group, member.id)
+        const filled = rows.some((row) => !isBlank(row))
+        const state = !on ? 'entra na divisão' : filled ? 'paga só o que consumiu' : 'não consumiu nada'
+        return (
+          <Block key={member.id} selected={on} className="py-1.5">
+            {/* A caixinha tem o nome da pessoa; o estado fica como descrição dela */}
+            <div className="flex min-h-11 items-center gap-3">
+              <label className="flex flex-grow cursor-pointer items-center gap-3 self-stretch">
+                <input
+                  type="checkbox"
+                  checked={on}
+                  onChange={(event) => toggle(member.id, event.target.checked)}
+                  aria-describedby={`${id}-${member.id}`}
+                  className="m-0 size-[22px] shrink-0 accent-blue-stroke"
+                />
+                <span className="text-base font-bold">{name}</span>
+              </label>
+              <span id={`${id}-${member.id}`} className="text-[13px] text-ink-2">
+                {state}
+              </span>
+            </div>
+            {on && (
+              <div className="mt-1.5 flex flex-col gap-2 border-t-2 border-dashed border-line-strong pt-2.5">
+                {rows.map((row, index) => (
+                  <ItemFields
+                    key={row.key}
+                    row={row}
+                    nameLabel={`Item ${index + 1} de ${name}`}
+                    valueLabel={`Valor do item ${index + 1} de ${name}`}
+                    removeLabel={`Tirar o item ${index + 1} de ${name}`}
+                    onChange={(patch) => setRows(member.id, rows.map((other) => (other.key === row.key ? { ...other, ...patch } : other)))}
+                    onRemove={() => setRows(member.id, rows.filter((other) => other.key !== row.key))}
+                  />
+                ))}
+                <div className="flex items-center justify-between gap-2">
+                  <SmallButton onClick={() => setRows(member.id, [...rows, emptyOwnItem()])}>+ Adicionar item</SmallButton>
+                  <span className="text-sm font-bold tabular-nums">Total: {formatMoney(own[member.id] ?? 0)}</span>
+                </div>
+              </div>
+            )}
+          </Block>
+        )
+      })}
+      <SumStatus
+        text={division > 0 && rest >= 0 ? `Resto pra dividir: ${formatMoney(rest)} entre ${division} ${division === 1 ? 'pessoa' : 'pessoas'}.` : ''}
+        error={error}
+      />
     </Screen>
   )
 }
@@ -748,8 +946,23 @@ function usePreview(groupId: string, key: string | null) {
   return result?.key === key ? result : null
 }
 
-// "Quem paga quanto": a parte de cada pessoa, com os centavos a mais à vista
-function SharesCard({ group, shares }: { group: Group; shares: Share[] }) {
+// A nota de cada pessoa em "Quem paga quanto", como no protótipo: por itens, quantos itens; no
+// misto, se pagou só o que consumiu ou entrou na divisão
+function shareNote(split: SplitInput, memberId: string): string | null {
+  if (split.method === 'items') {
+    const count = (split.items ?? []).filter((item) => item.consumers?.includes(memberId)).length
+    return count === 0 ? 'nada anotado' : `${count} ${count === 1 ? 'item' : 'itens'}`
+  }
+  if (split.method === 'mixed') {
+    if (split.division?.includes(memberId)) return 'na divisão'
+    return split.ownItems?.[memberId]?.length ? 'só o que consumiu' : 'não consumiu nada'
+  }
+  return null
+}
+
+// "Quem paga quanto": a parte de cada pessoa, com a nota da forma de dividir e os centavos a
+// mais à vista
+function SharesCard({ group, shares, split }: { group: Group; shares: Share[]; split: SplitInput }) {
   const byMember = new Map(shares.map((s) => [s.memberId, s]))
   return (
     <Card className="px-3.5">
@@ -760,11 +973,12 @@ function SharesCard({ group, shares }: { group: Group; shares: Share[] }) {
         .filter((m) => byMember.has(m.id))
         .map((member) => {
           const share = byMember.get(member.id)!
+          const notes = [shareNote(split, member.id), share.extraCents > 0 ? extraCentsText(share.extraCents) : null].filter(Boolean)
           return (
             <Row key={member.id}>
               <span className="flex flex-1 flex-col gap-0.5 py-1.5">
                 <span className="text-[15px] font-bold">{displayName(group, member.id)}</span>
-                {share.extraCents > 0 && <span className="text-xs text-ink-2">{extraCentsText(share.extraCents)}</span>}
+                {notes.length > 0 && <span className="text-xs text-ink-2">{notes.join(' · ')}</span>}
               </span>
               <span className="text-[15px] font-bold tabular-nums">{formatMoney(share.total)}</span>
             </Row>
@@ -916,7 +1130,7 @@ function SummaryStep({ flow }: { flow: Flow }) {
             total={preview.total}
             payment={request.payment}
           />
-          <SharesCard group={group} shares={preview.shares} />
+          <SharesCard group={group} shares={preview.shares} split={request.split} />
           <LinkButton className="self-start" aria-expanded={comparing} onClick={() => setComparing(!comparing)}>
             {comparing ? 'Esconder a comparação' : 'Comparar com divisão igual'}
           </LinkButton>
@@ -1025,11 +1239,9 @@ export function ExpenseScreen({ id, expenseId }: { id: string; expenseId: string
             </ConfirmBox>
           ) : (
             <>
-              {canEditHere(expense.split.method) && (
-                <Button variant="blue" onClick={() => navigate(expensePath(id, expense.id, true))}>
-                  Editar
-                </Button>
-              )}
+              <Button variant="blue" onClick={() => navigate(expensePath(id, expense.id, true))}>
+                Editar
+              </Button>
               <div className="flex justify-center">
                 <LinkButton onClick={() => setConfirming(true)}>Apagar</LinkButton>
               </div>
@@ -1060,7 +1272,70 @@ export function ExpenseScreen({ id, expenseId }: { id: string; expenseId: string
         total={expense.total}
         payment={expense.payment}
       />
-      <SharesCard group={group} shares={expense.shares} />
+      <SharesCard group={group} shares={expense.shares} split={expense.split} />
+      <ItemsList group={group} expense={expense} />
     </Screen>
+  )
+}
+
+// "Ver os itens" de uma conta por itens ou no misto (decisão de 21/11/2026): a tela fica limpa, e
+// quem quer entender a sua parte abre a lista
+function ItemsList({ group, expense }: { group: Group; expense: Expense }) {
+  const [open, setOpen] = useState(false)
+  const listId = useId()
+  const { split } = expense
+  if (split.method !== 'items' && split.method !== 'mixed') return null
+
+  const names = (ids: string[]) =>
+    sortedMembers(group)
+      .filter((m) => ids.includes(m.id))
+      .map((m) => displayName(group, m.id))
+
+  let lines: { key: string; name: string; value: number; who: string }[]
+  let footnote: string | null = null
+  if (split.method === 'items') {
+    lines = (split.items ?? []).map((item, index) => ({
+      key: String(index),
+      name: item.description || `Item ${index + 1}`,
+      value: item.cents,
+      who: joinNames(names(item.consumers ?? [])),
+    }))
+  } else {
+    const own = split.ownItems ?? {}
+    lines = sortedMembers(group).flatMap((member) =>
+      (own[member.id] ?? []).map((item, index) => ({
+        key: `${member.id}-${index}`,
+        name: item.description || `Item ${index + 1}`,
+        value: item.cents,
+        who: displayName(group, member.id),
+      })),
+    )
+    const consumed = Object.values(own).flat().reduce((sum, item) => sum + item.cents, 0)
+    const division = names(split.division ?? [])
+    if (division.length > 0) footnote = `O resto, ${formatMoney(expense.subtotal - consumed)}, foi dividido por igual entre ${joinNames(division)}.`
+  }
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <LinkButton className="self-start" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
+        {open ? 'Esconder os itens' : 'Ver os itens'}
+      </LinkButton>
+      {open && (
+        <Card id={listId} className="px-3.5">
+          <ul className="m-0 list-none p-0">
+            {lines.map((line) => (
+              <li key={line.key} className="flex min-h-[52px] items-center gap-2 border-t-2 border-dashed border-line py-1.5 first:border-t-0">
+                <span className="flex flex-1 flex-col gap-0.5">
+                  <span className="text-[15px] font-bold">{line.name}</span>
+                  <span className="text-xs text-ink-2">{line.who}</span>
+                </span>
+                <span className="text-[15px] font-semibold tabular-nums">{formatMoney(line.value)}</span>
+              </li>
+            ))}
+          </ul>
+          {footnote && <p className="m-0 border-t-2 border-dashed border-line py-2.5 text-[13px] text-ink-2">{footnote}</p>}
+        </Card>
+      )}
+    </div>
   )
 }
