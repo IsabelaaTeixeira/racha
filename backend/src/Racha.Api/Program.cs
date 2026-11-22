@@ -8,6 +8,7 @@ using Racha.Api.Expenses;
 using Racha.Api.Groups;
 using Racha.Api.Health;
 using Racha.Api.Security;
+using Racha.Api.Settling;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -104,6 +105,7 @@ api.MapHealth();
 api.MapAccounts();
 api.MapGroups();
 api.MapExpenses();
+api.MapSettlement();
 
 app.Run();
 

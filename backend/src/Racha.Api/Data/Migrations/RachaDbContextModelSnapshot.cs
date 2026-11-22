@@ -337,6 +337,10 @@ namespace Racha.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -366,6 +370,10 @@ namespace Racha.Api.Data.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)")
                         .HasColumnName("name");
+
+                    b.Property<bool>("SimplifyDebts")
+                        .HasColumnType("boolean")
+                        .HasColumnName("simplify_debts");
 
                     b.HasKey("Id")
                         .HasName("pk_groups");
@@ -476,6 +484,81 @@ namespace Racha.Api.Data.Migrations
                     b.ToTable("members");
                 });
 
+            modelBuilder.Entity("Racha.Api.Settling.Payment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<long>("Amount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid>("FromMemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_member_id");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<Guid?>("RecordedByMemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by_member_id");
+
+                    b.Property<Guid>("ToMemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_member_id");
+
+                    b.Property<string>("UndoKind")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("undo_kind");
+
+                    b.Property<Guid?>("UndoMemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("undo_member_id");
+
+                    b.Property<DateTimeOffset?>("UndoUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("undo_until");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_payments");
+
+                    b.HasIndex("DeletedAt")
+                        .HasDatabaseName("ix_payments_deleted_at")
+                        .HasFilter("deleted_at IS NOT NULL");
+
+                    b.HasIndex("FromMemberId")
+                        .HasDatabaseName("ix_payments_from_member_id");
+
+                    b.HasIndex("GroupId")
+                        .HasDatabaseName("ix_payments_group_id");
+
+                    b.HasIndex("RecordedByMemberId")
+                        .HasDatabaseName("ix_payments_recorded_by_member_id");
+
+                    b.HasIndex("ToMemberId")
+                        .HasDatabaseName("ix_payments_to_member_id");
+
+                    b.ToTable("payments");
+                });
+
             modelBuilder.Entity("Racha.Api.Accounts.Session", b =>
                 {
                     b.HasOne("Racha.Api.Accounts.User", "User")
@@ -549,6 +632,36 @@ namespace Racha.Api.Data.Migrations
                     b.Navigation("Group");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Racha.Api.Settling.Payment", b =>
+                {
+                    b.HasOne("Racha.Api.Groups.Member", null)
+                        .WithMany()
+                        .HasForeignKey("FromMemberId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_payments_members_from_member_id");
+
+                    b.HasOne("Racha.Api.Groups.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_payments_groups_group_id");
+
+                    b.HasOne("Racha.Api.Groups.Member", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedByMemberId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_payments_members_recorded_by_member_id");
+
+                    b.HasOne("Racha.Api.Groups.Member", null)
+                        .WithMany()
+                        .HasForeignKey("ToMemberId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_payments_members_to_member_id");
                 });
 
             modelBuilder.Entity("Racha.Api.Expenses.Expense", b =>

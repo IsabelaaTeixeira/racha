@@ -5,8 +5,8 @@ using Racha.Api.Data;
 namespace Racha.Api.Accounts;
 
 /// <summary>
-/// Apaga de hora em hora as sessões e os links de login vencidos e as contas apagadas que já
-/// não dá para desfazer. Eles já não valem (a busca confere o vencimento); a limpeza só evita
+/// Apaga de hora em hora as sessões e os links de login vencidos e as contas e os pagamentos
+/// apagados que já não dá para desfazer. Eles já não valem (a busca confere o vencimento); a limpeza só evita
 /// guardar o que não serve mais para nada.
 /// </summary>
 public sealed partial class ExpiredRecordsCleanup(
@@ -47,7 +47,8 @@ public sealed partial class ExpiredRecordsCleanup(
         // As contas apagadas ficam guardadas só enquanto dá para desfazer
         var undoStart = now - Expenses.ExpenseService.UndoWindow;
         var expenses = await db.Expenses.Where(e => e.DeletedAt != null && e.DeletedAt <= undoStart).ExecuteDeleteAsync(cancellationToken);
-        return sessions + links + failures + expenses;
+        var payments = await db.Payments.Where(p => p.DeletedAt != null && p.DeletedAt <= undoStart).ExecuteDeleteAsync(cancellationToken);
+        return sessions + links + failures + expenses + payments;
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "A limpeza de sessões e links vencidos falhou")]

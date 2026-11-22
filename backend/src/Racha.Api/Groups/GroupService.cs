@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Racha.Api.Accounts;
 using Racha.Api.Data;
+using Racha.Api.Settling;
 
 namespace Racha.Api.Groups;
 
@@ -52,15 +53,18 @@ public enum AdminChange
     /// <summary>O nome está em alguma conta: sem ele, a conta deixaria de fechar.</summary>
     InExpenses,
 
-    /// <summary>O racha tem contas lançadas.</summary>
-    HasExpenses,
+    /// <summary>O nome está em algum pagamento marcado.</summary>
+    InPayments,
+
+    /// <summary>Alguém ainda deve no racha.</summary>
+    HasDebts,
 }
 
 /// <summary>
 /// As regras dos rachas e das pessoas deles. Toda mudança entra no histórico do racha, na
 /// mesma gravação que a mudança.
 /// </summary>
-public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLinks invites)
+public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLinks invites, SettlementService settlements)
 {
     /// <summary>
     /// A pessoa que o usuário é naquele racha, ou null se ele não está no racha (ou o racha não
@@ -328,9 +332,18 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
             {
                 return AdminChange.InExpenses;
             }
-            // As contas apagadas em que o nome aparece, guardadas só para desfazer, vão embora de vez
+            // Um pagamento também (a conta pode ter sido apagada depois, e a dívida virou ao contrário)
+            if (await db.Payments.AnyAsync(p => p.DeletedAt == null && (p.FromMemberId == member.Id || p.ToMemberId == member.Id), cancellationToken))
+            {
+                return AdminChange.InPayments;
+            }
+            // As contas e os pagamentos apagados em que o nome aparece, guardados só para desfazer,
+            // vão embora de vez
             await db.Expenses
                 .Where(e => e.GroupId == actor.GroupId && e.DeletedAt != null && e.Shares.Any(s => s.MemberId == member.Id))
+                .ExecuteDeleteAsync(cancellationToken);
+            await db.Payments
+                .Where(p => p.GroupId == actor.GroupId && p.DeletedAt != null && (p.FromMemberId == member.Id || p.ToMemberId == member.Id))
                 .ExecuteDeleteAsync(cancellationToken);
             Record(actor.GroupId, actor.Id, GroupEventTypes.MemberDeleted, new { memberId = member.Id, name = member.Name }, now);
             db.Members.Remove(member);
@@ -341,7 +354,8 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
         }
         catch (DbUpdateException error) when ((error.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.ForeignKeyViolation)
         {
-            // Alguém lançou uma conta com o nome no mesmo instante: a trava do banco segura o nome
+            // Alguém lançou uma conta (ou marcou um pagamento) com o nome no mesmo instante: a
+            // trava do banco segura o nome
             db.ChangeTracker.Clear();
             return AdminChange.InExpenses;
         }
@@ -390,15 +404,16 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
         {
             return AdminChange.NotAdmin;
         }
-        // Só sem dívida em aberto (decisão de 20/11/2026). Até o acerto existir (M4), isso quer
-        // dizer sem contas lançadas
-        if (await db.Expenses.AnyAsync(e => e.GroupId == actor.GroupId && e.DeletedAt == null, cancellationToken))
+        // Só quando ninguém deve nada (decisão de 20/11/2026): ninguém perde o registro do que tem
+        // a receber
+        if ((await settlements.LoadAsync(actor.Group, cancellationToken)).Settlement.Debts.Count > 0)
         {
-            return AdminChange.HasExpenses;
+            return AdminChange.HasDebts;
         }
-        // As contas apagadas que ainda dava para desfazer saem antes: o banco não deixa uma pessoa
-        // sumir enquanto ela está em alguma conta, nem no meio de apagar o racha inteiro
+        // As contas e os pagamentos saem antes: o banco não deixa uma pessoa sumir enquanto ela
+        // está em alguma conta ou pagamento, nem no meio de apagar o racha inteiro
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Payments.Where(p => p.GroupId == actor.GroupId).ExecuteDeleteAsync(cancellationToken);
         await db.Expenses.Where(e => e.GroupId == actor.GroupId).ExecuteDeleteAsync(cancellationToken);
         await db.Groups.Where(g => g.Id == actor.GroupId).ExecuteDeleteAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
