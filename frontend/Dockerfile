@@ -13,7 +13,10 @@ RUN npm run build
 # Etapa 2: o Caddy serve os estáticos e encaminha /api para a API
 FROM caddy:2-alpine
 
-RUN addgroup -S racha && adduser -S -D -H -G racha racha \
+# A imagem do Caddy pode demorar a ser refeita quando o Alpine corrige uma falha de
+# segurança; por isso os pacotes do Alpine são atualizados na hora de montar a imagem
+RUN apk upgrade --no-cache \
+    && addgroup -S racha && adduser -S -D -H -G racha racha \
     && chown -R racha:racha /data /config
 
 COPY Caddyfile /etc/caddy/Caddyfile
