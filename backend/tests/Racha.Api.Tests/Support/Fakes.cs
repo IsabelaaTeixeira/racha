@@ -64,3 +64,17 @@ public sealed class CapturingLoggerProvider : ILoggerProvider
             messages.Enqueue($"{formatter(state, exception)} {exception}");
     }
 }
+
+/// <summary>Guarda os e-mails de aviso em vez de mandar.</summary>
+public sealed class CapturingNoticeEmailSender : Racha.Api.Pix.INoticeEmailSender
+{
+    private readonly ConcurrentQueue<Racha.Api.Pix.NoticeEmail> _sent = new();
+
+    public IReadOnlyCollection<Racha.Api.Pix.NoticeEmail> Sent => _sent;
+
+    public Task SendAsync(Racha.Api.Pix.NoticeEmail email, CancellationToken cancellationToken)
+    {
+        _sent.Enqueue(email);
+        return Task.CompletedTask;
+    }
+}

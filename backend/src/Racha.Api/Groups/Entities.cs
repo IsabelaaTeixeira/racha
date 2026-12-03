@@ -73,6 +73,19 @@ public sealed class Member
     public User? User { get; set; }
     public bool IsAdmin { get; set; }
     public DateTimeOffset AddedAt { get; set; }
+
+    /// <summary>
+    /// A chave Pix de quem não tem conta, informada por um admin com a autorização da pessoa
+    /// (rodada 2c). Criptografada, como a das contas; quem tem conta usa a chave do perfil.
+    /// </summary>
+    public string? PixType { get; set; }
+
+    public string? PixKey { get; set; }
+
+    /// <summary>Quem informou a chave (a tela mostra "informada por").</summary>
+    public Guid? PixInformedByMemberId { get; set; }
+
+    public DateTimeOffset? PixInformedAt { get; set; }
 }
 
 /// <summary>
@@ -177,4 +190,9 @@ public static class GroupEventTypes
 
     /// <summary>Fecharam a conta da comanda: os pedidos viraram uma conta.</summary>
     public const string TabClosed = "tab_closed";
+
+    /// <summary>Um admin informou ou apagou a chave Pix de quem não tem conta (sem a chave, só o nome).</summary>
+    public const string PixInformed = "pix_informed";
+
+    public const string PixRemoved = "pix_removed";
 }

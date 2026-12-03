@@ -45,6 +45,8 @@ services:
       Accounts__PublicUrl: http://localhost:8080
       # Chave dos links de convite, só para este stack local (em produção ela vem do .env)
       Groups__InviteKey: chave-so-do-stack-local-nunca-use-em-producao
+      # 32 bytes zerados, em base64: falsa de propósito, só do stack local
+      Pix__EncryptionKey: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     depends_on:
       migrate:
         condition: service_completed_successfully

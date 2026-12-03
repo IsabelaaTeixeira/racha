@@ -7,6 +7,7 @@ using Racha.Api.Data;
 using Racha.Api.Expenses;
 using Racha.Api.Groups;
 using Racha.Api.Health;
+using Racha.Api.Pix;
 using Racha.Api.Security;
 using Racha.Api.Settling;
 using Racha.Api.Tabs;
@@ -52,6 +53,7 @@ builder.Services.AddDbContext<RachaDbContext>((services, options) =>
 
 builder.Services.AddAccounts(builder.Configuration, builder.Environment);
 builder.Services.AddGroups(builder.Environment);
+builder.Services.AddPix(builder.Environment);
 
 builder.Services.AddOpenApi(openApi => openApi.AddDocumentTransformer((document, _, _) =>
 {
@@ -108,6 +110,7 @@ api.MapGroups();
 api.MapExpenses();
 api.MapSettlement();
 api.MapTab();
+api.MapPix();
 
 app.Run();
 

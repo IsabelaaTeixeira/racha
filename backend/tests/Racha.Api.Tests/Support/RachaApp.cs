@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Racha.Api.Accounts;
+using Racha.Api.Pix;
 using Racha.Api.Security;
 
 namespace Racha.Api.Tests.Support;
@@ -28,6 +29,9 @@ public sealed class RachaApp(
 
     public CapturingLoginEmailSender Emails { get; } = new();
 
+    /// <summary>Os e-mails de aviso (chave Pix trocada), sempre guardados aqui.</summary>
+    public CapturingNoticeEmailSender Notices { get; } = new();
+
     public CapturingLoggerProvider Logs { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -45,6 +49,7 @@ public sealed class RachaApp(
                 ["Accounts:VerifyRequestsPerIp"] = "1000",
                 ["Accounts:InviteRequestsPerIp"] = "1000",
                 ["Groups:InviteKey"] = TestKeys.Invite,
+                ["Pix:EncryptionKey"] = TestKeys.Pix,
                 // O Google fica desligado, a não ser nos testes dele: na máquina de quem desenvolve,
                 // os segredos do usuário (com o cliente de verdade) também valem nos testes
                 ["Authentication:Google:ClientId"] = google ? "cliente-de-teste.apps.googleusercontent.com" : "",
@@ -60,6 +65,7 @@ public sealed class RachaApp(
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Time);
+            services.AddSingleton<INoticeEmailSender>(Notices);
             // O endereço de login do Google fica fixo: os testes não buscam nada na internet
             services.PostConfigure<OpenIdConnectOptions>(GoogleLogin.SchemeName, options =>
             {
@@ -111,6 +117,9 @@ public sealed class RachaApp(
 public static class TestKeys
 {
     public const string Invite = "chave-dos-testes-de-convite-com-mais-de-32-caracteres";
+
+    // 32 bytes em base64, só dos testes
+    public const string Pix = "dGVzdGVzLWRvLXJhY2hhLWNoYXZlLXBpeC0zMi1ieXQ=";
 }
 
 public static class Routes

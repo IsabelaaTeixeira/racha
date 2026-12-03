@@ -21,6 +21,14 @@ public sealed class User
     public string? GoogleSubject { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>O tipo da chave Pix da pessoa (veja <see cref="Pix.PixKeyTypes"/>), ou null sem chave.</summary>
+    public string? PixType { get; set; }
+
+    /// <summary>A chave Pix, criptografada (<see cref="Pix.PixCrypto"/>): nunca fica aberta no banco.</summary>
+    public string? PixKey { get; set; }
+
+    public DateTimeOffset? PixUpdatedAt { get; set; }
 }
 
 /// <summary>

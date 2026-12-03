@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Racha.Api.Accounts;
 using Racha.Api.Groups;
+using Racha.Api.Pix;
 using Racha.Api.Security;
 using Racha.Api.Splitting;
 
@@ -51,7 +52,7 @@ public static class SettlementEndpoints
     }
 
     private static async Task<Results<Ok<SettlementResponse>, JsonHttpResult<ErrorResponse>>> GetAsync(
-        Guid groupId, ClaimsPrincipal principal, GroupService groups, SettlementService service, CancellationToken cancellationToken)
+        Guid groupId, ClaimsPrincipal principal, GroupService groups, SettlementService service, PixService pix, CancellationToken cancellationToken)
     {
         var you = await groups.FindMembershipAsync(groupId, principal.UserId(), cancellationToken);
         if (you is null)
@@ -59,7 +60,11 @@ public static class SettlementEndpoints
             return Error(StatusCodes.Status404NotFound, GroupNotFound);
         }
         var view = await service.LoadAsync(you.Group, cancellationToken);
-        return TypedResults.Ok(SettlementResponse.From(you, view, service));
+        // A chave de quem recebe só sai (dentro do copia e cola) para quem deve ou recebe
+        var involved = view.Settlement.Debts.Where(d => d.From == you.Id || d.To == you.Id).Select(d => d.To).Distinct().ToList();
+        var keys = await pix.KeysAsync(involved, cancellationToken);
+        var withKey = (await pix.WithKeyAsync(groupId, cancellationToken)).ToHashSet();
+        return TypedResults.Ok(SettlementResponse.From(you, view, service, keys, withKey));
     }
 
     private static async Task<Results<Created<PaymentResponse>, JsonHttpResult<ErrorResponse>>> RecordAsync(
@@ -184,7 +189,12 @@ public sealed record MemberBalanceResponse(Guid MemberId, long Paid, long Consum
 /// <summary>Uma dívida que falta acertar.</summary>
 /// <param name="Merged">Se a simplificação juntou esta dívida (o app explica "Por que esse valor?").</param>
 /// <param name="CanMark">Se você pode marcar como pago (quem recebe, ou admin no lugar de quem não tem conta).</param>
-public sealed record DebtResponse(Guid From, Guid To, long Amount, bool Merged, bool CanMark);
+/// <param name="ReceiverHasPix">Se quem recebe tem chave Pix (só se tem; a chave não sai).</param>
+/// <param name="Pix">O Pix de quem recebe, só para quem deve ou recebe esta dívida.</param>
+public sealed record DebtResponse(Guid From, Guid To, long Amount, bool Merged, bool CanMark, bool ReceiverHasPix, DebtPixResponse? Pix);
+
+/// <summary>O Pix de uma dívida: a chave mascarada para a tela e o copia e cola com o valor.</summary>
+public sealed record DebtPixResponse(string Type, string Masked, Guid? InformedById, string Payload);
 
 /// <summary>Um pagamento marcado.</summary>
 /// <param name="CanDelete">Se você pode apagar (quem pode marcar pode apagar).</param>
@@ -215,7 +225,8 @@ public sealed record SettlementResponse(
     bool CanChangeSimplify,
     bool CanClose)
 {
-    public static SettlementResponse From(Member you, SettlementView view, SettlementService service)
+    public static SettlementResponse From(
+        Member you, SettlementView view, SettlementService service, IReadOnlyDictionary<Guid, ReceiverKey> keys, IReadOnlySet<Guid> withKey)
     {
         var group = you.Group;
         var settlement = view.Settlement;
@@ -227,7 +238,16 @@ public sealed record SettlementResponse(
             status == SettlementStatus.ClosedWithPending ? group.ClosedAt : null,
             settlement.Pending,
             [.. settlement.Balances.Select(b => new MemberBalanceResponse(b.MemberId, b.Paid, b.Consumed, b.Sent, b.Received, b.Balance))],
-            [.. settlement.Debts.Select(d => new DebtResponse(d.From, d.To, d.Amount, d.Merged, SettlementService.CanManage(you, members[d.To])))],
+            [.. settlement.Debts.Select(d => new DebtResponse(
+                d.From,
+                d.To,
+                d.Amount,
+                d.Merged,
+                SettlementService.CanManage(you, members[d.To]),
+                withKey.Contains(d.To),
+                (d.From == you.Id || d.To == you.Id) && keys.TryGetValue(d.To, out var key)
+                    ? new DebtPixResponse(key.Type, key.Masked, key.InformedById, BrCode.Payload(key.Key, d.Amount, members[d.To].Name))
+                    : null))],
             [.. view.Payments.Select(p => PaymentResponse.Of(
                 p, SettlementService.CanManage(you, members[p.ToMemberId]), service.CanUndo(you, p) ? p.UndoUntil : null))],
             you.IsAdmin,

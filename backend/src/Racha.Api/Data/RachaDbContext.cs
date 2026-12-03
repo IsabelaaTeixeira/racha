@@ -139,6 +139,18 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
             payment.HasOne<Member>().WithMany().HasForeignKey(p => p.RecordedByMemberId).OnDelete(DeleteBehavior.SetNull);
         });
 
+        modelBuilder.Entity<User>(user =>
+        {
+            user.Property(u => u.PixType).HasMaxLength(16);
+        });
+
+        modelBuilder.Entity<Member>(member =>
+        {
+            member.Property(m => m.PixType).HasMaxLength(16);
+            // Se quem informou sair do racha, a chave fica, sem o "informada por"
+            member.HasOne<Member>().WithMany().HasForeignKey(m => m.PixInformedByMemberId).OnDelete(DeleteBehavior.SetNull);
+        });
+
         modelBuilder.Entity<TabOrder>(order =>
         {
             order.Property(o => o.Description).HasMaxLength(TabOrder.DescriptionMaxLength);
