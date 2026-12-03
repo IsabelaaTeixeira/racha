@@ -378,6 +378,22 @@ namespace Racha.Api.Data.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("kind");
 
+                    b.Property<bool>("LinkEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("link_enabled");
+
+                    b.Property<DateTimeOffset?>("LinkRenewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("link_renewed_at");
+
+                    b.Property<byte[]>("LinkTokenHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("link_token_hash");
+
+                    b.Property<int>("LinkVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("link_version");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -394,6 +410,10 @@ namespace Racha.Api.Data.Migrations
                     b.HasIndex("InviteTokenHash")
                         .IsUnique()
                         .HasDatabaseName("ix_groups_invite_token_hash");
+
+                    b.HasIndex("LinkTokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_groups_link_token_hash");
 
                     b.ToTable("groups");
                 });

@@ -139,6 +139,12 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
             payment.HasOne<Member>().WithMany().HasForeignKey(p => p.RecordedByMemberId).OnDelete(DeleteBehavior.SetNull);
         });
 
+        modelBuilder.Entity<Group>(group =>
+        {
+            // Para achar o racha de um link de consulta
+            group.HasIndex(g => g.LinkTokenHash).IsUnique();
+        });
+
         modelBuilder.Entity<User>(user =>
         {
             user.Property(u => u.PixType).HasMaxLength(16);

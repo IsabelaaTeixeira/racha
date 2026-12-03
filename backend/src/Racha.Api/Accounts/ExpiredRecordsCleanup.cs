@@ -52,7 +52,9 @@ public sealed partial class ExpiredRecordsCleanup(
         var orders = await db.TabOrders
             .Where(o => (o.DeletedAt != null && o.DeletedAt <= undoStart) || (o.ClosedAt != null && o.ClosedAt <= undoStart))
             .ExecuteDeleteAsync(cancellationToken);
-        return sessions + links + failures + expenses + payments + orders;
+        // A chave Pix informada de quem não tem conta, quando o Racha rápido encerra e o link vence
+        var keys = await scope.ServiceProvider.GetRequiredService<Sharing.ViewLinkService>().PurgeInformedKeysAsync(cancellationToken);
+        return sessions + links + failures + expenses + payments + orders + keys;
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "A limpeza de sessões e links vencidos falhou")]

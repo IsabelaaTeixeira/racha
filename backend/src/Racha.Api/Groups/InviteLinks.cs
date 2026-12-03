@@ -40,11 +40,20 @@ public sealed class InviteLinks(IOptions<GroupsOptions> options, IOptions<Accoun
         options.Value.InviteKey ?? (environment.IsDevelopment() ? DevelopmentKey : throw new InvalidOperationException("Falta Groups__InviteKey")));
 
     /// <summary>O código do link: 128 bits tirados de um HMAC do racha e da versão do link.</summary>
-    public string Token(Guid groupId, int version)
+    public string Token(Guid groupId, int version) => Token("convite", groupId, version);
+
+    // O mesmo jeito serve ao link de consulta (M5), com outro rótulo: um código nunca vale pelo outro
+    private string Token(string label, Guid groupId, int version)
     {
-        var mac = HMACSHA256.HashData(Key, Encoding.UTF8.GetBytes($"convite:{groupId:N}:{version}"));
+        var mac = HMACSHA256.HashData(Key, Encoding.UTF8.GetBytes($"{label}:{groupId:N}:{version}"));
         return WebEncoders.Base64UrlEncode(mac, 0, TokenBytes);
     }
+
+    /// <summary>O link de consulta, só de leitura, para quem não tem conta (/r/código).</summary>
+    public Uri ViewUrl(Guid groupId, int version) => new(accounts.Value.PublicUrl!, $"/r/{Token("consulta", groupId, version)}");
+
+    public byte[] ViewHash(Guid groupId, int version) =>
+        SHA256.HashData(WebEncoders.Base64UrlDecode(Token("consulta", groupId, version)));
 
     public Uri Url(Guid groupId, int version) => new(accounts.Value.PublicUrl!, $"/c/{Token(groupId, version)}");
 
@@ -85,6 +94,7 @@ public static class GroupsSetup
         services.AddScoped<Expenses.ExpenseService>();
         services.AddScoped<Settling.SettlementService>();
         services.AddScoped<Tabs.TabService>();
+        services.AddScoped<Sharing.ViewLinkService>();
         return services;
     }
 }
