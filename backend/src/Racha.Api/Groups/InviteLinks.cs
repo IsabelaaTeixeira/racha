@@ -84,6 +84,7 @@ public static class GroupsSetup
         services.AddScoped<GroupService>();
         services.AddScoped<Expenses.ExpenseService>();
         services.AddScoped<Settling.SettlementService>();
+        services.AddScoped<Tabs.TabService>();
         return services;
     }
 }

@@ -48,7 +48,11 @@ public sealed partial class ExpiredRecordsCleanup(
         var undoStart = now - Expenses.ExpenseService.UndoWindow;
         var expenses = await db.Expenses.Where(e => e.DeletedAt != null && e.DeletedAt <= undoStart).ExecuteDeleteAsync(cancellationToken);
         var payments = await db.Payments.Where(p => p.DeletedAt != null && p.DeletedAt <= undoStart).ExecuteDeleteAsync(cancellationToken);
-        return sessions + links + failures + expenses + payments;
+        // Os pedidos tirados da comanda, e os que viraram conta, também
+        var orders = await db.TabOrders
+            .Where(o => (o.DeletedAt != null && o.DeletedAt <= undoStart) || (o.ClosedAt != null && o.ClosedAt <= undoStart))
+            .ExecuteDeleteAsync(cancellationToken);
+        return sessions + links + failures + expenses + payments + orders;
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "A limpeza de sessões e links vencidos falhou")]

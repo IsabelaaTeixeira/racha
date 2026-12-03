@@ -44,11 +44,12 @@ public sealed class Settlement
     /// Em que pé está o racha: o rápido se encerra sozinho quando tudo é pago, ou quando um admin
     /// encerra com pendência; o fixo nunca se encerra (decisões da rodada 2c).
     /// </summary>
-    public string StatusOf(Group group) => StatusOf(group.Kind, group.ClosedAt);
+    /// <param name="openTab">Se o racha tem a comanda aberta: aí ele não se encerra (decisão do protótipo).</param>
+    public string StatusOf(Group group, bool openTab = false) => StatusOf(group.Kind, group.ClosedAt, openTab);
 
-    public string StatusOf(GroupKind kind, DateTimeOffset? closedAt)
+    public string StatusOf(GroupKind kind, DateTimeOffset? closedAt, bool openTab = false)
     {
-        if (kind != GroupKind.Quick || !HasExpenses)
+        if (kind != GroupKind.Quick || !HasExpenses || openTab)
         {
             return SettlementStatus.Open;
         }

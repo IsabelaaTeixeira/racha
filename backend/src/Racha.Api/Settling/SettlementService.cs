@@ -36,13 +36,17 @@ public enum SettingOutcome
 
     /// <summary>Tudo já está pago: o racha se encerrou sozinho.</summary>
     Settled,
+
+    /// <summary>Com a comanda aberta, o racha não se encerra: fecha a conta (ou tira os pedidos) antes.</summary>
+    TabOpen,
 }
 
 /// <summary>O que o início precisa saber de um racha para dizer se ele está encerrado.</summary>
 public sealed record GroupState(Guid Id, GroupKind Kind, bool SimplifyDebts, DateTimeOffset? ClosedAt);
 
 /// <summary>O acerto de um racha, com as pessoas (na ordem da lista) e os pagamentos marcados.</summary>
-public sealed record SettlementView(Settlement Settlement, IReadOnlyList<Member> Members, IReadOnlyList<Payment> Payments);
+/// <param name="HasOpenTab">Se o racha tem a comanda aberta (algum pedido anotado).</param>
+public sealed record SettlementView(Settlement Settlement, IReadOnlyList<Member> Members, IReadOnlyList<Payment> Payments, bool HasOpenTab);
 
 /// <summary>
 /// O acerto dos rachas: as dívidas que faltam, os pagamentos marcados e o encerramento. Toda
@@ -68,7 +72,8 @@ public sealed class SettlementService(RachaDbContext db, TimeProvider time)
             [.. members.Select(m => m.Id)],
             [.. shares.Select(s => s.Row)],
             [.. payments.Select(TransferOf)]);
-        return new SettlementView(settlement, members, payments);
+        var openTab = await db.TabOrders.AnyAsync(o => o.GroupId == group.Id && o.DeletedAt == null && o.ClosedExpenseId == null, cancellationToken);
+        return new SettlementView(settlement, members, payments, openTab);
     }
 
     /// <summary>
@@ -87,6 +92,8 @@ public sealed class SettlementService(RachaDbContext db, TimeProvider time)
         var members = await db.Members.AsNoTracking().Where(m => ids.Contains(m.GroupId)).ToListAsync(cancellationToken);
         var shares = await SharesOf(ids).ToListAsync(cancellationToken);
         var payments = await db.Payments.AsNoTracking().Where(p => ids.Contains(p.GroupId) && p.DeletedAt == null).ToListAsync(cancellationToken);
+        var openTabs = (await db.TabOrders.Where(o => ids.Contains(o.GroupId) && o.DeletedAt == null && o.ClosedExpenseId == null)
+            .Select(o => o.GroupId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
         foreach (var (id, group) in quick)
         {
             var settlement = Settlement.Compute(
@@ -94,7 +101,7 @@ public sealed class SettlementService(RachaDbContext db, TimeProvider time)
                 [.. Ordered(members.Where(m => m.GroupId == id)).Select(m => m.Id)],
                 [.. shares.Where(s => s.GroupId == id).Select(s => s.Row)],
                 [.. payments.Where(p => p.GroupId == id).Select(TransferOf)]);
-            statuses[id] = settlement.StatusOf(group.Kind, group.ClosedAt);
+            statuses[id] = settlement.StatusOf(group.Kind, group.ClosedAt, openTabs.Contains(id));
         }
         return statuses;
     }
@@ -293,6 +300,10 @@ public sealed class SettlementService(RachaDbContext db, TimeProvider time)
         if (view.Settlement.Debts.Count == 0)
         {
             return SettingOutcome.Settled;
+        }
+        if (view.HasOpenTab)
+        {
+            return SettingOutcome.TabOpen;
         }
         if (group.ClosedAt is not null)
         {

@@ -4,6 +4,7 @@ using Racha.Api.Accounts;
 using Racha.Api.Expenses;
 using Racha.Api.Groups;
 using Racha.Api.Settling;
+using Racha.Api.Tabs;
 
 namespace Racha.Api.Data;
 
@@ -23,6 +24,8 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
     public DbSet<Expense> Expenses => Set<Expense>();
     public DbSet<ExpenseShare> ExpenseShares => Set<ExpenseShare>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<TabOrder> TabOrders => Set<TabOrder>();
+    public DbSet<TabOrderConsumer> TabOrderConsumers => Set<TabOrderConsumer>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -134,6 +137,33 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
             payment.HasOne<Member>().WithMany().HasForeignKey(p => p.FromMemberId).OnDelete(DeleteBehavior.NoAction);
             payment.HasOne<Member>().WithMany().HasForeignKey(p => p.ToMemberId).OnDelete(DeleteBehavior.NoAction);
             payment.HasOne<Member>().WithMany().HasForeignKey(p => p.RecordedByMemberId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<TabOrder>(order =>
+        {
+            order.Property(o => o.Description).HasMaxLength(TabOrder.DescriptionMaxLength);
+            order.Property(o => o.UndoKind).HasMaxLength(16);
+            order.Property(o => o.UndoSnapshot).HasColumnType("jsonb");
+            // Duas mudanças ao mesmo tempo no mesmo pedido: a gravação confere a versão
+            order.Property(o => o.Version).IsConcurrencyToken();
+            order.Ignore(o => o.IsOpen);
+            order.HasIndex(o => o.GroupId);
+            // Para a limpeza achar os pedidos tirados e os que viraram conta
+            order.HasIndex(o => o.DeletedAt).HasFilter("deleted_at IS NOT NULL");
+            order.HasIndex(o => o.ClosedAt).HasFilter("closed_at IS NOT NULL");
+            order.HasOne<Group>().WithMany().HasForeignKey(o => o.GroupId).OnDelete(DeleteBehavior.Cascade);
+            order.HasOne<Member>().WithMany().HasForeignKey(o => o.CreatedByMemberId).OnDelete(DeleteBehavior.SetNull);
+            order.HasIndex(o => o.ClosedExpenseId);
+            order.HasOne<Expense>().WithMany().HasForeignKey(o => o.ClosedExpenseId).OnDelete(DeleteBehavior.Cascade);
+            order.HasMany(o => o.Consumers).WithOne().HasForeignKey(c => c.OrderId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TabOrderConsumer>(consumer =>
+        {
+            consumer.HasKey(c => new { c.OrderId, c.MemberId });
+            // Como nas contas e nos pagamentos, um nome que está num pedido não sai do racha
+            consumer.HasIndex(c => c.MemberId);
+            consumer.HasOne<Member>().WithMany().HasForeignKey(c => c.MemberId).OnDelete(DeleteBehavior.NoAction);
         });
 
         UseSnakeCaseNames(modelBuilder);

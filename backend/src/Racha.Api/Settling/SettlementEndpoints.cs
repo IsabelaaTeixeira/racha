@@ -31,6 +31,7 @@ public static class SettlementEndpoints
     private const string NotQuick = "Só o racha rápido se encerra. O racha fixo fica aberto.";
     private const string NoExpenses = "Lance uma conta antes de encerrar o racha.";
     private const string Settled = "Esse racha já está fechado: tudo pago.";
+    private const string TabOpen = "A comanda está aberta: feche a conta, ou tire os pedidos, antes de encerrar o racha.";
     private const string MissingSetting = "Diga se a simplificação fica ligada ou desligada.";
 
     private const string TooMany = "O racha pode ter até 2.000 pagamentos.";
@@ -160,6 +161,7 @@ public static class SettlementEndpoints
             SettingOutcome.NotAdmin => Error(StatusCodes.Status403Forbidden, OnlyAdmins),
             SettingOutcome.NotQuick => Error(StatusCodes.Status409Conflict, NotQuick),
             SettingOutcome.NoExpenses => Error(StatusCodes.Status409Conflict, NoExpenses),
+            SettingOutcome.TabOpen => Error(StatusCodes.Status409Conflict, TabOpen),
             _ => Error(StatusCodes.Status409Conflict, Settled),
         };
     }
@@ -218,7 +220,7 @@ public sealed record SettlementResponse(
         var group = you.Group;
         var settlement = view.Settlement;
         var members = view.Members.ToDictionary(m => m.Id);
-        var status = settlement.StatusOf(group);
+        var status = settlement.StatusOf(group, view.HasOpenTab);
         return new(
             status,
             group.SimplifyDebts,
@@ -229,6 +231,7 @@ public sealed record SettlementResponse(
             [.. view.Payments.Select(p => PaymentResponse.Of(
                 p, SettlementService.CanManage(you, members[p.ToMemberId]), service.CanUndo(you, p) ? p.UndoUntil : null))],
             you.IsAdmin,
-            you.IsAdmin && status == SettlementStatus.Open && group.Kind == GroupKind.Quick && settlement.HasExpenses && settlement.Debts.Count > 0);
+            you.IsAdmin && status == SettlementStatus.Open && group.Kind == GroupKind.Quick && settlement.HasExpenses && settlement.Debts.Count > 0
+                && !view.HasOpenTab);
     }
 }

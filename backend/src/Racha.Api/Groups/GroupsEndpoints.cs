@@ -34,6 +34,7 @@ public static class GroupsEndpoints
     private const string NotYourself = "Para sair do racha, use “Sair do racha”, na engrenagem.";
     private const string InExpenses = "Esse nome está em contas do racha, então não pode sair da lista.";
     private const string InPayments = "Esse nome está em pagamentos do racha, então não pode sair da lista.";
+    private const string InOrders = "Esse nome está num pedido da comanda, então não pode sair da lista.";
     private const string HasDebts = "Ainda tem gente devendo nesse racha. Dá pra apagar quando tudo estiver pago.";
 
     private static readonly string Full = $"O racha pode ter até {Group.MaxMembers} pessoas.";
@@ -128,6 +129,7 @@ public static class GroupsEndpoints
         AdminChange.Yourself => Error(StatusCodes.Status409Conflict, NotYourself),
         AdminChange.InExpenses => Error(StatusCodes.Status409Conflict, InExpenses),
         AdminChange.InPayments => Error(StatusCodes.Status409Conflict, InPayments),
+        AdminChange.InOrders => Error(StatusCodes.Status409Conflict, InOrders),
         AdminChange.HasDebts => Error(StatusCodes.Status409Conflict, HasDebts),
         _ => Error(StatusCodes.Status409Conflict, LastAdmin),
     };
@@ -237,12 +239,16 @@ public static class GroupsEndpoints
                     .Sum(s => s.Paid - s.Total)
                     + db.Payments.Where(p => p.FromMemberId == m.Id && p.DeletedAt == null).Sum(p => p.Amount)
                     - db.Payments.Where(p => p.ToMemberId == m.Id && p.DeletedAt == null).Sum(p => p.Amount),
+                // O total da comanda aberta, para o selo "Comanda aberta: R$ 112,00"
+                Tab = db.TabOrders.Where(o => o.GroupId == m.GroupId && o.DeletedAt == null && o.ClosedExpenseId == null).Sum(o => o.Amount),
+                HasTab = db.TabOrders.Any(o => o.GroupId == m.GroupId && o.DeletedAt == null && o.ClosedExpenseId == null),
             })
             .ToListAsync(cancellationToken);
         var statuses = await settlements.StatusesAsync(
             [.. rows.Where(r => r.Expenses > 0).Select(r => new GroupState(r.Id, r.Kind, r.SimplifyDebts, r.ClosedAt))], cancellationToken);
         return TypedResults.Ok(rows.Select(r => new GroupSummaryResponse(
-            r.Id, r.Name, KindName(r.Kind), r.People, r.Expenses, r.Balance, statuses.GetValueOrDefault(r.Id, SettlementStatus.Open))).ToList());
+            r.Id, r.Name, KindName(r.Kind), r.People, r.Expenses, r.Balance, statuses.GetValueOrDefault(r.Id, SettlementStatus.Open),
+            r.HasTab ? r.Tab : null)).ToList());
     }
 
     private static async Task<Results<Created<GroupResponse>, JsonHttpResult<ErrorResponse>, UnauthorizedHttpResult>> CreateAsync(
@@ -396,7 +402,9 @@ public sealed record JoinResponse(Guid GroupId);
 
 /// <summary>Um racha na lista do início, com quantas contas tem, o seu saldo nele e se já se encerrou.</summary>
 /// <param name="Status">"open", "settled" (rápido com tudo pago) ou "closedWithPending" (veja <see cref="SettlementStatus"/>).</param>
-public sealed record GroupSummaryResponse(Guid Id, string Name, string Kind, int People, int Expenses, long YourBalance, string Status);
+/// <param name="OpenTab">O total da comanda aberta, ou null sem comanda.</param>
+public sealed record GroupSummaryResponse(
+    Guid Id, string Name, string Kind, int People, int Expenses, long YourBalance, string Status, long? OpenTab = null);
 
 public sealed record MemberResponse(Guid Id, string Name, bool HasAccount, bool IsAdmin)
 {
