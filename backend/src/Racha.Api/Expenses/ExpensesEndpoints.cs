@@ -197,7 +197,7 @@ public static class ExpensesEndpoints
     private static JsonHttpResult<ErrorResponse> Error(int status, string message) =>
         TypedResults.Json(new ErrorResponse(message), statusCode: status);
 
-    private sealed class RequestSizeLimit(long bytes) : IRequestSizeLimitMetadata
+    internal sealed class RequestSizeLimit(long bytes) : IRequestSizeLimitMetadata
     {
         public long? MaxRequestBodySize => bytes;
     }

@@ -56,6 +56,9 @@ public enum AdminChange
     /// <summary>O nome está em algum pagamento marcado.</summary>
     InPayments,
 
+    /// <summary>O nome está num pedido da comanda aberta.</summary>
+    InOrders,
+
     /// <summary>Alguém ainda deve no racha.</summary>
     HasDebts,
 }
@@ -337,6 +340,13 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
             {
                 return AdminChange.InPayments;
             }
+            // Um pedido da comanda também (ele vai virar item de uma conta)
+            if (await db.TabOrders.AnyAsync(
+                o => o.GroupId == actor.GroupId && o.DeletedAt == null && o.ClosedExpenseId == null && o.Consumers.Any(c => c.MemberId == member.Id),
+                cancellationToken))
+            {
+                return AdminChange.InOrders;
+            }
             // As contas e os pagamentos apagados em que o nome aparece, guardados só para desfazer,
             // vão embora de vez
             await db.Expenses
@@ -344,6 +354,9 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
                 .ExecuteDeleteAsync(cancellationToken);
             await db.Payments
                 .Where(p => p.GroupId == actor.GroupId && p.DeletedAt != null && (p.FromMemberId == member.Id || p.ToMemberId == member.Id))
+                .ExecuteDeleteAsync(cancellationToken);
+            await db.TabOrders
+                .Where(o => o.GroupId == actor.GroupId && (o.DeletedAt != null || o.ClosedExpenseId != null) && o.Consumers.Any(c => c.MemberId == member.Id))
                 .ExecuteDeleteAsync(cancellationToken);
             Record(actor.GroupId, actor.Id, GroupEventTypes.MemberDeleted, new { memberId = member.Id, name = member.Name }, now);
             db.Members.Remove(member);
@@ -410,10 +423,11 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
         {
             return AdminChange.HasDebts;
         }
-        // As contas e os pagamentos saem antes: o banco não deixa uma pessoa sumir enquanto ela
+        // As contas, os pagamentos e a comanda saem antes: o banco não deixa uma pessoa sumir enquanto ela
         // está em alguma conta ou pagamento, nem no meio de apagar o racha inteiro
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Payments.Where(p => p.GroupId == actor.GroupId).ExecuteDeleteAsync(cancellationToken);
+        await db.TabOrders.Where(o => o.GroupId == actor.GroupId).ExecuteDeleteAsync(cancellationToken);
         await db.Expenses.Where(e => e.GroupId == actor.GroupId).ExecuteDeleteAsync(cancellationToken);
         await db.Groups.Where(g => g.Id == actor.GroupId).ExecuteDeleteAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

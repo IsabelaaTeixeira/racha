@@ -559,6 +559,118 @@ namespace Racha.Api.Data.Migrations
                     b.ToTable("payments");
                 });
 
+            modelBuilder.Entity("Racha.Api.Tabs.TabOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<long>("Amount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid?>("ClosedExpenseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closed_expense_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedByMemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_member_id");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("UndoKind")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("undo_kind");
+
+                    b.Property<Guid?>("UndoMemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("undo_member_id");
+
+                    b.Property<string>("UndoSnapshot")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("undo_snapshot");
+
+                    b.Property<DateTimeOffset?>("UndoUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("undo_until");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tab_orders");
+
+                    b.HasIndex("ClosedAt")
+                        .HasDatabaseName("ix_tab_orders_closed_at")
+                        .HasFilter("closed_at IS NOT NULL");
+
+                    b.HasIndex("ClosedExpenseId")
+                        .HasDatabaseName("ix_tab_orders_closed_expense_id");
+
+                    b.HasIndex("CreatedByMemberId")
+                        .HasDatabaseName("ix_tab_orders_created_by_member_id");
+
+                    b.HasIndex("DeletedAt")
+                        .HasDatabaseName("ix_tab_orders_deleted_at")
+                        .HasFilter("deleted_at IS NOT NULL");
+
+                    b.HasIndex("GroupId")
+                        .HasDatabaseName("ix_tab_orders_group_id");
+
+                    b.ToTable("tab_orders");
+                });
+
+            modelBuilder.Entity("Racha.Api.Tabs.TabOrderConsumer", b =>
+                {
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.HasKey("OrderId", "MemberId")
+                        .HasName("pk_tab_order_consumers");
+
+                    b.HasIndex("MemberId")
+                        .HasDatabaseName("ix_tab_order_consumers_member_id");
+
+                    b.ToTable("tab_order_consumers");
+                });
+
             modelBuilder.Entity("Racha.Api.Accounts.Session", b =>
                 {
                     b.HasOne("Racha.Api.Accounts.User", "User")
@@ -664,6 +776,45 @@ namespace Racha.Api.Data.Migrations
                         .HasConstraintName("fk_payments_members_to_member_id");
                 });
 
+            modelBuilder.Entity("Racha.Api.Tabs.TabOrder", b =>
+                {
+                    b.HasOne("Racha.Api.Expenses.Expense", null)
+                        .WithMany()
+                        .HasForeignKey("ClosedExpenseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_tab_orders_expenses_closed_expense_id");
+
+                    b.HasOne("Racha.Api.Groups.Member", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByMemberId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_tab_orders_members_created_by_member_id");
+
+                    b.HasOne("Racha.Api.Groups.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tab_orders_groups_group_id");
+                });
+
+            modelBuilder.Entity("Racha.Api.Tabs.TabOrderConsumer", b =>
+                {
+                    b.HasOne("Racha.Api.Groups.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_tab_order_consumers_members_member_id");
+
+                    b.HasOne("Racha.Api.Tabs.TabOrder", null)
+                        .WithMany("Consumers")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tab_order_consumers_tab_orders_order_id");
+                });
+
             modelBuilder.Entity("Racha.Api.Expenses.Expense", b =>
                 {
                     b.Navigation("Shares");
@@ -672,6 +823,11 @@ namespace Racha.Api.Data.Migrations
             modelBuilder.Entity("Racha.Api.Groups.Group", b =>
                 {
                     b.Navigation("Members");
+                });
+
+            modelBuilder.Entity("Racha.Api.Tabs.TabOrder", b =>
+                {
+                    b.Navigation("Consumers");
                 });
 #pragma warning restore 612, 618
         }

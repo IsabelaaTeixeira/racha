@@ -69,7 +69,12 @@ public sealed class ExpenseService(RachaDbContext db, TimeProvider time)
     public static PaymentInput PaymentOf(Expense expense) => JsonSerializer.Deserialize<PaymentInput>(expense.Payment, Json)!;
 
     /// <summary>Lança uma conta (qualquer pessoa do racha).</summary>
-    public async Task<(ExpenseOutcome, Expense?)> CreateAsync(Member actor, ExpenseDraft draft, IReadOnlyList<Member> members, CancellationToken cancellationToken)
+    /// <param name="fromTab">
+    /// Quantos pedidos da comanda viraram esta conta, quando ela fecha a comanda. O histórico
+    /// registra o fechamento no lugar do lançamento.
+    /// </param>
+    public async Task<(ExpenseOutcome, Expense?)> CreateAsync(
+        Member actor, ExpenseDraft draft, IReadOnlyList<Member> members, CancellationToken cancellationToken, int? fromTab = null)
     {
         if (await db.Expenses.CountAsync(e => e.GroupId == actor.GroupId && e.DeletedAt == null, cancellationToken) >= Expense.MaxPerGroup)
         {
@@ -91,13 +96,11 @@ public sealed class ExpenseService(RachaDbContext db, TimeProvider time)
         db.Expenses.Add(expense);
         // Lançar outra conta num Racha rápido encerrado reabre o racha (decisão de 21/11/2026)
         actor.Group.ClosedAt = null;
-        db.GroupEvents.Add(GroupEvent.Of(actor.GroupId, actor.Id, GroupEventTypes.ExpenseAdded, new
-        {
-            expenseId = expense.Id,
-            description = expense.Description,
-            total = expense.Total,
-            payers = PayerNames(expense, members),
-        }, now));
+        object data = fromTab is null
+            ? new { expenseId = expense.Id, description = expense.Description, total = expense.Total, payers = PayerNames(expense, members) }
+            : new { expenseId = expense.Id, description = expense.Description, total = expense.Total, payers = PayerNames(expense, members), orders = fromTab };
+        db.GroupEvents.Add(GroupEvent.Of(
+            actor.GroupId, actor.Id, fromTab is null ? GroupEventTypes.ExpenseAdded : GroupEventTypes.TabClosed, data, now));
         await db.SaveChangesAsync(cancellationToken);
         return (ExpenseOutcome.Done, expense);
     }
@@ -205,6 +208,13 @@ public sealed class ExpenseService(RachaDbContext db, TimeProvider time)
         switch (undone)
         {
             case UndoKinds.Added:
+                // Uma conta que fechou a comanda: desfazer devolve os pedidos para a comanda
+                foreach (var order in await db.TabOrders.Where(o => o.ClosedExpenseId == expense.Id).ToListAsync(cancellationToken))
+                {
+                    order.ClosedExpenseId = null;
+                    order.ClosedAt = null;
+                    order.Version++;
+                }
                 db.Expenses.Remove(expense);
                 break;
             case UndoKinds.Deleted:

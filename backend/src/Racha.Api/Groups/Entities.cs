@@ -164,4 +164,17 @@ public static class GroupEventTypes
 
     /// <summary>Um admin encerrou o Racha rápido com dívidas faltando (e quanto faltava).</summary>
     public const string Closed = "closed";
+
+    /// <summary>O primeiro pedido de uma comanda nova (M4+, comanda aberta).</summary>
+    public const string TabOpened = "tab_opened";
+
+    /// <summary>Um pedido anotado, mudado, tirado ou desfeito.</summary>
+    public const string OrderAdded = "order_added";
+
+    public const string OrderChanged = "order_changed";
+    public const string OrderRemoved = "order_removed";
+    public const string OrderUndone = "order_undone";
+
+    /// <summary>Fecharam a conta da comanda: os pedidos viraram uma conta.</summary>
+    public const string TabClosed = "tab_closed";
 }
