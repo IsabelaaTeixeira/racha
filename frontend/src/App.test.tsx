@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
 import { watchInstall } from './pwa/install.ts'
 import { rememberPendingLogin } from './session/pendingLogin.ts'
-import { BAR, BAR_HISTORY, EMPTY_SETTLEMENT, INVITE_PREVIEW, INVITE_TOKEN, LIA, mockApi, SUMMARIES } from './test/api-mock.ts'
+import { BAR, BAR_HISTORY, EMPTY_SETTLEMENT, EMPTY_TAB, INVITE_PREVIEW, INVITE_TOKEN, LIA, mockApi, SUMMARIES } from './test/api-mock.ts'
 import { rememberPendingInvite } from './session/pendingInvite.ts'
 import { axeViolations } from './test/axe.ts'
 
@@ -353,6 +353,7 @@ const SIGNED_IN = {
   [`GET /api/groups/${BAR.id}/invite`]: { status: 200, body: { url: `http://localhost:3000/c/${INVITE_TOKEN}` } },
   [`GET /api/groups/${BAR.id}/expenses`]: { status: 200, body: [] },
   [`GET /api/groups/${BAR.id}/settlement`]: { status: 200, body: EMPTY_SETTLEMENT },
+  [`GET /api/groups/${BAR.id}/tab`]: { status: 200, body: EMPTY_TAB },
 }
 
 describe('rachas', () => {

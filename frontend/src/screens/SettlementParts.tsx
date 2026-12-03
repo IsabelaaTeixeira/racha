@@ -10,10 +10,11 @@ import { paymentPath, paymentsPath, receivePath } from '../routes.ts'
 
 // O Resumo de um racha com contas (telas 24 a 27 do protótipo): o destaque, "Quem tá devendo" e
 // "Já pagaram". Sem "Pagar" e sem "Mandar no zap" até o M5, que traz o Pix e o link de consulta.
-export function SettlementSummary({ group, settlement }: { group: Group; settlement: Settlement }) {
+// openTab: com a comanda aberta e tudo pago até ali, o destaque diz que a comanda ainda vai entrar
+export function SettlementSummary({ group, settlement, openTab = false }: { group: Group; settlement: Settlement; openTab?: boolean }) {
   return (
     <>
-      <SettlementHero group={group} settlement={settlement} />
+      <SettlementHero group={group} settlement={settlement} openTab={openTab} />
       {settlement.debts.length > 0 && <DebtsCard group={group} settlement={settlement} />}
       {settlement.payments.length > 0 && (
         <PaymentsCard group={group} payments={settlement.payments.slice(0, RECENT_PAYMENTS)}>
@@ -31,14 +32,17 @@ export function SettlementSummary({ group, settlement }: { group: Group; settlem
 const sum = (debts: Debt[]) => debts.reduce((total, debt) => total + debt.amount, 0)
 
 // O destaque azul, com os textos do protótipo
-function SettlementHero({ group, settlement }: { group: Group; settlement: Settlement }) {
+function SettlementHero({ group, settlement, openTab }: { group: Group; settlement: Settlement; openTab: boolean }) {
   const you = settlement.balances.find((b) => b.memberId === group.you)
   const yours = you?.balance ?? 0
   const debts = settlement.debts
   let title: string
   let text: string
   let value: number | null = null
-  if (debts.length === 0) {
+  if (debts.length === 0 && openTab) {
+    title = 'Tudo pago até agora.'
+    text = 'A comanda aberta entra na conta quando você fechar.'
+  } else if (debts.length === 0) {
     title = group.kind === 'ongoing' ? 'Tudo certo.' : 'Racha fechado.'
     text = group.kind === 'ongoing' ? 'Ninguém deve nada agora.' : 'Tudo pago, sem treta.'
   } else if (settlement.status === 'closedWithPending') {

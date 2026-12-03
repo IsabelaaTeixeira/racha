@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { NAME_MAX_LENGTH } from '../api/accounts.ts'
 import { ApiError } from '../api/client.ts'
 import { expensesApi, type ExpenseSummary } from '../api/expenses.ts'
@@ -16,6 +16,7 @@ import {
   type Member,
 } from '../api/groups.ts'
 import { settlementApi, type Settlement } from '../api/settlement.ts'
+import { TAB_REFRESH_MS, tabApi, type Tab } from '../api/tab.ts'
 import {
   Badge,
   Button,
@@ -49,10 +50,11 @@ import { dayLabel, describeEvent } from '../groups/history.ts'
 import { inlineName, sortedMembers } from '../groups/members.ts'
 import { dateLabel, formatMoney } from '../money.ts'
 import { navigate } from '../router/router.ts'
-import { expensePath, groupPath, newExpensePath, personPath, settingsPath, type GroupTab } from '../routes.ts'
+import { expensePath, groupPath, newExpensePath, orderPath, personPath, settingsPath, tabClosePath, type GroupTab } from '../routes.ts'
 import { useSession } from '../session/context.ts'
 import { BackHeader, HomeHeader, Screen } from './Screen.tsx'
 import { SettlementSummary } from './SettlementParts.tsx'
+import { TabCard, TabSummaryCard } from './TabScreens.tsx'
 
 function messageOf(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Algo deu errado. Tente de novo.'
@@ -119,6 +121,13 @@ function BalanceChip({ group }: { group: GroupSummary }) {
     return (
       <Chip variant="owing" size="lg">
         Você deve {formatMoney(-group.yourBalance)}
+      </Chip>
+    )
+  }
+  if (group.openTab != null) {
+    return (
+      <Chip variant="neutral" size="lg">
+        Comanda aberta: {formatMoney(group.openTab)}
       </Chip>
     )
   }
@@ -472,18 +481,19 @@ const TABS: Record<GroupKind, ReadonlyArray<TabItem<GroupTab>>> = {
   ],
 }
 
-// As contas e o acerto de um racha, carregados juntos; reload busca de novo (depois de desfazer)
+// As contas, o acerto e a comanda de um racha, carregados juntos; reload busca de novo (depois
+// de desfazer, e a cada 15 segundos no Racha rápido)
 function useExpenses(id: string) {
-  const [data, setData] = useState<{ expenses: ExpenseSummary[]; settlement: Settlement } | null>(null)
+  const [data, setData] = useState<{ expenses: ExpenseSummary[]; settlement: Settlement; tab: Tab } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
-    Promise.all([expensesApi.list(id), settlementApi.get(id)]).then(
-      ([expenses, settlement]) => {
+    Promise.all([expensesApi.list(id), settlementApi.get(id), tabApi.get(id)]).then(
+      ([expenses, settlement, tab]) => {
         if (!active) return
-        setData({ expenses, settlement })
+        setData({ expenses, settlement, tab })
         setError(null)
       },
       (failure: unknown) => active && setError(messageOf(failure)),
@@ -493,7 +503,24 @@ function useExpenses(id: string) {
     }
   }, [id, attempt])
 
-  return { data, error, reload: () => setAttempt((n) => n + 1) }
+  const reload = useCallback(() => setAttempt((n) => n + 1), [])
+  return { data, error, reload }
+}
+
+// A comanda se atualiza sozinha a cada 15 segundos com a tela aberta, e na hora em que a pessoa
+// volta para o app (escolha de 03/12/2026). Com a tela escondida, não busca nada.
+function useTabRefresh(active: boolean, reload: () => void) {
+  useEffect(() => {
+    if (!active) return
+    const visible = () => document.visibilityState === 'visible'
+    const timer = window.setInterval(() => visible() && reload(), TAB_REFRESH_MS)
+    const onShow = () => visible() && reload()
+    document.addEventListener('visibilitychange', onShow)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onShow)
+    }
+  }, [active, reload])
 }
 
 const LAUNCH: Record<GroupKind, { first: string; other: string }> = {
@@ -507,6 +534,7 @@ export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab
   const [tab, setTab] = useState<GroupTab>(initialTab)
   const tabsId = useId()
   const expenses = useExpenses(id)
+  useTabRefresh(group?.kind === 'quick' && (tab === 'resumo' || tab === 'contas'), expenses.reload)
   // O aviso que a conta nova (ou a edição, ou o apagar) deixou, com o "Desfazer"
   const [notice, setNotice] = useState<ExpenseNotice | null>(() => noticeOf(window.history.state))
   const [undoing, setUndoing] = useState(false)
@@ -534,6 +562,7 @@ export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab
     try {
       const undo = notice.undo
       if ('paymentId' in undo) await settlementApi.undo(id, undo.paymentId)
+      else if ('orderId' in undo) await tabApi.undo(id, undo.orderId, undo.version)
       else await expensesApi.undo(id, undo.expenseId, undo.version)
       setNotice({ text: 'Pronto, desfeito.' })
       expenses.reload()
@@ -586,25 +615,59 @@ export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab
     </div>
   )
 
-  // Lançar fica no rodapé do resumo e da lista de contas. Com tudo pago, o resumo leva de volta
-  // ao início, e lançar vira um link (como no protótipo)
+  // O rodapé do resumo e da lista de contas (como no protótipo). No Racha rápido: com a comanda
+  // aberta, anotar é a ação da noite e fechar a conta fica logo abaixo; sem nada lançado, anotar
+  // ou lançar a conta; com contas, o "Anotar pedidos" fica sempre logo abaixo (escolha de
+  // 03/12/2026). Com tudo pago, o resumo leva de volta ao início.
   const count = expenses.data?.expenses.length ?? 0
+  const orders = expenses.data?.tab.orders.length ?? 0
+  const quick = group.kind === 'quick'
   const launch = () => navigate(newExpensePath(group.id))
+  const annotate = () => navigate(orderPath(group.id))
+  const closeTab = () => navigate(tabClosePath(group.id))
   const launchText = count === 0 ? LAUNCH[group.kind].first : LAUNCH[group.kind].other
-  const allPaid = tab === 'resumo' && count > 0 && expenses.data?.settlement.debts.length === 0
-  const footer =
-    (tab === 'resumo' || tab === 'contas') && expenses.data ? (
-      allPaid ? (
+  const allPaid = count > 0 && expenses.data?.settlement.debts.length === 0
+  const link = (text: string, action: () => void) => (
+    <LinkButton key={text} className="self-center" onClick={action}>
+      {text}
+    </LinkButton>
+  )
+  let footer: ReactNode = undefined
+  if (expenses.data && (tab === 'resumo' || tab === 'contas')) {
+    if (quick && orders > 0) {
+      footer =
+        tab === 'resumo' ? (
+          <>
+            <Button onClick={annotate}>Anotar pedido</Button>
+            {link('Fechar a conta', closeTab)}
+          </>
+        ) : (
+          <Button onClick={closeTab}>Fechar a conta</Button>
+        )
+    } else if (quick && count === 0 && tab === 'resumo') {
+      footer = (
+        <>
+          <Button onClick={annotate}>Anotar o primeiro pedido</Button>
+          {link('Já tenho a conta: lançar', launch)}
+        </>
+      )
+    } else if (tab === 'resumo' && allPaid) {
+      footer = (
         <>
           <Button onClick={() => navigate('/')}>Voltar ao início</Button>
-          <LinkButton className="self-center" onClick={launch}>
-            {launchText}
-          </LinkButton>
+          {link(launchText, launch)}
+          {quick && link('Anotar pedidos', annotate)}
         </>
-      ) : (
-        <Button onClick={launch}>{launchText}</Button>
       )
-    ) : undefined
+    } else {
+      footer = (
+        <>
+          <Button onClick={launch}>{launchText}</Button>
+          {quick && tab === 'resumo' && count > 0 && link('Anotar pedidos', annotate)}
+        </>
+      )
+    }
+  }
 
   return (
     <Screen header={header} footer={footer}>
@@ -622,8 +685,12 @@ export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab
             </LinkButton>
           </>
         )}
-        {tab === 'resumo' && expenses.data && <SummaryTab group={group} settlement={expenses.data.settlement} count={count} />}
-        {tab === 'contas' && expenses.data && <ExpensesTab group={group} expenses={expenses.data.expenses} />}
+        {tab === 'resumo' && expenses.data && (
+          <SummaryTab group={group} settlement={expenses.data.settlement} tab={expenses.data.tab} count={count} />
+        )}
+        {tab === 'contas' && expenses.data && (
+          <ExpensesTab group={group} expenses={expenses.data.expenses} tab={expenses.data.tab} onOpenTab={() => changeTab('resumo')} />
+        )}
         {tab === 'pessoas' && <PeopleTab group={group} onChange={setGroup} />}
         {tab === 'historico' && <HistoryTab group={group} />}
       </TabPanel>
@@ -632,20 +699,32 @@ export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab
 }
 
 const EMPTY: Record<GroupKind, { title: string; text: string }> = {
-  quick: { title: 'Nenhuma conta ainda.', text: 'Quando a conta chegar, lance aqui embaixo e o Racha faz as contas.' },
+  quick: {
+    title: 'Nenhuma conta ainda.',
+    text: 'Ainda no bar? Anote cada pedido quando chegar e feche a conta no fim. Já tem a conta na mão? Lance direto.',
+  },
   ongoing: { title: 'Nenhuma despesa ainda.', text: 'Lança aqui cada gasto do grupo: a pousada, o mercado, a gasolina.' },
 }
 
 // O resumo: o destaque, quem tá devendo e quem já pagou (o acerto, M4)
-function SummaryTab({ group, settlement, count }: { group: Group; settlement: Settlement; count: number }) {
+// Com a comanda aberta, ela vem no topo (protótipo)
+function SummaryTab({ group, settlement, tab, count }: { group: Group; settlement: Settlement; tab: Tab; count: number }) {
+  const openTab = tab.orders.length > 0
   if (count === 0) {
-    return (
+    return openTab ? (
+      <TabCard group={group} tab={tab} />
+    ) : (
       <EmptyState title={EMPTY[group.kind].title}>
         <HelpText>{EMPTY[group.kind].text}</HelpText>
       </EmptyState>
     )
   }
-  return <SettlementSummary group={group} settlement={settlement} />
+  return (
+    <>
+      {openTab && <TabCard group={group} tab={tab} />}
+      <SettlementSummary group={group} settlement={settlement} openTab={openTab} />
+    </>
+  )
 }
 
 // "pago por você", "pago por mais de uma pessoa" ou "cada um pagou no caixa"
@@ -656,7 +735,25 @@ function paidByLine(group: Group, expense: ExpenseSummary): string {
 }
 
 // A lista de contas, da mais recente para a mais antiga; cada uma abre a tela dela
-function ExpensesTab({ group, expenses }: { group: Group; expenses: ExpenseSummary[] }) {
+function ExpensesTab({
+  group,
+  expenses,
+  tab,
+  onOpenTab,
+}: {
+  group: Group
+  expenses: ExpenseSummary[]
+  tab: Tab
+  onOpenTab: () => void
+}) {
+  if (tab.orders.length > 0) {
+    return (
+      <>
+        <TabSummaryCard tab={tab} onOpen={onOpenTab} />
+        {expenses.length > 0 && <ExpensesTab group={group} expenses={expenses} tab={{ orders: [], total: 0 }} onOpenTab={onOpenTab} />}
+      </>
+    )
+  }
   if (expenses.length === 0) {
     return (
       <EmptyState title={EMPTY[group.kind].title}>

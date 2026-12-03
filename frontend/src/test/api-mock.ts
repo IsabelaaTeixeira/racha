@@ -65,6 +65,9 @@ export const SUMMARIES = [
   { id: '0193f0b2-0000-7000-8000-0000000000f1', name: 'Viagem de fim de ano', kind: 'ongoing', people: 3, expenses: 0, yourBalance: 0, status: 'open' },
 ]
 
+// A comanda de um racha sem pedidos anotados
+export const EMPTY_TAB = { orders: [], total: 0 }
+
 // O acerto de um racha sem contas (ninguém deve nada), visto por quem administra
 export const EMPTY_SETTLEMENT = {
   status: 'open',

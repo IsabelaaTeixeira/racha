@@ -1,5 +1,6 @@
 import type { Expense, ExpenseRequest, PaymentInput, SplitInput, SplitMethod } from '../api/expenses.ts'
 import type { Group } from '../api/groups.ts'
+import { orderName, type Tab } from '../api/tab.ts'
 import { centsOrder } from '../groups/members.ts'
 import {
   DEFAULT_SERVICE_FEE,
@@ -104,6 +105,23 @@ export function newDraft(group: Group, expenseCount: number, now: Date = new Dat
     own: {},
     description: quick ? (expenseCount === 0 ? 'Comanda' : `Conta ${expenseCount + 1}`) : 'Despesa',
     date: localToday(now),
+  }
+}
+
+// Fechar a conta da comanda (protótipo): o valor vem com a soma dos pedidos, e a divisão por itens
+// já vem marcada com cada pedido (o nome, o valor e quem pediu). A taxa e quem pagou seguem a
+// conta nova do Racha rápido.
+export function draftFromTab(draft: Draft, tab: Tab): Draft {
+  return {
+    ...draft,
+    subtotal: moneyInput(tab.total),
+    method: 'items',
+    items: tab.orders.map((order, index) => ({
+      key: rowKey(),
+      description: orderName(order, index),
+      value: moneyInput(order.amount),
+      consumers: [...order.consumers],
+    })),
   }
 }
 

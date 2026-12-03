@@ -93,6 +93,28 @@ export function receivePath(id: string, from: string, to: string): string {
   return `/rachas/${id}/pagamentos/novo/${from}/${to}`
 }
 
+// A comanda aberta: anotar (/rachas/<id>/comanda/novo), mudar um pedido
+// (/rachas/<id>/comanda/<pedido>) e fechar a conta (/rachas/<id>/comanda/fechar)
+const ORDER_PATH = new RegExp(`^/rachas/(${UUID})/comanda/(novo|${UUID})$`)
+const TAB_CLOSE_PATH = new RegExp(`^/rachas/(${UUID})/comanda/fechar$`)
+
+export function parseOrderPath(path: string): { id: string; orderId: string | null } | null {
+  const match = ORDER_PATH.exec(path)
+  return match ? { id: match[1], orderId: match[2] === 'novo' ? null : match[2] } : null
+}
+
+export function parseTabClosePath(path: string): string | null {
+  return TAB_CLOSE_PATH.exec(path)?.[1] ?? null
+}
+
+export function orderPath(id: string, orderId: string | null = null): string {
+  return `/rachas/${id}/comanda/${orderId ?? 'novo'}`
+}
+
+export function tabClosePath(id: string): string {
+  return `/rachas/${id}/comanda/fechar`
+}
+
 // As contas de um racha: a conta nova (/rachas/<id>/contas/nova), uma conta
 // (/rachas/<id>/contas/<conta>) e a edição (/rachas/<id>/contas/<conta>/editar)
 const NEW_EXPENSE_PATH = new RegExp(`^/rachas/(${UUID})/contas/nova$`)
@@ -133,6 +155,8 @@ function isAppPath(path: string): boolean {
     parsePaymentsPath(path) !== null ||
     parsePaymentPath(path) !== null ||
     parseReceivePath(path) !== null ||
+    parseOrderPath(path) !== null ||
+    parseTabClosePath(path) !== null ||
     parseNewExpensePath(path) !== null ||
     parseExpensePath(path) !== null
   )
