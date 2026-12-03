@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, HistoryEntry } from '../api/groups.ts'
-import { dayLabel, describeEvent } from './history.ts'
+import { dayLabel, describeEvent, momentLabel } from './history.ts'
 
 const GROUP: Group = {
   id: 'g',
@@ -79,6 +79,24 @@ describe('o texto de cada linha do histórico', () => {
     [entry('lia', 'expense_undone', { description: 'Pizza', undone: 'added' }), 'Você desfez o lançamento de Pizza.'],
     [entry('lia', 'expense_undone', { description: 'Pizza', undone: 'deleted' }), 'Você desfez: Pizza voltou.'],
     [entry('bia', 'expense_undone', { description: 'Pousada', undone: 'changed' }), 'Bia desfez a mudança em Pousada.'],
+    // O acerto: quem recebe marca; um admin marca no lugar de quem não tem conta (aparece o "pra")
+    [entry('bia', 'payment_recorded', { fromId: 'ana', from: 'Ana', toId: 'bia', to: 'Bia', amount: 6600 }), 'Bia marcou que Ana pagou R$ 66,00.'],
+    [entry('bia', 'payment_recorded', { fromId: 'lia', from: 'Lia', toId: 'bia', to: 'Bia', amount: 3000 }), 'Bia marcou que você pagou R$ 30,00.'],
+    [entry('lia', 'payment_recorded', { fromId: 'bia', from: 'Bia', toId: 'ana', to: 'Ana', amount: 1500 }), 'Você marcou que Bia pagou R$ 15,00 pra Ana.'],
+    [entry('lia', 'payment_deleted', { fromId: 'bia', from: 'Bia', toId: 'lia', to: 'Lia', amount: 6600 }), 'Você apagou o pagamento de Bia (R$ 66,00).'],
+    [entry('bia', 'payment_deleted', { fromId: 'lia', from: 'Lia', toId: 'bia', to: 'Bia', amount: 6600 }), 'Bia apagou o seu pagamento (R$ 66,00).'],
+    [entry('lia', 'payment_deleted', { fromId: 'bia', from: 'Bia', toId: 'ana', to: 'Ana', amount: 1500 }), 'Você apagou o pagamento de Bia pra Ana (R$ 15,00).'],
+    [
+      entry('lia', 'payment_undone', { fromId: 'bia', from: 'Bia', toId: 'lia', to: 'Lia', amount: 6600, undone: 'added' }),
+      'Você desfez a marcação do pagamento de Bia (R$ 66,00).',
+    ],
+    [
+      entry('lia', 'payment_undone', { fromId: 'bia', from: 'Bia', toId: 'lia', to: 'Lia', amount: 6600, undone: 'deleted' }),
+      'Você desfez: o pagamento de Bia (R$ 66,00) voltou.',
+    ],
+    [entry('lia', 'simplify_changed', { enabled: false }), 'Você desligou a simplificação das dívidas.'],
+    [entry('bia', 'simplify_changed', { enabled: true }), 'Bia ligou a simplificação das dívidas.'],
+    [entry('lia', 'closed', { pending: 3000 }), 'Você encerrou o racha com R$ 30,00 pendente.'],
   ])('%#: %s', (event, text) => {
     expect(describeEvent(event, GROUP)).toBe(text)
   })
@@ -94,5 +112,14 @@ describe('o dia de cada linha', () => {
     expect(dayLabel(new Date(2026, 10, 20, 0, 5).toISOString(), now)).toBe('hoje')
     expect(dayLabel(new Date(2026, 10, 19, 23, 59).toISOString(), now)).toBe('ontem')
     expect(dayLabel(new Date(2026, 10, 3, 12, 0).toISOString(), now)).toBe('03/11')
+  })
+})
+
+describe('quando um pagamento foi marcado', () => {
+  const now = new Date(2026, 10, 20, 22, 0)
+  it('hoje e ontem com a hora; antes disso, a data', () => {
+    expect(momentLabel(new Date(2026, 10, 20, 21, 5).toISOString(), now)).toBe('hoje, às 21:05')
+    expect(momentLabel(new Date(2026, 10, 19, 9, 30).toISOString(), now)).toBe('ontem, às 09:30')
+    expect(momentLabel(new Date(2026, 10, 3, 12, 0).toISOString(), now)).toBe('em 03/11, às 12:00')
   })
 })

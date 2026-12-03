@@ -2,7 +2,7 @@ import type { GroupKind } from './api/groups.ts'
 import type { SessionState } from './session/context.ts'
 
 const SIGN_IN_PATHS = ['/entrar', '/entrar/email', '/entrar/email/enviado']
-const APP_PATHS = ['/', '/perfil', '/perfil/nome', '/perfil/instalar']
+const APP_PATHS = ['/', '/encerrados', '/perfil', '/perfil/nome', '/perfil/instalar']
 
 // Um racha novo: /novo/rapido ou /novo/fixo
 const NEW_GROUP_PATHS: Record<string, GroupKind> = { '/novo/rapido': 'quick', '/novo/fixo': 'ongoing' }
@@ -49,6 +49,50 @@ export function settingsPath(id: string): string {
   return `/rachas/${id}/configuracoes`
 }
 
+// As perguntas frequentes do acerto, abertas pela engrenagem: /rachas/<id>/configuracoes/acerto
+const SETTLE_HELP_PATH = new RegExp(`^/rachas/(${UUID})/configuracoes/acerto$`)
+
+export function parseSettleHelpPath(path: string): string | null {
+  return SETTLE_HELP_PATH.exec(path)?.[1] ?? null
+}
+
+export function settleHelpPath(id: string): string {
+  return `/rachas/${id}/configuracoes/acerto`
+}
+
+// Os pagamentos de um racha: todos (/rachas/<id>/pagamentos), um pagamento
+// (/rachas/<id>/pagamentos/<pagamento>) e o "Recebi" de uma dívida, de quem paga para quem
+// recebe (/rachas/<id>/pagamentos/novo/<de>/<para>)
+const PAYMENTS_PATH = new RegExp(`^/rachas/(${UUID})/pagamentos$`)
+const PAYMENT_PATH = new RegExp(`^/rachas/(${UUID})/pagamentos/(${UUID})$`)
+const RECEIVE_PATH = new RegExp(`^/rachas/(${UUID})/pagamentos/novo/(${UUID})/(${UUID})$`)
+
+export function parsePaymentsPath(path: string): string | null {
+  return PAYMENTS_PATH.exec(path)?.[1] ?? null
+}
+
+export function parsePaymentPath(path: string): { id: string; paymentId: string } | null {
+  const match = PAYMENT_PATH.exec(path)
+  return match ? { id: match[1], paymentId: match[2] } : null
+}
+
+export function parseReceivePath(path: string): { id: string; from: string; to: string } | null {
+  const match = RECEIVE_PATH.exec(path)
+  return match ? { id: match[1], from: match[2], to: match[3] } : null
+}
+
+export function paymentsPath(id: string): string {
+  return `/rachas/${id}/pagamentos`
+}
+
+export function paymentPath(id: string, paymentId: string): string {
+  return `/rachas/${id}/pagamentos/${paymentId}`
+}
+
+export function receivePath(id: string, from: string, to: string): string {
+  return `/rachas/${id}/pagamentos/novo/${from}/${to}`
+}
+
 // As contas de um racha: a conta nova (/rachas/<id>/contas/nova), uma conta
 // (/rachas/<id>/contas/<conta>) e a edição (/rachas/<id>/contas/<conta>/editar)
 const NEW_EXPENSE_PATH = new RegExp(`^/rachas/(${UUID})/contas/nova$`)
@@ -85,6 +129,10 @@ function isAppPath(path: string): boolean {
     parseGroupPath(path) !== null ||
     parsePersonPath(path) !== null ||
     parseSettingsPath(path) !== null ||
+    parseSettleHelpPath(path) !== null ||
+    parsePaymentsPath(path) !== null ||
+    parsePaymentPath(path) !== null ||
+    parseReceivePath(path) !== null ||
     parseNewExpensePath(path) !== null ||
     parseExpensePath(path) !== null
   )

@@ -1,5 +1,6 @@
 import type { Group, HistoryEntry } from '../api/groups.ts'
 import { formatMoney, formatPercent } from '../money.ts'
+import { joinNames } from './members.ts'
 
 // O texto de uma linha do histórico. A API guarda o tipo e os dados do que aconteceu (com os
 // nomes da época); quem fez aparece com o nome de agora, ou "Você". Tipos que este site ainda
@@ -76,9 +77,34 @@ function describe(entry: HistoryEntry, group: Group): string | null {
       if (text('undone') === 'added') return `${actor} desfez o lançamento de ${text('description')}.`
       if (text('undone') === 'deleted') return `${actor} desfez: ${text('description')} voltou.`
       return `${actor} desfez a mudança em ${text('description')}.`
+    case 'payment_recorded': {
+      // Quem recebe marca; o "pra" só aparece quando um admin marcou no lugar de quem não tem conta
+      const to = entry.data.toId === entry.actorId ? '' : ` pra ${entry.data.toId === group.you ? 'você' : text('to')}`
+      return `${actor} marcou que ${entry.data.fromId === group.you ? 'você' : text('from')} pagou ${money('amount')}${to}.`
+    }
+    case 'payment_deleted':
+      return `${actor} apagou o ${paymentPhrase(entry, group)} (${money('amount')}).`
+    case 'payment_undone':
+      if (text('undone') === 'added') return `${actor} desfez a marcação do ${paymentPhrase(entry, group)} (${money('amount')}).`
+      return `${actor} desfez: o ${paymentPhrase(entry, group)} (${money('amount')}) voltou.`
+    case 'simplify_changed':
+      return entry.data.enabled === true
+        ? `${actor} ligou a simplificação das dívidas.`
+        : `${actor} desligou a simplificação das dívidas.`
+    case 'closed':
+      return `${actor} encerrou o racha com ${money('pending')} pendente.`
     default:
       return null
   }
+}
+
+// "pagamento de Diego", "seu pagamento" ou, quando quem mexeu não é quem recebeu,
+// "pagamento de Diego pra Ana"
+function paymentPhrase(entry: HistoryEntry, group: Group): string {
+  const name = (key: string) => (typeof entry.data[key] === 'string' ? (entry.data[key] as string) : '')
+  const from = entry.data.fromId === group.you ? 'seu pagamento' : `pagamento de ${name('from')}`
+  if (entry.data.toId === entry.actorId) return from
+  return `${from} pra ${entry.data.toId === group.you ? 'você' : name('to')}`
 }
 
 const METHOD_TEXT: Record<string, string> = {
@@ -88,11 +114,6 @@ const METHOD_TEXT: Record<string, string> = {
   amounts: 'por valores',
   items: 'por itens',
   mixed: 'no misto',
-}
-
-// "Ana", "Ana e Bia", "Ana, Bia e Caio"
-function joinNames(names: string[]): string {
-  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`
 }
 
 // O que mudou numa conta, campo a campo, numa linha só (decisão de 20/11/2026: sem os valores
@@ -128,4 +149,11 @@ export function dayLabel(at: string, now: Date = new Date()): string {
   if (days === 0) return 'hoje'
   if (days === 1) return 'ontem'
   return day.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+}
+
+// Quando algo aconteceu, para uma frase: "hoje, às 22:10", "ontem, às 09:05" ou "em 20/11, às 22:10"
+export function momentLabel(at: string, now: Date = new Date()): string {
+  const day = dayLabel(at, now)
+  const time = new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  return `${day === 'hoje' || day === 'ontem' ? day : `em ${day}`}, às ${time}`
 }

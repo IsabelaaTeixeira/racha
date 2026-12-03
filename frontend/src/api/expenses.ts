@@ -69,9 +69,6 @@ export type ExpenseRequest = {
 
 export type Preview = { subtotal: number; fee: number; total: number; shares: Share[] }
 
-// O saldo de uma pessoa: positivo, ela recebe; negativo, ela deve
-export type Balance = { memberId: string; paid: number; consumed: number; balance: number }
-
 const base = (id: string) => `/api/groups/${encodeURIComponent(id)}/expenses`
 const one = (id: string, expenseId: string) => `${base(id)}/${encodeURIComponent(expenseId)}`
 
@@ -87,7 +84,6 @@ export const expensesApi = {
   // Desfazer o lançamento não devolve nada (a conta some); desfazer a edição ou o apagar devolve a conta
   undo: (id: string, expenseId: string, version: number) =>
     api<Expense | undefined>(`${one(id, expenseId)}/undo`, { method: 'POST', body: { version } }),
-  balances: (id: string) => api<Balance[]>(`/api/groups/${encodeURIComponent(id)}/balances`),
 }
 
 // Os mesmos limites da API

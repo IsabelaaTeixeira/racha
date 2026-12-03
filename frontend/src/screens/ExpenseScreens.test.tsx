@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
 import type { Expense } from '../api/expenses.ts'
 import { localToday } from '../money.ts'
-import { BAR, BAR_HISTORY, LIA, mockApi, SUMMARIES } from '../test/api-mock.ts'
+import { BAR, BAR_HISTORY, EMPTY_SETTLEMENT, LIA, mockApi, SUMMARIES } from '../test/api-mock.ts'
 import { axeViolations } from '../test/axe.ts'
 
 // A conta nova, a tela da conta, a edição, e o que elas mudam na tela do racha
@@ -56,11 +56,20 @@ const PIZZA_SUMMARY = {
   version: 1,
 }
 
-const PIZZA_BALANCES = [
-  { memberId: YOU, paid: 9000, consumed: 3000, balance: 6000 },
-  { memberId: ANA, paid: 0, consumed: 3000, balance: -3000 },
-  { memberId: DIEGO, paid: 0, consumed: 3000, balance: -3000 },
-]
+// Depois da Pizza: a Ana e o Diego devem R$ 30,00 cada à Lia
+const PIZZA_SETTLEMENT = {
+  ...EMPTY_SETTLEMENT,
+  pending: 6000,
+  balances: [
+    { memberId: YOU, paid: 9000, consumed: 3000, sent: 0, received: 0, balance: 6000 },
+    { memberId: ANA, paid: 0, consumed: 3000, sent: 0, received: 0, balance: -3000 },
+    { memberId: DIEGO, paid: 0, consumed: 3000, sent: 0, received: 0, balance: -3000 },
+  ],
+  debts: [
+    { from: ANA, to: YOU, amount: 3000, merged: false, canMark: true },
+    { from: DIEGO, to: YOU, amount: 3000, merged: false, canMark: true },
+  ],
+}
 
 const SIGNED_IN = {
   'GET /api/me': { status: 200, body: LIA },
@@ -71,13 +80,13 @@ const SIGNED_IN = {
 const EMPTY_RACHA = {
   ...SIGNED_IN,
   [`GET ${GROUP}/expenses`]: { status: 200, body: [] },
-  [`GET ${GROUP}/balances`]: { status: 200, body: [] },
+  [`GET ${GROUP}/settlement`]: { status: 200, body: EMPTY_SETTLEMENT },
 }
 
 const WITH_PIZZA = {
   ...SIGNED_IN,
   [`GET ${GROUP}/expenses`]: { status: 200, body: [PIZZA_SUMMARY] },
-  [`GET ${GROUP}/balances`]: { status: 200, body: PIZZA_BALANCES },
+  [`GET ${GROUP}/settlement`]: { status: 200, body: PIZZA_SETTLEMENT },
   [`GET ${GROUP}/expenses/${PIZZA_ID}`]: { status: 200, body: PIZZA },
 }
 
@@ -564,32 +573,16 @@ describe('por itens e misto', () => {
 })
 
 describe('a tela do racha com contas', () => {
-  it('o resumo mostra o seu saldo e o de cada pessoa', async () => {
+  it('o resumo mostra quanto falta voltar e quem tá devendo', async () => {
     mockApi({ ...WITH_PIZZA })
     start(`/rachas/${BAR.id}`)
     expect(await screen.findByText('A conta, sem treta.')).toBeInTheDocument()
     expect(screen.getByText('Você pagou R$ 90,00. Falta voltar:')).toBeInTheDocument()
     expect(screen.getByText('R$ 60,00')).toBeInTheDocument()
-    expect(screen.getByText('recebe R$ 60,00')).toBeInTheDocument()
-    expect(screen.getAllByText('deve R$ 30,00')).toHaveLength(2)
+    expect(screen.getByRole('heading', { name: 'Quem tá devendo' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Marcar que Ana pagou R$ 30,00' })).toHaveTextContent('Recebi')
+    expect(screen.getByRole('button', { name: 'Marcar que Diego pagou R$ 30,00' })).toHaveTextContent('Recebi')
     expect(screen.getByRole('button', { name: 'Lançar outra conta' })).toBeInTheDocument()
-  })
-
-  it('quem deve vê quanto, e com tudo zerado o resumo diz que está tudo certo', async () => {
-    const owing = [
-      { memberId: YOU, paid: 0, consumed: 3000, balance: -3000 },
-      { memberId: ANA, paid: 9000, consumed: 3000, balance: 6000 },
-      { memberId: DIEGO, paid: 0, consumed: 3000, balance: -3000 },
-    ]
-    const api = mockApi({ ...WITH_PIZZA, [`GET ${GROUP}/balances`]: { status: 200, body: owing } })
-    const { unmount } = start(`/rachas/${BAR.id}`)
-    expect(await screen.findByText('Você deve:')).toBeInTheDocument()
-    unmount()
-
-    api.set(`GET ${GROUP}/balances`, { status: 200, body: PIZZA_BALANCES.map((b) => ({ ...b, balance: 0 })) })
-    start(`/rachas/${BAR.id}`)
-    expect(await screen.findByText('Tudo certo.')).toBeInTheDocument()
-    expect(screen.getAllByText('em dia')).toHaveLength(3)
   })
 
   it('a aba Contas lista cada conta, e cada uma abre a tela dela', async () => {
