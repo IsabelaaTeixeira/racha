@@ -8,7 +8,15 @@ import {
   parseExpensePath,
   parseGroupPath,
   parseNewExpensePath,
+  parsePaymentPath,
+  parsePaymentsPath,
+  parseReceivePath,
+  parseSettleHelpPath,
+  paymentPath,
+  paymentsPath,
+  receivePath,
   redirectFor,
+  settleHelpPath,
 } from './routes.ts'
 import type { SessionState } from './session/context.ts'
 
@@ -79,6 +87,21 @@ describe('os endereços dos rachas', () => {
     expect(parseExpensePath(`/rachas/${ID}/contas/nova`)).toBeNull()
     expect(parseExpensePath(`/rachas/${ID}/contas/nao-e-um-id`)).toBeNull()
     for (const path of [newExpensePath(ID), expensePath(ID, EXPENSE), expensePath(ID, EXPENSE, true)]) {
+      expect(redirectFor(named, path)).toBeNull()
+      expect(redirectFor(anonymous, path)).toBe('/entrar')
+    }
+  })
+
+  it('o acerto: os pagamentos, um pagamento, o "Recebi" de uma dívida, as perguntas e os encerrados', () => {
+    const PAYMENT = '0193f0b2-0000-7000-8000-0000000000d1'
+    const FROM = '0193f0b2-0000-7000-8000-00000000a002'
+    const TO = '0193f0b2-0000-7000-8000-00000000a001'
+    expect(parsePaymentsPath(paymentsPath(ID))).toBe(ID)
+    expect(parsePaymentPath(paymentPath(ID, PAYMENT))).toEqual({ id: ID, paymentId: PAYMENT })
+    expect(parseReceivePath(receivePath(ID, FROM, TO))).toEqual({ id: ID, from: FROM, to: TO })
+    expect(parsePaymentPath(`/rachas/${ID}/pagamentos/novo`)).toBeNull()
+    expect(parseSettleHelpPath(settleHelpPath(ID))).toBe(ID)
+    for (const path of [paymentsPath(ID), paymentPath(ID, PAYMENT), receivePath(ID, FROM, TO), settleHelpPath(ID), '/encerrados']) {
       expect(redirectFor(named, path)).toBeNull()
       expect(redirectFor(anonymous, path)).toBe('/entrar')
     }

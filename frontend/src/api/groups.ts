@@ -1,9 +1,19 @@
 import { api } from './client.ts'
+import type { SettlementStatus } from './settlement.ts'
 
 // Rachas: "quick" é o Racha rápido; "ongoing", o Racha fixo
 export type GroupKind = 'quick' | 'ongoing'
-// expenses: quantas contas o racha tem; yourBalance: o seu saldo nele (positivo, você recebe)
-export type GroupSummary = { id: string; name: string; kind: GroupKind; people: number; expenses: number; yourBalance: number }
+// expenses: quantas contas o racha tem; yourBalance: o seu saldo nele (positivo, você recebe);
+// status: aberto ou encerrado (os encerrados ficam em "Ver rachas encerrados")
+export type GroupSummary = {
+  id: string
+  name: string
+  kind: GroupKind
+  people: number
+  expenses: number
+  yourBalance: number
+  status: SettlementStatus
+}
 export type Member = { id: string; name: string; hasAccount: boolean; isAdmin: boolean }
 // you: a pessoa que a conta conectada é neste racha
 export type Group = { id: string; name: string; kind: GroupKind; createdAt: string; you: string; members: Member[] }

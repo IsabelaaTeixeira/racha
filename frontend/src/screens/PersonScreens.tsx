@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { NAME_MAX_LENGTH } from '../api/accounts.ts'
 import { ApiError } from '../api/client.ts'
 import { cleanName, duplicateNameMessage, groupsApi, nameKey, type Group, type Member } from '../api/groups.ts'
+import { settlementApi, type Settlement } from '../api/settlement.ts'
 import {
   Badge,
   Button,
@@ -13,11 +14,15 @@ import {
   Label,
   LinkButton,
   SmallButton,
+  Switch,
   TextField,
 } from '../components/ui/index.ts'
+import { noticeState } from '../expenses/notice.ts'
 import { useGroup } from '../groups/useGroup.ts'
+import { useSettlement } from '../groups/useSettlement.ts'
+import { formatMoney } from '../money.ts'
 import { navigate } from '../router/router.ts'
-import { groupPath } from '../routes.ts'
+import { groupPath, settleHelpPath } from '../routes.ts'
 import { BackHeader, Screen } from './Screen.tsx'
 
 function messageOf(error: unknown): string {
@@ -277,19 +282,25 @@ function OwnAdminRole({ group, member, onChanged }: { group: Group; member: Memb
   )
 }
 
-// A engrenagem do racha. Por enquanto, sair e apagar; os outros itens do protótipo (simplificar
-// dívidas, link de consulta, lembretes, encerrar) entram nos marcos deles, sem botão sem destino
+// A engrenagem do racha: a simplificação das dívidas (com as perguntas do acerto), encerrar o
+// Racha rápido com pendência, sair e apagar. O link de consulta (M5) e os lembretes (M6) entram
+// nos marcos deles, sem botão sem destino.
 export function SettingsScreen({ id }: { id: string }) {
   const { group, error } = useGroup(id)
+  const { settlement, error: settlementError, reload } = useSettlement(id)
+  const [confirmingClose, setConfirmingClose] = useState(false)
   const [confirmingLeave, setConfirmingLeave] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
 
-  if (error) return <Unavailable message={error} />
-  if (!group) return null
+  const loadError = error ?? settlementError
+  if (loadError) return <Unavailable message={loadError} />
+  if (!group || !settlement) return null
   const current = group
   const isAdmin = current.members.some((m) => m.id === current.you && m.isAdmin)
+  // Apagar o racha só vale quando ninguém deve nada (decisão do M2)
+  const hasDebts = settlement.debts.length > 0
 
   async function run(action: () => Promise<void>, notice: string) {
     setBusy(true)
@@ -303,9 +314,42 @@ export function SettingsScreen({ id }: { id: string }) {
     }
   }
 
+  async function close() {
+    setBusy(true)
+    setFailure(null)
+    try {
+      await settlementApi.close(current.id)
+      navigate(groupPath(current.id), { replace: true, state: noticeState({ text: 'Racha encerrado com pendência.' }) })
+    } catch (caught) {
+      setFailure(messageOf(caught))
+      setBusy(false)
+    }
+  }
+
   return (
     <Screen header={<BackHeader title={current.name} backTo={groupPath(current.id)} />}>
       <Heading>Configurações</Heading>
+      <SimplifyCard id={current.id} settlement={settlement} onChanged={reload} />
+      {settlement.canClose &&
+        (confirmingClose ? (
+          <ConfirmBox>
+            <p className="m-0 text-[15px] font-bold">Encerrar o racha com {formatMoney(settlement.pending)} pendente?</p>
+            <p className="m-0 text-sm">
+              O racha vai para os encerrados, no início. Quem ainda deve continua aparecendo no Resumo, e dá pra marcar o
+              que for pago depois.
+            </p>
+            <Button variant="danger" disabled={busy} onClick={close}>
+              Encerrar mesmo assim
+            </Button>
+            <LinkButton size="sm" className="self-center" onClick={() => setConfirmingClose(false)}>
+              Cancelar
+            </LinkButton>
+          </ConfirmBox>
+        ) : (
+          <Button variant="light" onClick={() => setConfirmingClose(true)}>
+            Encerrar o racha
+          </Button>
+        ))}
       {confirmingLeave ? (
         <ConfirmBox>
           <p className="m-0 text-[15px] font-bold">Sair do racha?</p>
@@ -332,10 +376,12 @@ export function SettingsScreen({ id }: { id: string }) {
         </Button>
       )}
       {isAdmin &&
-        (confirmingDelete ? (
+        (hasDebts ? (
+          <HelpText>Ainda tem gente devendo. Dá pra apagar o racha quando tudo estiver pago.</HelpText>
+        ) : confirmingDelete ? (
           <ConfirmBox>
             <p className="m-0 text-[15px] font-bold">Apagar o racha {current.name} para todo mundo?</p>
-            <p className="m-0 text-sm">O racha, as pessoas e o histórico somem, e não dá pra desfazer.</p>
+            <p className="m-0 text-sm">O racha, as contas, os pagamentos e o histórico somem, e não dá pra desfazer.</p>
             <Button
               variant="danger"
               disabled={busy}
@@ -354,5 +400,56 @@ export function SettingsScreen({ id }: { id: string }) {
         ))}
       {failure && <ErrorText role="alert">{failure}</ErrorText>}
     </Screen>
+  )
+}
+
+// "Simplificar dívidas" (só admin muda; escolha de 03/12/2026: para os outros, a chave aparece
+// travada, com o aviso) e as perguntas frequentes do acerto, logo abaixo
+function SimplifyCard({ id, settlement, onChanged }: { id: string; settlement: Settlement; onChanged: () => void }) {
+  const labelId = useId()
+  // A chave muda na hora; se a API recusar, volta ao que era
+  const [checked, setChecked] = useState<boolean | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
+
+  async function change(next: boolean) {
+    setChecked(next)
+    setBusy(true)
+    setFailure(null)
+    try {
+      await settlementApi.setSimplify(id, next)
+      onChanged()
+    } catch (caught) {
+      setChecked(null)
+      setFailure(messageOf(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card className="flex flex-col gap-2 px-3.5 py-3">
+      <div className="flex items-center gap-2">
+        <span className="flex flex-grow flex-col gap-0.5">
+          <span id={labelId} className="text-[15px] font-bold">
+            Simplificar dívidas
+          </span>
+          <span className="text-[13px] text-ink-2">
+            Menos Pix: o Racha junta as dívidas do grupo e cada pessoa faz o mínimo de transferências.
+          </span>
+        </span>
+        <Switch
+          checked={checked ?? settlement.simplifyDebts}
+          onChange={change}
+          labelledBy={labelId}
+          disabled={!settlement.canChangeSimplify || busy}
+        />
+      </div>
+      {!settlement.canChangeSimplify && <HelpText className="text-[13px]">Só quem administra o racha muda isso.</HelpText>}
+      {failure && <ErrorText role="alert">{failure}</ErrorText>}
+      <LinkButton size="sm" className="self-start" onClick={() => navigate(settleHelpPath(id))}>
+        Como funciona o acerto?
+      </LinkButton>
+    </Card>
   )
 }

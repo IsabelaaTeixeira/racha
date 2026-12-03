@@ -30,3 +30,8 @@ export function centsOrder(group: Group, launcherId: string | null): string[] {
     })
     .map((m) => m.id)
 }
+
+// "Ana", "Ana e Bia", "Ana, Bia e Caio"
+export function joinNames(names: string[]): string {
+  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`
+}

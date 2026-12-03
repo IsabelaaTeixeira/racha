@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { navigate, useLocation } from './router/router.ts'
 import { NameScreen, ProfileScreen, UnavailableScreen } from './screens/AccountScreens.tsx'
 import { ExpenseFlowScreen, ExpenseScreen } from './screens/ExpenseScreens.tsx'
-import { GroupScreen, HomeScreen, NewGroupScreen } from './screens/GroupScreens.tsx'
+import { ClosedGroupsScreen, GroupScreen, HomeScreen, NewGroupScreen } from './screens/GroupScreens.tsx'
 import { InstallScreen } from './screens/InstallScreen.tsx'
 import { InviteScreen } from './screens/InviteScreen.tsx'
 import { PersonScreen, SettingsScreen } from './screens/PersonScreens.tsx'
+import { PaymentScreen, PaymentsScreen, ReceiveScreen, SettleHelpScreen } from './screens/SettlementScreens.tsx'
 import { EmailSentScreen, EmailSignInScreen, LinkLandingScreen, SignInScreen } from './screens/SignInScreens.tsx'
 import {
   newGroupKind,
@@ -14,8 +15,12 @@ import {
   parseGroupPath,
   parseNewExpensePath,
   parseInvitePath,
+  parsePaymentPath,
+  parsePaymentsPath,
   parsePersonPath,
+  parseReceivePath,
   parseSettingsPath,
+  parseSettleHelpPath,
   redirectFor,
 } from './routes.ts'
 import { useSession } from './session/context.ts'
@@ -68,6 +73,14 @@ function Routes() {
   if (personRoute) return <PersonScreen key={path} id={personRoute.id} memberId={personRoute.memberId} />
   const settingsId = parseSettingsPath(path)
   if (settingsId) return <SettingsScreen key={settingsId} id={settingsId} />
+  const helpId = parseSettleHelpPath(path)
+  if (helpId) return <SettleHelpScreen key={helpId} id={helpId} />
+  const paymentsId = parsePaymentsPath(path)
+  if (paymentsId) return <PaymentsScreen key={paymentsId} id={paymentsId} />
+  const paymentRoute = parsePaymentPath(path)
+  if (paymentRoute) return <PaymentScreen key={path} id={paymentRoute.id} paymentId={paymentRoute.paymentId} />
+  const receiveRoute = parseReceivePath(path)
+  if (receiveRoute) return <ReceiveScreen key={path} id={receiveRoute.id} from={receiveRoute.from} to={receiveRoute.to} />
   const newExpenseGroup = parseNewExpensePath(path)
   if (newExpenseGroup) return <ExpenseFlowScreen key={path} id={newExpenseGroup} />
   const expenseRoute = parseExpensePath(path)
@@ -87,6 +100,8 @@ function Routes() {
       return <EmailSentScreen />
     case '/entrar/link':
       return <LinkLandingScreen />
+    case '/encerrados':
+      return <ClosedGroupsScreen />
     case '/perfil':
       return <ProfileScreen />
     case '/perfil/nome':

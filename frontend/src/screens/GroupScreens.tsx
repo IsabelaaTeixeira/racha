@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { NAME_MAX_LENGTH } from '../api/accounts.ts'
 import { ApiError } from '../api/client.ts'
-import { expensesApi, type Balance, type ExpenseSummary } from '../api/expenses.ts'
+import { expensesApi, type ExpenseSummary } from '../api/expenses.ts'
 import {
   cleanName,
   duplicateNameMessage,
@@ -15,6 +15,7 @@ import {
   type HistoryEntry,
   type Member,
 } from '../api/groups.ts'
+import { settlementApi, type Settlement } from '../api/settlement.ts'
 import {
   Badge,
   Button,
@@ -27,13 +28,11 @@ import {
   ErrorText,
   GhostIconButton,
   Heading,
-  Hero,
   HelpText,
   IconButton,
   Label,
   LinkButton,
   ListCard,
-  Row,
   SettingsIcon,
   SmallButton,
   StepProgress,
@@ -47,12 +46,13 @@ import {
 import { cx } from '../components/ui/cx.ts'
 import { noticeOf, type ExpenseNotice } from '../expenses/notice.ts'
 import { dayLabel, describeEvent } from '../groups/history.ts'
-import { displayName, inlineName, sortedMembers } from '../groups/members.ts'
+import { inlineName, sortedMembers } from '../groups/members.ts'
 import { dateLabel, formatMoney } from '../money.ts'
 import { navigate } from '../router/router.ts'
 import { expensePath, groupPath, newExpensePath, personPath, settingsPath, type GroupTab } from '../routes.ts'
 import { useSession } from '../session/context.ts'
 import { BackHeader, HomeHeader, Screen } from './Screen.tsx'
+import { SettlementSummary } from './SettlementParts.tsx'
 
 function messageOf(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Algo deu errado. Tente de novo.'
@@ -144,24 +144,24 @@ function GroupCard({ group }: { group: GroupSummary }) {
       <span className="text-[13px] text-ink-2">
         {group.people} pessoas · {expenseCount(group.kind, group.expenses)}
       </span>
-      <BalanceChip group={group} />
+      {group.status === 'open' ? (
+        <BalanceChip group={group} />
+      ) : group.status === 'settled' ? (
+        <Chip variant="paid" size="lg">
+          tudo pago
+        </Chip>
+      ) : (
+        <Chip variant="owing" size="lg">
+          encerrado com pendência
+        </Chip>
+      )}
     </ListCard>
   )
 }
 
-// O aviso que outra tela deixa para o início (ex.: "Você saiu de Bar do Zé...")
-function noticeFrom(state: unknown): string | null {
-  return state && typeof state === 'object' && 'notice' in state && typeof state.notice === 'string' ? state.notice : null
-}
-
-export function HomeScreen() {
-  const [notice, setNotice] = useState(() => noticeFrom(window.history.state))
+// A lista do início e a dos encerrados vêm da mesma rota
+function useGroupList() {
   const [groups, setGroups] = useState<GroupSummary[] | null>(null)
-
-  // O aviso aparece uma vez: voltar ao início depois não mostra de novo
-  useEffect(() => {
-    if (noticeFrom(window.history.state)) window.history.replaceState(null, '', window.location.pathname)
-  }, [])
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
 
@@ -180,6 +180,39 @@ export function HomeScreen() {
     setError(null)
     setAttempt((n) => n + 1)
   }
+
+  return { groups, error, retry }
+}
+
+function GroupList({ groups }: { groups: GroupSummary[] }) {
+  return (
+    <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+      {groups.map((group) => (
+        <li key={group.id}>
+          <GroupCard group={group} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+// O aviso que outra tela deixa para o início (ex.: "Você saiu de Bar do Zé...")
+function noticeFrom(state: unknown): string | null {
+  return state && typeof state === 'object' && 'notice' in state && typeof state.notice === 'string' ? state.notice : null
+}
+
+export function HomeScreen() {
+  const [notice, setNotice] = useState(() => noticeFrom(window.history.state))
+  const { groups, error, retry } = useGroupList()
+
+  // O aviso aparece uma vez: voltar ao início depois não mostra de novo
+  useEffect(() => {
+    if (noticeFrom(window.history.state)) window.history.replaceState(null, '', window.location.pathname)
+  }, [])
+
+  // Os rachas encerrados (tudo pago, ou encerrados com pendência) ficam fora da lista
+  const open = groups?.filter((g) => g.status === 'open') ?? []
+  const closed = groups?.filter((g) => g.status !== 'open') ?? []
 
   return (
     <Screen header={<HomeHeader />}>
@@ -201,16 +234,38 @@ export function HomeScreen() {
             Tentar de novo
           </LinkButton>
         </>
-      ) : groups === null ? null : groups.length === 0 ? (
-        <HelpText>Nenhum racha aberto. Bora começar um?</HelpText>
+      ) : groups === null ? null : (
+        <>
+          {open.length === 0 ? <HelpText>Nenhum racha aberto. Bora começar um?</HelpText> : <GroupList groups={open} />}
+          {closed.length > 0 && (
+            <LinkButton size="sm" className="self-start" onClick={() => navigate('/encerrados')}>
+              Ver rachas encerrados ({closed.length})
+            </LinkButton>
+          )}
+        </>
+      )}
+    </Screen>
+  )
+}
+
+// Os rachas encerrados (tela do protótipo): tudo pago, ou encerrados com pendência
+export function ClosedGroupsScreen() {
+  const { groups, error, retry } = useGroupList()
+  const closed = groups?.filter((g) => g.status !== 'open') ?? []
+  return (
+    <Screen header={<BackHeader title="Rachas encerrados" backTo="/" />}>
+      <Heading>Encerrados</Heading>
+      {error ? (
+        <>
+          <ErrorText role="alert">{error}</ErrorText>
+          <LinkButton size="sm" className="self-start" onClick={retry}>
+            Tentar de novo
+          </LinkButton>
+        </>
+      ) : groups === null ? null : closed.length === 0 ? (
+        <HelpText>Nenhum racha encerrado ainda.</HelpText>
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-          {groups.map((group) => (
-            <li key={group.id}>
-              <GroupCard group={group} />
-            </li>
-          ))}
-        </ul>
+        <GroupList groups={closed} />
       )}
     </Screen>
   )
@@ -417,18 +472,18 @@ const TABS: Record<GroupKind, ReadonlyArray<TabItem<GroupTab>>> = {
   ],
 }
 
-// As contas e os saldos de um racha, carregados juntos; reload busca de novo (depois de desfazer)
+// As contas e o acerto de um racha, carregados juntos; reload busca de novo (depois de desfazer)
 function useExpenses(id: string) {
-  const [data, setData] = useState<{ expenses: ExpenseSummary[]; balances: Balance[] } | null>(null)
+  const [data, setData] = useState<{ expenses: ExpenseSummary[]; settlement: Settlement } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
-    Promise.all([expensesApi.list(id), expensesApi.balances(id)]).then(
-      ([expenses, balances]) => {
+    Promise.all([expensesApi.list(id), settlementApi.get(id)]).then(
+      ([expenses, settlement]) => {
         if (!active) return
-        setData({ expenses, balances })
+        setData({ expenses, settlement })
         setError(null)
       },
       (failure: unknown) => active && setError(messageOf(failure)),
@@ -477,7 +532,9 @@ export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab
     if (!notice?.undo || undoing) return
     setUndoing(true)
     try {
-      await expensesApi.undo(id, notice.undo.expenseId, notice.undo.version)
+      const undo = notice.undo
+      if ('paymentId' in undo) await settlementApi.undo(id, undo.paymentId)
+      else await expensesApi.undo(id, undo.expenseId, undo.version)
       setNotice({ text: 'Pronto, desfeito.' })
       expenses.reload()
     } catch (failure) {
@@ -529,11 +586,24 @@ export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab
     </div>
   )
 
-  // Lançar fica no rodapé do resumo e da lista de contas
+  // Lançar fica no rodapé do resumo e da lista de contas. Com tudo pago, o resumo leva de volta
+  // ao início, e lançar vira um link (como no protótipo)
   const count = expenses.data?.expenses.length ?? 0
+  const launch = () => navigate(newExpensePath(group.id))
+  const launchText = count === 0 ? LAUNCH[group.kind].first : LAUNCH[group.kind].other
+  const allPaid = tab === 'resumo' && count > 0 && expenses.data?.settlement.debts.length === 0
   const footer =
     (tab === 'resumo' || tab === 'contas') && expenses.data ? (
-      <Button onClick={() => navigate(newExpensePath(group.id))}>{count === 0 ? LAUNCH[group.kind].first : LAUNCH[group.kind].other}</Button>
+      allPaid ? (
+        <>
+          <Button onClick={() => navigate('/')}>Voltar ao início</Button>
+          <LinkButton className="self-center" onClick={launch}>
+            {launchText}
+          </LinkButton>
+        </>
+      ) : (
+        <Button onClick={launch}>{launchText}</Button>
+      )
     ) : undefined
 
   return (
@@ -552,7 +622,7 @@ export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab
             </LinkButton>
           </>
         )}
-        {tab === 'resumo' && expenses.data && <SummaryTab group={group} balances={expenses.data.balances} count={count} />}
+        {tab === 'resumo' && expenses.data && <SummaryTab group={group} settlement={expenses.data.settlement} count={count} />}
         {tab === 'contas' && expenses.data && <ExpensesTab group={group} expenses={expenses.data.expenses} />}
         {tab === 'pessoas' && <PeopleTab group={group} onChange={setGroup} />}
         {tab === 'historico' && <HistoryTab group={group} />}
@@ -566,42 +636,8 @@ const EMPTY: Record<GroupKind, { title: string; text: string }> = {
   ongoing: { title: 'Nenhuma despesa ainda.', text: 'Lança aqui cada gasto do grupo: a pousada, o mercado, a gasolina.' },
 }
 
-// O destaque do resumo, como no protótipo, mas só com o saldo: quem paga para quem chega com o
-// acerto (M4)
-function SummaryHero({ group, balances }: { group: Group; balances: Balance[] }) {
-  const you = balances.find((b) => b.memberId === group.you)
-  const yours = you?.balance ?? 0
-  const pending = balances.reduce((sum, b) => sum + Math.max(0, b.balance), 0)
-  let title: string
-  let text: string
-  let value: number | null = null
-  if (yours > 0) {
-    title = 'A conta, sem treta.'
-    text = `Você pagou ${formatMoney(you?.paid ?? 0)}. Falta voltar:`
-    value = yours
-  } else if (yours < 0) {
-    title = 'A sua parte'
-    text = 'Você deve:'
-    value = -yours
-  } else if (pending > 0) {
-    title = 'Você tá quite.'
-    text = 'Falta a galera acertar entre si:'
-    value = pending
-  } else {
-    title = 'Tudo certo.'
-    text = 'Ninguém deve nada agora.'
-  }
-  return (
-    <Hero>
-      <p className="m-0 font-display text-[21px] font-semibold">{title}</p>
-      <p className="m-0 text-[15px]">{text}</p>
-      {value !== null && <p className="m-0 font-display text-4xl font-extrabold tabular-nums">{formatMoney(value)}</p>}
-    </Hero>
-  )
-}
-
-// O resumo: o seu saldo em destaque e o saldo de cada pessoa (quanto pagou menos o que consumiu)
-function SummaryTab({ group, balances, count }: { group: Group; balances: Balance[]; count: number }) {
+// O resumo: o destaque, quem tá devendo e quem já pagou (o acerto, M4)
+function SummaryTab({ group, settlement, count }: { group: Group; settlement: Settlement; count: number }) {
   if (count === 0) {
     return (
       <EmptyState title={EMPTY[group.kind].title}>
@@ -609,36 +645,7 @@ function SummaryTab({ group, balances, count }: { group: Group; balances: Balanc
       </EmptyState>
     )
   }
-  const byMember = new Map(balances.map((b) => [b.memberId, b.balance]))
-  return (
-    <>
-      <SummaryHero group={group} balances={balances} />
-      <Card className="px-3.5 py-0.5">
-        <Heading level={2} className="py-2.5">
-          Saldo de cada um
-        </Heading>
-        <ul className="m-0 list-none p-0">
-          {sortedMembers(group).map((member) => {
-            const balance = byMember.get(member.id) ?? 0
-            return (
-              <li key={member.id}>
-                <Row>
-                  <span className="flex-1 text-[15px] font-bold">{displayName(group, member.id)}</span>
-                  {balance < 0 ? (
-                    <Chip variant="owing">deve {formatMoney(-balance)}</Chip>
-                  ) : balance > 0 ? (
-                    <Chip variant="paid">recebe {formatMoney(balance)}</Chip>
-                  ) : (
-                    <Chip variant="neutral">em dia</Chip>
-                  )}
-                </Row>
-              </li>
-            )
-          })}
-        </ul>
-      </Card>
-    </>
-  )
+  return <SettlementSummary group={group} settlement={settlement} />
 }
 
 // "pago por você", "pago por mais de uma pessoa" ou "cada um pagou no caixa"
