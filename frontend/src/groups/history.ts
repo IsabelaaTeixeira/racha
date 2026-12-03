@@ -93,9 +93,44 @@ function describe(entry: HistoryEntry, group: Group): string | null {
         : `${actor} desligou a simplificação das dívidas.`
     case 'closed':
       return `${actor} encerrou o racha com ${money('pending')} pendente.`
+    case 'tab_opened':
+      return `${actor} abriu a comanda.`
+    case 'order_added':
+      return `${actor} anotou ${text('description') || 'um pedido'} (${money('amount')}).`
+    case 'order_changed': {
+      const changes = describeOrderChanges(entry.data.changes)
+      const name = text('description') || 'um pedido'
+      return changes ? `${actor} mudou ${name}: ${changes}.` : `${actor} mudou ${name}.`
+    }
+    case 'order_removed':
+      return `${actor} tirou ${text('description') || 'um pedido'} da comanda (${money('amount')}).`
+    case 'order_undone': {
+      const name = text('description') || 'um pedido'
+      if (text('undone') === 'added') return `${actor} desfez a anotação de ${name}.`
+      if (text('undone') === 'deleted') return `${actor} desfez: ${name} voltou para a comanda.`
+      return `${actor} desfez a mudança em ${name}.`
+    }
+    case 'tab_closed': {
+      const orders = typeof entry.data.orders === 'number' ? entry.data.orders : 0
+      const turned = orders === 1 ? '1 pedido virou' : `${orders} pedidos viraram`
+      return `${actor} fechou a comanda: ${turned} a conta ${text('description')} (${money('total')}).`
+    }
     default:
       return null
   }
+}
+
+// O que mudou num pedido: "R$ 45,00 → R$ 50,00; agora se chama Balde grande; agora de Ana e Bia"
+function describeOrderChanges(changes: unknown): string {
+  if (!Array.isArray(changes)) return ''
+  const parts: string[] = []
+  for (const change of changes as Record<string, unknown>[]) {
+    const { field, from, to } = change
+    if (field === 'amount' && typeof from === 'number' && typeof to === 'number') parts.push(`${formatMoney(from)} → ${formatMoney(to)}`)
+    else if (field === 'description') parts.push(typeof to === 'string' && to ? `agora se chama ${to}` : 'agora sem nome')
+    else if (field === 'consumers' && Array.isArray(to)) parts.push(`agora de ${joinNames(to.filter((n): n is string => typeof n === 'string'))}`)
+  }
+  return parts.join('; ')
 }
 
 // "pagamento de Diego", "seu pagamento" ou, quando quem mexeu não é quem recebeu,

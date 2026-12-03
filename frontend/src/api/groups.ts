@@ -13,6 +13,8 @@ export type GroupSummary = {
   expenses: number
   yourBalance: number
   status: SettlementStatus
+  // O total da comanda aberta, ou null sem comanda
+  openTab?: number | null
 }
 export type Member = { id: string; name: string; hasAccount: boolean; isAdmin: boolean }
 // you: a pessoa que a conta conectada é neste racha

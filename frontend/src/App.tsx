@@ -7,6 +7,7 @@ import { InstallScreen } from './screens/InstallScreen.tsx'
 import { InviteScreen } from './screens/InviteScreen.tsx'
 import { PersonScreen, SettingsScreen } from './screens/PersonScreens.tsx'
 import { PaymentScreen, PaymentsScreen, ReceiveScreen, SettleHelpScreen } from './screens/SettlementScreens.tsx'
+import { OrderScreen } from './screens/TabScreens.tsx'
 import { EmailSentScreen, EmailSignInScreen, LinkLandingScreen, SignInScreen } from './screens/SignInScreens.tsx'
 import {
   newGroupKind,
@@ -14,6 +15,7 @@ import {
   parseExpensePath,
   parseGroupPath,
   parseNewExpensePath,
+  parseOrderPath,
   parseInvitePath,
   parsePaymentPath,
   parsePaymentsPath,
@@ -21,6 +23,7 @@ import {
   parseReceivePath,
   parseSettingsPath,
   parseSettleHelpPath,
+  parseTabClosePath,
   redirectFor,
 } from './routes.ts'
 import { useSession } from './session/context.ts'
@@ -79,6 +82,10 @@ function Routes() {
   if (paymentsId) return <PaymentsScreen key={paymentsId} id={paymentsId} />
   const paymentRoute = parsePaymentPath(path)
   if (paymentRoute) return <PaymentScreen key={path} id={paymentRoute.id} paymentId={paymentRoute.paymentId} />
+  const orderRoute = parseOrderPath(path)
+  if (orderRoute) return <OrderScreen key={path} id={orderRoute.id} orderId={orderRoute.orderId} />
+  const tabCloseId = parseTabClosePath(path)
+  if (tabCloseId) return <ExpenseFlowScreen key={path} id={tabCloseId} fromTab />
   const receiveRoute = parseReceivePath(path)
   if (receiveRoute) return <ReceiveScreen key={path} id={receiveRoute.id} from={receiveRoute.from} to={receiveRoute.to} />
   const newExpenseGroup = parseNewExpensePath(path)

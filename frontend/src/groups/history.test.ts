@@ -97,6 +97,29 @@ describe('o texto de cada linha do histórico', () => {
     [entry('lia', 'simplify_changed', { enabled: false }), 'Você desligou a simplificação das dívidas.'],
     [entry('bia', 'simplify_changed', { enabled: true }), 'Bia ligou a simplificação das dívidas.'],
     [entry('lia', 'closed', { pending: 3000 }), 'Você encerrou o racha com R$ 30,00 pendente.'],
+    // A comanda aberta
+    [entry('bia', 'tab_opened'), 'Bia abriu a comanda.'],
+    [entry('bia', 'order_added', { description: 'Balde', amount: 4500 }), 'Bia anotou Balde (R$ 45,00).'],
+    [entry('lia', 'order_added', { description: null, amount: 800 }), 'Você anotou um pedido (R$ 8,00).'],
+    [
+      entry('bia', 'order_changed', { description: 'Balde', changes: [{ field: 'amount', from: 4500, to: 5000 }] }),
+      'Bia mudou Balde: R$ 45,00 → R$ 50,00.',
+    ],
+    [
+      entry('lia', 'order_changed', {
+        description: 'Balde',
+        changes: [
+          { field: 'description', from: 'Balde', to: 'Balde grande' },
+          { field: 'consumers', to: ['Ana', 'Bia'] },
+        ],
+      }),
+      'Você mudou Balde: agora se chama Balde grande; agora de Ana e Bia.',
+    ],
+    [entry('bia', 'order_removed', { description: 'Água', amount: 800 }), 'Bia tirou Água da comanda (R$ 8,00).'],
+    [entry('lia', 'order_undone', { description: 'Balde', undone: 'added' }), 'Você desfez a anotação de Balde.'],
+    [entry('lia', 'order_undone', { description: 'Água', undone: 'deleted' }), 'Você desfez: Água voltou para a comanda.'],
+    [entry('bia', 'tab_closed', { description: 'Comanda', total: 8250, orders: 2 }), 'Bia fechou a comanda: 2 pedidos viraram a conta Comanda (R$ 82,50).'],
+    [entry('bia', 'tab_closed', { description: 'Conta 2', total: 800, orders: 1 }), 'Bia fechou a comanda: 1 pedido virou a conta Conta 2 (R$ 8,00).'],
   ])('%#: %s', (event, text) => {
     expect(describeEvent(event, GROUP)).toBe(text)
   })

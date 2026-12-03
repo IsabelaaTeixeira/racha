@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
 import type { Expense } from '../api/expenses.ts'
 import { localToday } from '../money.ts'
-import { BAR, BAR_HISTORY, EMPTY_SETTLEMENT, LIA, mockApi, SUMMARIES } from '../test/api-mock.ts'
+import { BAR, BAR_HISTORY, EMPTY_SETTLEMENT, EMPTY_TAB, LIA, mockApi, SUMMARIES } from '../test/api-mock.ts'
 import { axeViolations } from '../test/axe.ts'
 
 // A conta nova, a tela da conta, a edição, e o que elas mudam na tela do racha
@@ -75,6 +75,7 @@ const SIGNED_IN = {
   'GET /api/me': { status: 200, body: LIA },
   [`GET ${GROUP}`]: { status: 200, body: BAR },
   [`GET ${GROUP}/history`]: { status: 200, body: BAR_HISTORY },
+  [`GET ${GROUP}/tab`]: { status: 200, body: EMPTY_TAB },
 }
 
 const EMPTY_RACHA = {
@@ -123,7 +124,7 @@ describe('lançar uma conta', () => {
     })
     start(`/rachas/${BAR.id}`)
 
-    await user.click(await screen.findByRole('button', { name: 'Lançar a conta' }))
+    await user.click(await screen.findByRole('button', { name: 'Já tenho a conta: lançar' }))
     expect(window.location.pathname).toBe(`/rachas/${BAR.id}/contas/nova`)
     expect(screen.getByText('PASSO 1 DE 4')).toBeInTheDocument()
     // No racha rápido, a taxa de 10% vem ligada

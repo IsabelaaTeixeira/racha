@@ -11,6 +11,7 @@ import {
   type SplitInput,
 } from '../api/expenses.ts'
 import type { Group, GroupKind } from '../api/groups.ts'
+import { tabApi, type Tab } from '../api/tab.ts'
 import {
   Block,
   Button,
@@ -39,6 +40,7 @@ import {
 import {
   consumptionPreview,
   draftFrom,
+  draftFromTab,
   emptyItem,
   emptyOwnItem,
   feeOf,
@@ -64,6 +66,7 @@ import {
 } from '../expenses/draft.ts'
 import { noticeOf, noticeState, type ExpenseNotice } from '../expenses/notice.ts'
 import { displayName, inlineName, sortedMembers } from '../groups/members.ts'
+import { leftText } from '../groups/tab.ts'
 import { useGroup } from '../groups/useGroup.ts'
 import {
   dateLabel,
@@ -77,7 +80,7 @@ import {
   serviceFee,
 } from '../money.ts'
 import { navigate, useLocation } from '../router/router.ts'
-import { expensePath, groupPath, newExpensePath } from '../routes.ts'
+import { expensePath, groupPath, newExpensePath, tabClosePath } from '../routes.ts'
 import { BackHeader, Screen } from './Screen.tsx'
 
 function messageOf(error: unknown): string {
@@ -167,15 +170,19 @@ type Flow = {
   header: ReactNode
   launcherId: string | null
   editing: Expense | null
+  // Fechando a conta da comanda: os pedidos que viraram os itens
+  closing: Tab | null
 }
 
-export function ExpenseFlowScreen({ id, expenseId }: { id: string; expenseId?: string }) {
+// fromTab: fechar a conta da comanda (o fluxo de lançar, já preenchido com os pedidos)
+export function ExpenseFlowScreen({ id, expenseId, fromTab = false }: { id: string; expenseId?: string; fromTab?: boolean }) {
   const { group, error: groupError } = useGroup(id)
   const step = stepOf(useLocation().state)
-  const path = expenseId ? expensePath(id, expenseId, true) : newExpensePath(id)
+  const path = expenseId ? expensePath(id, expenseId, true) : fromTab ? tabClosePath(id) : newExpensePath(id)
   const origin = expenseId ? expensePath(id, expenseId) : groupPath(id)
   const [expense, setExpense] = useState<Expense | null>(null)
   const [count, setCount] = useState<number | null>(null)
+  const [tab, setTab] = useState<Tab | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [edits, setEdits] = useState<Draft | null>(null)
 
@@ -185,17 +192,25 @@ export function ExpenseFlowScreen({ id, expenseId }: { id: string; expenseId?: s
       ? expensesApi.get(id, expenseId).then((loaded) => active && setExpense(loaded))
       : expensesApi.list(id).then((list) => active && setCount(list.length))
     load.catch((failure: unknown) => active && setLoadError(messageOf(failure)))
+    if (fromTab) {
+      tabApi.get(id).then(
+        (loaded) => active && setTab(loaded),
+        (failure: unknown) => active && setLoadError(messageOf(failure)),
+      )
+    }
     return () => {
       active = false
     }
-  }, [id, expenseId])
+  }, [id, expenseId, fromTab])
 
-  // O rascunho começa da conta salva (editar) ou do zero; depois, fica com o que a pessoa mudou
+  // O rascunho começa da conta salva (editar), da comanda (fechar) ou do zero; depois, fica com o
+  // que a pessoa mudou
   const initial = useMemo(() => {
     if (!group) return null
     if (expenseId) return expense ? draftFrom(expense, group) : null
+    if (fromTab) return count === null || tab === null ? null : draftFromTab(newDraft(group, count), tab)
     return count === null ? null : newDraft(group, count)
-  }, [group, expense, count, expenseId])
+  }, [group, expense, count, expenseId, fromTab, tab])
   const draft = edits ?? initial
 
   // O rascunho vive só na memória: aberto no meio do fluxo (a página recarregou), volta ao começo
@@ -229,7 +244,7 @@ export function ExpenseFlowScreen({ id, expenseId }: { id: string; expenseId?: s
     go: (next) => navigate(path, { state: { step: next } }),
     header: (
       <FlowHeader
-        title={expense ? words.editTitle : words.newTitle}
+        title={expense ? words.editTitle : fromTab ? 'Fechar a conta' : words.newTitle}
         step={step}
         onBack={() => (step === 'valor' ? navigate(origin) : window.history.back())}
       />
@@ -237,6 +252,7 @@ export function ExpenseFlowScreen({ id, expenseId }: { id: string; expenseId?: s
     // Os centavos que sobram vão primeiro para quem lançou (ao editar, continua sendo quem lançou)
     launcherId: expense ? expense.createdById : group.you,
     editing: expense,
+    closing: fromTab ? tab : null,
   }
 
   switch (step) {
@@ -309,7 +325,7 @@ function ValueStep({ flow }: { flow: Flow }) {
       >
         <h1 className="m-0">
           <Label variant="question" htmlFor={`${id}-valor`}>
-            {words.question}
+            {flow.closing ? 'Quanto deu a conta do bar?' : words.question}
           </Label>
         </h1>
         <MoneyField
@@ -327,7 +343,11 @@ function ValueStep({ flow }: { flow: Flow }) {
             {valueError}
           </ErrorText>
         )}
-        <HelpText id={`${id}-ajuda`}>{words.valueHelp}</HelpText>
+        <HelpText id={`${id}-ajuda`}>
+          {flow.closing
+            ? `A comanda soma ${formatMoney(flow.closing.total)}, sem a taxa. Se a conta do bar veio diferente, corrija aqui; o que faltar dá pra anotar nos itens.`
+            : words.valueHelp}
+        </HelpText>
         <Card className="px-3.5">
           <div className="flex min-h-14 items-center gap-2">
             <span className="flex min-w-0 flex-1 flex-col">
@@ -1034,12 +1054,14 @@ function TotalsCard({
 // O resumo: o nome e a data, os totais, quem paga quanto (calculado pela API) e a comparação
 // com a divisão por igual
 function SummaryStep({ flow }: { flow: Flow }) {
-  const { group, draft, update, editing } = flow
+  const { group, draft, update, editing, closing } = flow
   const id = useId()
   const words = WORDS[group.kind]
   const [comparing, setComparing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // A comanda mudou enquanto a pessoa fechava: o aviso leva a ver a comanda como ficou
+  const [tabChanged, setTabChanged] = useState(false)
 
   const request = requestOf(draft, group, editing?.version)
   // O nome não muda o cálculo: digitar nele não pede a prévia de novo
@@ -1060,6 +1082,16 @@ function SummaryStep({ flow }: { flow: Flow }) {
         const notice: ExpenseNotice = { text: `${capitalized(words.one)} atualizada: ${saved.description}.` }
         if (saved.undoUntil) notice.undo = { expenseId: saved.id, version: saved.version }
         navigate(groupPath(group.id, 'contas'), { replace: true, state: noticeState(notice) })
+      } else if (closing) {
+        // Fechar a conta: os pedidos anotados enquanto a pessoa fechava ficam na comanda (escolha de 03/12/2026)
+        const { expense: saved, left } = await tabApi.close(group.id, request, closing.orders)
+        navigate(groupPath(group.id), {
+          replace: true,
+          state: noticeState({
+            text: `${capitalized(words.one)} salva: ${saved.description}.${leftText(left, (order) => left.indexOf(order))}`,
+            undo: { expenseId: saved.id, version: saved.version },
+          }),
+        })
       } else {
         const saved = await expensesApi.create(group.id, request)
         navigate(groupPath(group.id), {
@@ -1077,6 +1109,7 @@ function SummaryStep({ flow }: { flow: Flow }) {
         return
       }
       setError(messageOf(failure))
+      setTabChanged(closing !== null && failure instanceof ApiError && failure.status === 409)
       setSaving(false)
     }
   }
@@ -1088,6 +1121,11 @@ function SummaryStep({ flow }: { flow: Flow }) {
       footer={
         <>
           {error && <ErrorText role="alert">{error}</ErrorText>}
+          {tabChanged && (
+            <LinkButton size="sm" className="self-start" onClick={() => navigate(groupPath(group.id))}>
+              Ver a comanda
+            </LinkButton>
+          )}
           <Button disabled={!preview || saving} onClick={save}>
             {editing ? 'Salvar mudanças' : words.save}
           </Button>

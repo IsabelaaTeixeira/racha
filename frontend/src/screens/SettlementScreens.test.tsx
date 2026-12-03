@@ -5,7 +5,7 @@ import App from '../App.tsx'
 import type { Group } from '../api/groups.ts'
 import type { Payment, Settlement } from '../api/settlement.ts'
 import { localToday } from '../money.ts'
-import { BAR, BAR_HISTORY, EMPTY_SETTLEMENT, LIA, mockApi, SUMMARIES } from '../test/api-mock.ts'
+import { BAR, BAR_HISTORY, EMPTY_SETTLEMENT, EMPTY_TAB, LIA, mockApi, SUMMARIES } from '../test/api-mock.ts'
 import { axeViolations } from '../test/axe.ts'
 
 // O Bar do Zé: a Lia (você, admin), a Ana e o Diego (sem conta) e, em alguns testes, a Bia (com
@@ -67,6 +67,7 @@ function racha(settlement: Settlement, group: Group = BAR) {
     [`GET ${GROUP}/history`]: { status: 200, body: BAR_HISTORY },
     [`GET ${GROUP}/expenses`]: { status: 200, body: [PIZZA] },
     [`GET ${GROUP}/settlement`]: { status: 200, body: settlement },
+    [`GET ${GROUP}/tab`]: { status: 200, body: EMPTY_TAB },
   }
 }
 

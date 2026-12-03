@@ -7,7 +7,11 @@ import {
   normalizePath,
   parseExpensePath,
   parseGroupPath,
+  orderPath,
   parseNewExpensePath,
+  parseOrderPath,
+  parseTabClosePath,
+  tabClosePath,
   parsePaymentPath,
   parsePaymentsPath,
   parseReceivePath,
@@ -102,6 +106,18 @@ describe('os endereços dos rachas', () => {
     expect(parsePaymentPath(`/rachas/${ID}/pagamentos/novo`)).toBeNull()
     expect(parseSettleHelpPath(settleHelpPath(ID))).toBe(ID)
     for (const path of [paymentsPath(ID), paymentPath(ID, PAYMENT), receivePath(ID, FROM, TO), settleHelpPath(ID), '/encerrados']) {
+      expect(redirectFor(named, path)).toBeNull()
+      expect(redirectFor(anonymous, path)).toBe('/entrar')
+    }
+  })
+
+  it('a comanda: anotar, mudar um pedido e fechar a conta', () => {
+    const ORDER = '0193f0b2-0000-7000-8000-0000000000f1'
+    expect(parseOrderPath(orderPath(ID))).toEqual({ id: ID, orderId: null })
+    expect(parseOrderPath(orderPath(ID, ORDER))).toEqual({ id: ID, orderId: ORDER })
+    expect(parseOrderPath(tabClosePath(ID))).toBeNull()
+    expect(parseTabClosePath(tabClosePath(ID))).toBe(ID)
+    for (const path of [orderPath(ID), orderPath(ID, ORDER), tabClosePath(ID)]) {
       expect(redirectFor(named, path)).toBeNull()
       expect(redirectFor(anonymous, path)).toBe('/entrar')
     }
