@@ -28,6 +28,7 @@ internal static class TestEnvironment
                         ["Database:MigrateOnStartup"] = "false",
                         ["Accounts:PublicUrl"] = "https://racha.teste",
                         ["Groups:InviteKey"] = Support.TestKeys.Invite,
+                        ["Pix:EncryptionKey"] = Support.TestKeys.Pix,
                         ["Authentication:Google:ClientId"] = "",
                         ["Authentication:Google:ClientSecret"] = "",
                     }));

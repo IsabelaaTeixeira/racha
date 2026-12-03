@@ -172,6 +172,19 @@ namespace Racha.Api.Data.Migrations
                         .HasColumnType("character varying(60)")
                         .HasColumnName("name");
 
+                    b.Property<string>("PixKey")
+                        .HasColumnType("text")
+                        .HasColumnName("pix_key");
+
+                    b.Property<string>("PixType")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("pix_type");
+
+                    b.Property<DateTimeOffset?>("PixUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pix_updated_at");
+
                     b.HasKey("Id")
                         .HasName("pk_users");
 
@@ -462,12 +475,32 @@ namespace Racha.Api.Data.Migrations
                         .HasColumnType("character varying(60)")
                         .HasColumnName("name_key");
 
+                    b.Property<DateTimeOffset?>("PixInformedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pix_informed_at");
+
+                    b.Property<Guid?>("PixInformedByMemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pix_informed_by_member_id");
+
+                    b.Property<string>("PixKey")
+                        .HasColumnType("text")
+                        .HasColumnName("pix_key");
+
+                    b.Property<string>("PixType")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("pix_type");
+
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
                     b.HasKey("Id")
                         .HasName("pk_members");
+
+                    b.HasIndex("PixInformedByMemberId")
+                        .HasDatabaseName("ix_members_pix_informed_by_member_id");
 
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_members_user_id");
@@ -734,6 +767,12 @@ namespace Racha.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_members_groups_group_id");
+
+                    b.HasOne("Racha.Api.Groups.Member", null)
+                        .WithMany()
+                        .HasForeignKey("PixInformedByMemberId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_members_members_pix_informed_by_member_id");
 
                     b.HasOne("Racha.Api.Accounts.User", "User")
                         .WithMany()

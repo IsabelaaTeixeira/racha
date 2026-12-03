@@ -40,6 +40,7 @@ services:
       Accounts__PublicUrl: https://${DOMAIN}
       # Chave dos links de convite: com ela, o banco guarda só o hash dos links
       Groups__InviteKey: ${INVITE_KEY:?defina INVITE_KEY no .env}
+      Pix__EncryptionKey: ${PIX_KEY:?defina PIX_KEY no .env}
     depends_on:
       migrate:
         condition: service_completed_successfully
