@@ -6,6 +6,7 @@ using Racha.Api.Accounts;
 using Racha.Api.Expenses;
 using Racha.Api.Groups;
 using Racha.Api.Security;
+using Racha.Api.Settling;
 using Racha.Api.Tests.Support;
 
 namespace Racha.Api.Tests;
@@ -650,9 +651,9 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
         var deleted = await CreateAsync(racha, racha.Lia, Equal(50000, lia, [lia, ana]));
         await DeleteAsync(racha, racha.Lia, deleted);
 
-        var balances = (await racha.Bia.GetFromJsonAsync<List<BalanceResponse>>(Url($"/api/groups/{racha.Group.Id}/balances"), Cancellation))!;
+        var balances = (await racha.Bia.GetFromJsonAsync<SettlementResponse>(Url($"/api/groups/{racha.Group.Id}/settlement"), Cancellation))!.Balances;
         var byId = balances.ToDictionary(b => b.MemberId);
-        var outside = await racha.Caio.GetAsync(Url($"/api/groups/{racha.Group.Id}/balances"), Cancellation);
+        var outside = await racha.Caio.GetAsync(Url($"/api/groups/{racha.Group.Id}/settlement"), Cancellation);
         var home = (await racha.Lia.GetFromJsonAsync<List<GroupSummaryResponse>>(Url("/api/groups"), Cancellation))!;
 
         // A Lia pagou 90 e consumiu 30 + 15; a Bia pagou 30 e consumiu 15
