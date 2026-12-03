@@ -10,6 +10,7 @@ using Racha.Api.Health;
 using Racha.Api.Pix;
 using Racha.Api.Security;
 using Racha.Api.Settling;
+using Racha.Api.Sharing;
 using Racha.Api.Tabs;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -111,6 +112,7 @@ api.MapExpenses();
 api.MapSettlement();
 api.MapTab();
 api.MapPix();
+api.MapLinks();
 
 app.Run();
 

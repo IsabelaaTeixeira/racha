@@ -36,6 +36,17 @@ public sealed class Group
     /// <summary>O hash do link de convite atual (o link em si não fica no banco; veja <see cref="InviteLinks"/>).</summary>
     public byte[]? InviteTokenHash { get; set; }
 
+    /// <summary>A versão do link de consulta (M5), e o hash dele, como no convite.</summary>
+    public int LinkVersion { get; set; } = 1;
+
+    public byte[]? LinkTokenHash { get; set; }
+
+    /// <summary>O link de consulta pode ser desligado a qualquer momento (vem ligado).</summary>
+    public bool LinkEnabled { get; set; } = true;
+
+    /// <summary>No Racha fixo, o link vale 30 dias a partir daqui (ou da criação), e um admin renova.</summary>
+    public DateTimeOffset? LinkRenewedAt { get; set; }
+
     /// <summary>
     /// Simplificar as dívidas: o app junta as dívidas do grupo para cada pessoa fazer o mínimo de
     /// transferências. Vem ligada; só admin muda (decisão de 21/11/2026).
@@ -195,4 +206,9 @@ public static class GroupEventTypes
     public const string PixInformed = "pix_informed";
 
     public const string PixRemoved = "pix_removed";
+
+    /// <summary>O link de consulta ligado ou desligado, ou renovado (no Racha fixo).</summary>
+    public const string LinkToggled = "link_toggled";
+
+    public const string LinkRenewed = "link_renewed";
 }
