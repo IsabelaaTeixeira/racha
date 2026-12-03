@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Http.Metadata;
 using Racha.Api.Accounts;
 using Racha.Api.Groups;
 using Racha.Api.Security;
-using Racha.Api.Settling;
 
 namespace Racha.Api.Expenses;
 
@@ -43,22 +42,7 @@ public static class ExpensesEndpoints
         expenses.MapPut("/{expenseId:guid}", UpdateAsync);
         expenses.MapDelete("/{expenseId:guid}", DeleteAsync);
         expenses.MapPost("/{expenseId:guid}/undo", UndoAsync);
-        api.MapGet("/groups/{groupId:guid}/balances", BalancesAsync).WithTags("expenses").RequireAuthorization();
         return api;
-    }
-
-    // O saldo de cada pessoa do racha: quanto pagou menos quanto consumiu, somando as contas, e
-    // os pagamentos já marcados. O site do M3 usa esta rota; o do acerto usa /settlement
-    private static async Task<Results<Ok<List<BalanceResponse>>, JsonHttpResult<ErrorResponse>>> BalancesAsync(
-        Guid groupId, ClaimsPrincipal principal, GroupService groups, SettlementService settlements, CancellationToken cancellationToken)
-    {
-        var you = await groups.FindMembershipAsync(groupId, principal.UserId(), cancellationToken);
-        if (you is null)
-        {
-            return Error(StatusCodes.Status404NotFound, GroupNotFound);
-        }
-        var view = await settlements.LoadAsync(you.Group, cancellationToken);
-        return TypedResults.Ok(view.Settlement.Balances.Select(b => new BalanceResponse(b.MemberId, b.Paid, b.Consumed, b.Balance)).ToList());
     }
 
     private static async Task<Results<Ok<List<ExpenseSummaryResponse>>, JsonHttpResult<ErrorResponse>>> ListAsync(
@@ -223,9 +207,6 @@ public sealed record VersionRequest(int Version);
 
 /// <summary>Depois de apagar: a versão nova e até quando dá para desfazer.</summary>
 public sealed record UndoResponse(int Version, DateTimeOffset UndoUntil);
-
-/// <summary>O saldo de uma pessoa, já com os pagamentos marcados: positivo, ela recebe; negativo, ela deve.</summary>
-public sealed record BalanceResponse(Guid MemberId, long Paid, long Consumed, long Balance);
 
 public sealed record ShareResponse(Guid MemberId, long Consumption, long Fee, long Total, long Paid, int ExtraCents);
 
