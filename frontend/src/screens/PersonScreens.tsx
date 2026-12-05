@@ -23,6 +23,7 @@ import { useSettlement } from '../groups/useSettlement.ts'
 import { formatMoney } from '../money.ts'
 import { navigate } from '../router/router.ts'
 import { groupPath, settleHelpPath } from '../routes.ts'
+import { MemberPixCard } from './PixScreens.tsx'
 import { BackHeader, Screen } from './Screen.tsx'
 
 function messageOf(error: unknown): string {
@@ -83,6 +84,8 @@ export function PersonScreen({ id, memberId }: { id: string; memberId: string })
       {(isYou || !member.hasAccount) && (
         <RenameCard group={group} member={member} onRenamed={(m) => setGroup(replaceMember(group, m))} />
       )}
+      {/* A chave Pix de quem não tem conta, só para quem administra (M5) */}
+      {youAreAdmin && !member.hasAccount && <MemberPixCard group={group} memberId={member.id} name={member.name} />}
       {youAreAdmin && !isYou && (
         <AdminActions group={group} member={member} onChanged={(m) => setGroup(replaceMember(group, m))} />
       )}

@@ -17,6 +17,8 @@ import {
 } from '../api/groups.ts'
 import { settlementApi, type Settlement } from '../api/settlement.ts'
 import { TAB_REFRESH_MS, tabApi, type Tab } from '../api/tab.ts'
+import { linksApi, type GroupLink } from '../api/links.ts'
+import { shareMessage, whatsappUrl } from '../groups/zap.ts'
 import {
   Badge,
   Button,
@@ -50,7 +52,7 @@ import { dayLabel, describeEvent } from '../groups/history.ts'
 import { inlineName, sortedMembers } from '../groups/members.ts'
 import { dateLabel, formatMoney } from '../money.ts'
 import { navigate } from '../router/router.ts'
-import { expensePath, groupPath, newExpensePath, orderPath, personPath, settingsPath, tabClosePath, type GroupTab } from '../routes.ts'
+import { expensePath, groupPath, newExpensePath, orderPath, payPath, personPath, settingsPath, tabClosePath, type GroupTab } from '../routes.ts'
 import { useSession } from '../session/context.ts'
 import { BackHeader, HomeHeader, Screen } from './Screen.tsx'
 import { SettlementSummary } from './SettlementParts.tsx'
@@ -484,16 +486,18 @@ const TABS: Record<GroupKind, ReadonlyArray<TabItem<GroupTab>>> = {
 // As contas, o acerto e a comanda de um racha, carregados juntos; reload busca de novo (depois
 // de desfazer, e a cada 15 segundos no Racha rápido)
 function useExpenses(id: string) {
-  const [data, setData] = useState<{ expenses: ExpenseSummary[]; settlement: Settlement; tab: Tab } | null>(null)
+  const [data, setData] = useState<{ expenses: ExpenseSummary[]; settlement: Settlement; tab: Tab; link: GroupLink | null } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
-    Promise.all([expensesApi.list(id), settlementApi.get(id), tabApi.get(id)]).then(
-      ([expenses, settlement, tab]) => {
+    // O link de consulta é só para o "Mandar no zap": sem ele, o resto da tela continua
+    const link = linksApi.get(id).catch(() => null)
+    Promise.all([expensesApi.list(id), settlementApi.get(id), tabApi.get(id), link]).then(
+      ([expenses, settlement, tab, link]) => {
         if (!active) return
-        setData({ expenses, settlement, tab })
+        setData({ expenses, settlement, tab, link })
         setError(null)
       },
       (failure: unknown) => active && setError(messageOf(failure)),
@@ -659,13 +663,32 @@ export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab
           {quick && link('Anotar pedidos', annotate)}
         </>
       )
-    } else {
+    } else if (tab === 'resumo' && count > 0) {
+      // Com dívidas (M5, protótipo): quem deve paga; quem recebe manda o link de consulta no zap
+      const mine = expenses.data.settlement.debts.find((d) => d.from === group.you)
+      const shared = expenses.data.link
+      const linkWorks = shared !== null && shared.enabled && !shared.expired
+      const share = () =>
+        linkWorks && window.open(whatsappUrl(shareMessage(group.name, group.kind, shared.url, false)), '_blank', 'noopener,noreferrer')
       footer = (
         <>
-          <Button onClick={launch}>{launchText}</Button>
-          {quick && tab === 'resumo' && count > 0 && link('Anotar pedidos', annotate)}
+          {mine ? (
+            <Button onClick={() => navigate(payPath(group.id, mine.from, mine.to))}>Pagar minha parte</Button>
+          ) : (
+            <>
+              <Button onClick={share} disabled={!linkWorks}>
+                Mandar no zap
+              </Button>
+              {!linkWorks && shared && <HelpText className="text-center">O link de consulta está desligado. Dá pra ligar na engrenagem.</HelpText>}
+            </>
+          )}
+          {mine && linkWorks && link('Mandar no zap', share)}
+          {link(launchText, launch)}
+          {quick && link('Anotar pedidos', annotate)}
         </>
       )
+    } else {
+      footer = <Button onClick={launch}>{launchText}</Button>
     }
   }
 

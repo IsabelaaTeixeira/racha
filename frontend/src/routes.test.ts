@@ -7,7 +7,11 @@ import {
   normalizePath,
   parseExpensePath,
   parseGroupPath,
+  memberPixPath,
   orderPath,
+  parseMemberPixPath,
+  parsePayPath,
+  payPath,
   parseNewExpensePath,
   parseOrderPath,
   parseTabClosePath,
@@ -106,6 +110,17 @@ describe('os endereços dos rachas', () => {
     expect(parsePaymentPath(`/rachas/${ID}/pagamentos/novo`)).toBeNull()
     expect(parseSettleHelpPath(settleHelpPath(ID))).toBe(ID)
     for (const path of [paymentsPath(ID), paymentPath(ID, PAYMENT), receivePath(ID, FROM, TO), settleHelpPath(ID), '/encerrados']) {
+      expect(redirectFor(named, path)).toBeNull()
+      expect(redirectFor(anonymous, path)).toBe('/entrar')
+    }
+  })
+
+  it('o Pix: pagar ou mostrar o Pix de uma dívida, a chave de quem não tem conta e a sua chave', () => {
+    const FROM = '0193f0b2-0000-7000-8000-00000000a002'
+    const TO = '0193f0b2-0000-7000-8000-00000000a001'
+    expect(parsePayPath(payPath(ID, FROM, TO))).toEqual({ id: ID, from: FROM, to: TO })
+    expect(parseMemberPixPath(memberPixPath(ID, FROM))).toEqual({ id: ID, memberId: FROM })
+    for (const path of [payPath(ID, FROM, TO), memberPixPath(ID, FROM), '/perfil/pix']) {
       expect(redirectFor(named, path)).toBeNull()
       expect(redirectFor(anonymous, path)).toBe('/entrar')
     }

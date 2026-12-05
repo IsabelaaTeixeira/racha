@@ -8,6 +8,7 @@ import { InviteScreen } from './screens/InviteScreen.tsx'
 import { PersonScreen, SettingsScreen } from './screens/PersonScreens.tsx'
 import { PaymentScreen, PaymentsScreen, ReceiveScreen, SettleHelpScreen } from './screens/SettlementScreens.tsx'
 import { OrderScreen } from './screens/TabScreens.tsx'
+import { MemberPixScreen, OwnPixScreen, PayScreen } from './screens/PixScreens.tsx'
 import { EmailSentScreen, EmailSignInScreen, LinkLandingScreen, SignInScreen } from './screens/SignInScreens.tsx'
 import {
   newGroupKind,
@@ -15,7 +16,9 @@ import {
   parseExpensePath,
   parseGroupPath,
   parseNewExpensePath,
+  parseMemberPixPath,
   parseOrderPath,
+  parsePayPath,
   parseInvitePath,
   parsePaymentPath,
   parsePaymentsPath,
@@ -28,6 +31,7 @@ import {
 } from './routes.ts'
 import { useSession } from './session/context.ts'
 import { pendingInvite } from './session/pendingInvite.ts'
+import { pendingPix } from './session/pendingPix.ts'
 import { forgetPendingLogin, pendingLoginEmail } from './session/pendingLogin.ts'
 import { SessionProvider } from './session/SessionProvider.tsx'
 import { useTheme } from './theme/useTheme.ts'
@@ -67,6 +71,16 @@ function Routes() {
     if (parseInvitePath(path) === null) navigate(`/c/${inviteToResume}`, { replace: true })
   }, [inviteToResume, target, session.status, path])
 
+  // Voltando do login que a troca da chave Pix pediu: de volta à tela da chave, uma vez, com o
+  // que a pessoa tinha digitado (a tela da chave apaga o que ficou guardado)
+  const [pixToResume] = useState(() => pendingPix() !== null)
+  const pixChecked = useRef(false)
+  useEffect(() => {
+    if (pixChecked.current || !pixToResume || target || session.status !== 'authenticated') return
+    pixChecked.current = true
+    if (path !== '/perfil/pix') navigate('/perfil/pix', { replace: true })
+  }, [pixToResume, target, session.status, path])
+
   if (session.status === 'loading' || target) return null
   if (session.status === 'unavailable') return <UnavailableScreen onRetry={retry} />
 
@@ -82,6 +96,10 @@ function Routes() {
   if (paymentsId) return <PaymentsScreen key={paymentsId} id={paymentsId} />
   const paymentRoute = parsePaymentPath(path)
   if (paymentRoute) return <PaymentScreen key={path} id={paymentRoute.id} paymentId={paymentRoute.paymentId} />
+  const payRoute = parsePayPath(path)
+  if (payRoute) return <PayScreen key={path} id={payRoute.id} from={payRoute.from} to={payRoute.to} />
+  const memberPixRoute = parseMemberPixPath(path)
+  if (memberPixRoute) return <MemberPixScreen key={path} id={memberPixRoute.id} memberId={memberPixRoute.memberId} />
   const orderRoute = parseOrderPath(path)
   if (orderRoute) return <OrderScreen key={path} id={orderRoute.id} orderId={orderRoute.orderId} />
   const tabCloseId = parseTabClosePath(path)
@@ -115,6 +133,8 @@ function Routes() {
       return <NameScreen />
     case '/perfil/instalar':
       return <InstallScreen />
+    case '/perfil/pix':
+      return <OwnPixScreen />
     default:
       return <HomeScreen />
   }

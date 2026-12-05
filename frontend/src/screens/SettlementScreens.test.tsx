@@ -108,7 +108,8 @@ describe('o Resumo do acerto', () => {
     const rows = within(screen.getByRole('heading', { name: 'Quem tá devendo' }).parentElement!).getAllByRole('listitem')
     expect(rows).toHaveLength(3)
     expect(rows[0]).toHaveTextContent('Você R$ 30,00devendopra Lia')
-    expect(rows[0]).toHaveTextContent('Lia marca como pago quando receber.')
+    // Na própria dívida, sem chave de quem recebe, a linha diz isso (M5)
+    expect(rows[0]).toHaveTextContent('Lia ainda não cadastrou a chave Pix.')
     expect(rows[1]).toHaveTextContent('Lia marca como pago quando receber.')
     // A Ana não tem conta: quem administra marca, e a regra fica nas perguntas da engrenagem
     expect(rows[2]).toHaveTextContent('Diego R$ 15,00devendopra Ana')

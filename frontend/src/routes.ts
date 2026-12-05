@@ -2,7 +2,7 @@ import type { GroupKind } from './api/groups.ts'
 import type { SessionState } from './session/context.ts'
 
 const SIGN_IN_PATHS = ['/entrar', '/entrar/email', '/entrar/email/enviado']
-const APP_PATHS = ['/', '/encerrados', '/perfil', '/perfil/nome', '/perfil/instalar']
+const APP_PATHS = ['/', '/encerrados', '/perfil', '/perfil/nome', '/perfil/instalar', '/perfil/pix']
 
 // Um racha novo: /novo/rapido ou /novo/fixo
 const NEW_GROUP_PATHS: Record<string, GroupKind> = { '/novo/rapido': 'quick', '/novo/fixo': 'ongoing' }
@@ -115,6 +115,30 @@ export function tabClosePath(id: string): string {
   return `/rachas/${id}/comanda/fechar`
 }
 
+// O Pix de uma dívida, de quem paga para quem recebe: pagar, ou mostrar o seu Pix
+// (/rachas/<id>/pix/<de>/<para>), e a chave Pix de quem não tem conta
+// (/rachas/<id>/pessoas/<pessoa>/pix)
+const PAY_PATH = new RegExp(`^/rachas/(${UUID})/pix/(${UUID})/(${UUID})$`)
+const MEMBER_PIX_PATH = new RegExp(`^/rachas/(${UUID})/pessoas/(${UUID})/pix$`)
+
+export function parsePayPath(path: string): { id: string; from: string; to: string } | null {
+  const match = PAY_PATH.exec(path)
+  return match ? { id: match[1], from: match[2], to: match[3] } : null
+}
+
+export function parseMemberPixPath(path: string): { id: string; memberId: string } | null {
+  const match = MEMBER_PIX_PATH.exec(path)
+  return match ? { id: match[1], memberId: match[2] } : null
+}
+
+export function payPath(id: string, from: string, to: string): string {
+  return `/rachas/${id}/pix/${from}/${to}`
+}
+
+export function memberPixPath(id: string, memberId: string): string {
+  return `/rachas/${id}/pessoas/${memberId}/pix`
+}
+
 // As contas de um racha: a conta nova (/rachas/<id>/contas/nova), uma conta
 // (/rachas/<id>/contas/<conta>) e a edição (/rachas/<id>/contas/<conta>/editar)
 const NEW_EXPENSE_PATH = new RegExp(`^/rachas/(${UUID})/contas/nova$`)
@@ -156,6 +180,8 @@ function isAppPath(path: string): boolean {
     parsePaymentPath(path) !== null ||
     parseReceivePath(path) !== null ||
     parseOrderPath(path) !== null ||
+    parsePayPath(path) !== null ||
+    parseMemberPixPath(path) !== null ||
     parseTabClosePath(path) !== null ||
     parseNewExpensePath(path) !== null ||
     parseExpensePath(path) !== null
