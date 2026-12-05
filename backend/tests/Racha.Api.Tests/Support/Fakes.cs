@@ -1,6 +1,9 @@
 using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Json;
 using Microsoft.AspNetCore.WebUtilities;
 using Racha.Api.Accounts;
+using Racha.Api.Email;
 
 namespace Racha.Api.Tests.Support;
 
@@ -66,15 +69,48 @@ public sealed class CapturingLoggerProvider : ILoggerProvider
 }
 
 /// <summary>Guarda os e-mails de aviso em vez de mandar.</summary>
-public sealed class CapturingNoticeEmailSender : Racha.Api.Pix.INoticeEmailSender
+public sealed class CapturingNoticeEmailSender : INoticeEmailSender
 {
-    private readonly ConcurrentQueue<Racha.Api.Pix.NoticeEmail> _sent = new();
+    private readonly ConcurrentQueue<NoticeEmail> _sent = new();
 
-    public IReadOnlyCollection<Racha.Api.Pix.NoticeEmail> Sent => _sent;
+    public IReadOnlyCollection<NoticeEmail> Sent => _sent;
 
-    public Task SendAsync(Racha.Api.Pix.NoticeEmail email, CancellationToken cancellationToken)
+    public Task SendAsync(NoticeEmail email, CancellationToken cancellationToken)
     {
         _sent.Enqueue(email);
         return Task.CompletedTask;
     }
+}
+
+/// <summary>
+/// Faz o papel da API do Resend: guarda cada pedido e devolve a resposta combinada. Ela entra
+/// no lugar da conexão de verdade em todos os testes, então nenhum teste fala com a internet.
+/// </summary>
+public sealed class FakeResend : HttpMessageHandler
+{
+    private readonly ConcurrentQueue<SentRequest> _requests = new();
+
+    public IReadOnlyCollection<SentRequest> Requests => _requests;
+
+    /// <summary>A resposta do Resend; por padrão, e-mail aceito.</summary>
+    public Func<HttpResponseMessage> Respond { get; set; } = () => Reply(HttpStatusCode.OK, new { id = "49a3999c-0ce1-4ea6-ab68-afcd6dc2e794" });
+
+    /// <summary>Em vez de responder, a conexão falha com este erro.</summary>
+    public Exception? Failure { get; set; }
+
+    /// <summary>Um erro como o Resend devolve, por exemplo 429 com "daily_quota_exceeded".</summary>
+    public void RespondWithError(HttpStatusCode status, string name) =>
+        Respond = () => Reply(status, new { statusCode = (int)status, name, message = "erro de teste para quem@exemplo.com" });
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
+        _requests.Enqueue(new SentRequest(request.Method, request.RequestUri, request.Headers.Authorization?.ToString(), request.Headers.UserAgent.ToString(), body));
+        return Failure is null ? Respond() : throw Failure;
+    }
+
+    private static HttpResponseMessage Reply(HttpStatusCode status, object body) =>
+        new(status) { Content = JsonContent.Create(body) };
+
+    public sealed record SentRequest(HttpMethod Method, Uri? Uri, string? Authorization, string UserAgent, string Body);
 }

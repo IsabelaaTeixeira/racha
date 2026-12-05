@@ -1,4 +1,5 @@
 using System.Globalization;
+using Racha.Api.Email;
 
 namespace Racha.Api.Accounts;
 
@@ -29,21 +30,29 @@ public sealed record LoginEmail(string Recipient, Uri Link, string Code, TimeSpa
 /// <summary>Quem manda o e-mail de login.</summary>
 public interface ILoginEmailSender
 {
-    /// <exception cref="EmailUnavailableException">Quando não há como mandar e-mail.</exception>
+    /// <exception cref="EmailUnavailableException">Quando o e-mail não sai.</exception>
     Task SendAsync(LoginEmail email, CancellationToken cancellationToken);
 }
 
-/// <summary>Não há serviço de e-mail configurado.</summary>
+/// <summary>O e-mail não saiu; o motivo decide o que a pessoa lê.</summary>
 public sealed class EmailUnavailableException : Exception
 {
     public EmailUnavailableException()
-        : base("O envio de e-mail não está configurado.") { }
+        : this(EmailFailure.Off) { }
+
+    public EmailUnavailableException(EmailFailure reason)
+        : base("O e-mail não saiu.")
+    {
+        Reason = reason;
+    }
 
     public EmailUnavailableException(string message)
         : base(message) { }
 
     public EmailUnavailableException(string message, Exception inner)
         : base(message, inner) { }
+
+    public EmailFailure Reason { get; } = EmailFailure.Off;
 }
 
 /// <summary>
@@ -64,11 +73,11 @@ public sealed partial class DevelopmentLoginEmailSender(ILogger<DevelopmentLogin
 }
 
 /// <summary>
-/// Em produção, até o serviço de e-mail ser escolhido (na publicação): pedir um link
+/// Com o envio de e-mail desligado (Email__Enabled=false, como no stack local): pedir um link
 /// responde que o envio está indisponível, sem escrever o link nem o código em lugar nenhum.
 /// </summary>
 public sealed class UnavailableLoginEmailSender : ILoginEmailSender
 {
     public Task SendAsync(LoginEmail email, CancellationToken cancellationToken) =>
-        throw new EmailUnavailableException();
+        throw new EmailUnavailableException(EmailFailure.Off);
 }

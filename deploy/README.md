@@ -63,6 +63,17 @@ As imagens do GHCR nascem privadas. Escolha uma das opções:
 - Torne os pacotes `racha-api` e `racha-web` públicos (*GitHub → Packages → Package settings*). Para um projeto de código aberto, é o mais simples.
 - Ou, no servidor, como `deploy`: `docker login ghcr.io` com um token que tenha só a permissão `read:packages`.
 
+## 6. E-mail (Resend)
+
+O link de login e os avisos (como "Sua chave Pix mudou") saem pelo [Resend](https://resend.com), no plano grátis: 3.000 e-mails por mês, no máximo 100 por dia. Sem a chave, a API não sobe em produção.
+
+1. No Resend, adicione o domínio em *Domains* e crie no seu provedor de DNS os registros que ele mostrar: o DKIM (`TXT` em `resend._domainkey`) e o SPF e o `MX` do subdomínio `send`, que recebe as devoluções. Espere o domínio aparecer como verificado.
+2. Crie também o registro DMARC, um `TXT` em `_dmarc`, com `v=DMARC1; p=quarantine`. Como só o Resend manda e-mail pelo domínio, assinado com o DKIM dele, um e-mail que se passe pelo Racha vai para o spam.
+3. Em *API Keys*, crie uma chave com a permissão *Sending access*, restrita ao domínio. Ela só aparece uma vez: guarde-a no gerenciador de senhas e em `RESEND_KEY`, no `.env` do servidor.
+4. Os e-mails saem como `Racha <avisos@SEU_DOMINIO>`, e as respostas vão para `contato@SEU_DOMINIO`. Para recebê-las, encaminhe esse endereço para a sua caixa de e-mail (na Cloudflare, *Email Routing*, que é grátis).
+
+Quando os 100 e-mails do dia acabam, pedir o link responde "Não deu para mandar o link agora. Tente de novo depois das 21h ou entre com o Google." A cota volta à meia-noite UTC, 21h em Brasília. Uma chave recusada, a cota do mês esgotada ou um domínio fora do ar aparecem como erro no log da API (`docker compose logs api`), sem o endereço de ninguém.
+
 ## Voltar para uma versão anterior
 
 Cada imagem é marcada com o hash do commit. No servidor:

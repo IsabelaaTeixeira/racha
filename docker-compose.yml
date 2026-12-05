@@ -39,14 +39,17 @@ services:
     profiles: [stack]
     build: ./backend
     environment:
-      # Sem ASPNETCORE_ENVIRONMENT, a API roda como em produção (documentação desligada e,
-      # até o serviço de e-mail ser escolhido, sem envio do link de login)
+      # Sem ASPNETCORE_ENVIRONMENT, a API roda como em produção (documentação desligada e
+      # chaves obrigatórias)
       ConnectionStrings__Racha: Host=db;Port=5432;Database=racha;Username=racha;Password=racha
       Accounts__PublicUrl: http://localhost:8080
       # Chave dos links de convite, só para este stack local (em produção ela vem do .env)
       Groups__InviteKey: chave-so-do-stack-local-nunca-use-em-producao
       # 32 bytes zerados, em base64: falsa de propósito, só do stack local
       Pix__EncryptionKey: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      # O stack local não manda e-mail para fora: pedir o link de login responde que o envio
+      # está indisponível (entre com o Google ou use o modo de desenvolvimento)
+      Email__Enabled: "false"
     depends_on:
       migrate:
         condition: service_completed_successfully

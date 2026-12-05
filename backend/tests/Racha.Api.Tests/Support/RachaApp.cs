@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Racha.Api.Accounts;
-using Racha.Api.Pix;
+using Racha.Api.Email;
 using Racha.Api.Security;
 
 namespace Racha.Api.Tests.Support;
@@ -34,6 +34,9 @@ public sealed class RachaApp(
 
     public CapturingLoggerProvider Logs { get; } = new();
 
+    /// <summary>A API do Resend de mentira, sempre no lugar da de verdade.</summary>
+    public FakeResend Resend { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(environment);
@@ -50,6 +53,12 @@ public sealed class RachaApp(
                 ["Accounts:InviteRequestsPerIp"] = "1000",
                 ["Groups:InviteKey"] = TestKeys.Invite,
                 ["Pix:EncryptionKey"] = TestKeys.Pix,
+                // Fora do desenvolvimento a API não sobe sem a chave do Resend. No desenvolvimento
+                // ela fica vazia, mesmo se os segredos do usuário tiverem uma de verdade, para o
+                // link ir para o terminal como sempre
+                ["Email:ResendApiKey"] = environment == "Development" ? "" : TestKeys.Resend,
+                ["Email:From"] = "Racha <avisos@racha.teste>",
+                ["Email:ReplyTo"] = "contato@racha.teste",
                 // O Google fica desligado, a não ser nos testes dele: na máquina de quem desenvolve,
                 // os segredos do usuário (com o cliente de verdade) também valem nos testes
                 ["Authentication:Google:ClientId"] = google ? "cliente-de-teste.apps.googleusercontent.com" : "",
@@ -66,6 +75,7 @@ public sealed class RachaApp(
         {
             services.AddSingleton<TimeProvider>(Time);
             services.AddSingleton<INoticeEmailSender>(Notices);
+            services.AddHttpClient(ResendClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Resend);
             // O endereço de login do Google fica fixo: os testes não buscam nada na internet
             services.PostConfigure<OpenIdConnectOptions>(GoogleLogin.SchemeName, options =>
             {
@@ -120,6 +130,9 @@ public static class TestKeys
 
     // 32 bytes em base64, só dos testes
     public const string Pix = "dGVzdGVzLWRvLXJhY2hhLWNoYXZlLXBpeC0zMi1ieXQ=";
+
+    // Com cara de chave do Resend, mas falsa
+    public const string Resend = "re_chave_falsa_dos_testes_123";
 }
 
 public static class Routes

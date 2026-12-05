@@ -101,9 +101,10 @@ public sealed class SecurityTests(TestDatabase database) : IClassFixture<TestDat
     }
 
     [Fact]
-    public async Task Em_producao_sem_servico_de_e_mail_o_pedido_responde_503_e_nem_o_link_nem_o_codigo_vao_para_o_log()
+    public async Task Com_o_envio_de_e_mail_desligado_o_pedido_responde_503_e_nem_o_link_nem_o_codigo_vao_para_o_log()
     {
-        await using var app = new RachaApp(database, environment: "Production", captureEmails: false);
+        await using var app = new RachaApp(
+            database, environment: "Production", settings: new Dictionary<string, string?> { ["Email:Enabled"] = "false" }, captureEmails: false);
         using var client = app.CreateApiClient(https: true);
         var cancellationToken = TestContext.Current.CancellationToken;
 
