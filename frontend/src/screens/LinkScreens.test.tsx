@@ -1,0 +1,182 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../App.tsx'
+import { BAR, BAR_HISTORY, EMPTY_SETTLEMENT, LIA, mockApi } from '../test/api-mock.ts'
+import { axeViolations } from '../test/axe.ts'
+
+const YOU = BAR.you
+const ANA = BAR.members[1].id
+const DIEGO = BAR.members[2].id
+const GROUP = `/api/groups/${BAR.id}`
+const TOKEN = 'codigo-do-link-1234567'
+const LINK = { url: `https://racha.teste/r/${TOKEN}`, enabled: true, expiresAt: null, expired: false, canChange: true, canRenew: false }
+const PAYLOAD = '00020126360014BR.GOV.BCB.PIX0114+5511987654321520400005303986540530.005802BR5903LIA6006BRASIL62070503***6304ABCD'
+
+const PEOPLE = BAR.members.map((m) => ({ id: m.id, name: m.name }))
+
+// O Bar do Zé visto pelo link: a Ana deve R$ 30,00 à Lia, e o Diego já pagou R$ 20,00
+const VIEW = {
+  name: 'Bar do Zé',
+  kind: 'quick',
+  status: 'open',
+  expiresAt: null,
+  pending: 3000,
+  people: PEOPLE,
+  debts: [{ from: ANA, to: YOU, amount: 3000, receiverHasPix: true }],
+  payments: [{ from: DIEGO, to: YOU, amount: 2000 }],
+  tab: null,
+}
+
+const ANONYMOUS = { 'GET /api/me': { status: 401 } }
+
+function settingsRoutes(link: unknown) {
+  return {
+    'GET /api/me': { status: 200, body: LIA },
+    [`GET ${GROUP}`]: { status: 200, body: BAR },
+    [`GET ${GROUP}/history`]: { status: 200, body: BAR_HISTORY },
+    [`GET ${GROUP}/settlement`]: { status: 200, body: EMPTY_SETTLEMENT },
+    [`GET ${GROUP}/link`]: { status: 200, body: link },
+  }
+}
+
+function start(path: string) {
+  window.history.replaceState(null, '', path)
+  return render(<App />)
+}
+
+beforeEach(() => {
+  window.localStorage.clear()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('o link de consulta na engrenagem', () => {
+  it('quem administra liga, desliga e copia o link, e vê como quem recebe o link', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn(async () => undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    const api = mockApi({ ...settingsRoutes(LINK), [`PATCH ${GROUP}/link`]: { status: 204 }, ...{ [`GET /api/links/${TOKEN}`]: { status: 200, body: VIEW } } })
+    start(`/rachas/${BAR.id}/configuracoes`)
+
+    const toggle = await screen.findByRole('switch', { name: 'Link de consulta' })
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText('Vale até 7 dias depois de o racha encerrar.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Copiar link' }))
+    expect(writeText).toHaveBeenCalledWith(LINK.url)
+    expect(screen.getByRole('button', { name: 'Link copiado!' })).toBeInTheDocument()
+
+    await user.click(toggle)
+    expect(await screen.findByText('Desligado: ninguém consegue abrir.')).toBeInTheDocument()
+    expect(api.calls.find((c) => c.method === 'PATCH')!.body).toEqual({ enabled: false })
+    await user.click(toggle)
+    await user.click(await screen.findByRole('button', { name: 'Ver como quem recebe o link' }))
+    expect(window.location.pathname).toBe(`/r/${TOKEN}`)
+  })
+
+  it('para quem não administra, a chave fica travada; no fixo, quem administra renova', async () => {
+    const user = userEvent.setup()
+    mockApi(settingsRoutes({ ...LINK, canChange: false }))
+    const { unmount } = start(`/rachas/${BAR.id}/configuracoes`)
+    expect(await screen.findByRole('switch', { name: 'Link de consulta' })).toBeDisabled()
+    expect(screen.getAllByText('Só quem administra o racha muda isso.').length).toBeGreaterThan(0)
+    unmount()
+
+    const expiresAt = new Date(2027, 0, 4, 12).toISOString()
+    const api = mockApi({
+      ...settingsRoutes({ ...LINK, expiresAt: new Date(2026, 11, 1, 12).toISOString(), expired: true, canRenew: true }),
+      [`POST ${GROUP}/link/renew`]: { status: 200, body: { ...LINK, expiresAt, canRenew: true } },
+    })
+    start(`/rachas/${BAR.id}/configuracoes`)
+    expect(await screen.findByText('Venceu em 01/12.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Renovar o link por mais 30 dias' }))
+    expect(await screen.findByText('Vale até 04/01.')).toBeInTheDocument()
+    expect(api.calls.some((c) => c.method === 'POST' && c.path.endsWith('/link/renew'))).toBe(true)
+  })
+})
+
+describe('a página do link, sem login', () => {
+  it('mostra quem deve quanto e, depois do "Quem é você?", o Pix com o valor certo; o aparelho lembra', async () => {
+    const user = userEvent.setup()
+    const api = mockApi({
+      ...ANONYMOUS,
+      [`GET /api/links/${TOKEN}`]: { status: 200, body: VIEW },
+      [`GET /api/links/${TOKEN}/pix/${ANA}`]: { status: 200, body: [{ to: YOU, amount: 3000, type: 'phone', masked: 'Celular · (11) •••••-4321', payload: PAYLOAD }] },
+    })
+    const { unmount } = start(`/r/${TOKEN}`)
+
+    expect(await screen.findByRole('heading', { name: 'Bar do Zé' })).toBeInTheDocument()
+    expect(screen.getByText('Falta acertar R$ 30,00.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Quem deve quanto' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Já pagaram' })).toBeInTheDocument()
+    // Antes de escolher, nenhum Pix é buscado
+    expect(api.calls.some((c) => c.path.includes('/pix/'))).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Ana' }))
+
+    expect(await screen.findByRole('img', { name: 'QR code do Pix de R$ 30,00 pra Lia' })).toBeInTheDocument()
+    expect(screen.getByText('Ana', { selector: 'strong' })).toBeInTheDocument()
+    expect(screen.getByText(PAYLOAD)).toBeInTheDocument()
+    expect(screen.getByText('Depois do pagamento, Lia marca como pago no app.')).toBeInTheDocument()
+    unmount()
+
+    // Abrindo de novo, o aparelho lembra quem é
+    start(`/r/${TOKEN}`)
+    expect(await screen.findByRole('img', { name: /QR code do Pix/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Não é você? Trocar' }))
+    expect(screen.getByRole('group', { name: 'Quem é você?' })).toBeInTheDocument()
+  })
+
+  it('sem a chave de quem recebe, avisa para combinar; quem não deve nada vê isso', async () => {
+    const user = userEvent.setup()
+    mockApi({
+      ...ANONYMOUS,
+      [`GET /api/links/${TOKEN}`]: { status: 200, body: VIEW },
+      [`GET /api/links/${TOKEN}/pix/${ANA}`]: { status: 200, body: [] },
+      [`GET /api/links/${TOKEN}/pix/${DIEGO}`]: { status: 200, body: [] },
+    })
+    start(`/r/${TOKEN}`)
+    await user.click(await screen.findByRole('button', { name: 'Ana' }))
+    expect(await screen.findByText('Lia ainda não cadastrou a chave Pix. Combine o pagamento direto.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Não é você? Trocar' }))
+    await user.click(screen.getByRole('button', { name: 'Diego' }))
+    expect(await screen.findByText('Você não deve nada aqui.')).toBeInTheDocument()
+  })
+
+  it('com a comanda aberta e nada fechado, mostra os pedidos e diz que a conta ainda não fechou', async () => {
+    mockApi({
+      ...ANONYMOUS,
+      [`GET /api/links/${TOKEN}`]: {
+        status: 200,
+        body: { ...VIEW, pending: 0, debts: [], payments: [], tab: { orders: [{ description: 'Balde', amount: 4500, consumers: [ANA, DIEGO] }], total: 4500, openedById: YOU } },
+      },
+    })
+    start(`/r/${TOKEN}`)
+    expect(await screen.findByText('Comanda aberta por Lia.')).toBeInTheDocument()
+    expect(screen.getByText('Ana, Diego')).toBeInTheDocument()
+    expect(screen.getByText('A conta ainda não fechou. Quando fecharem, aparece aqui quanto cada um deve, com o Pix.')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Quem é você?' })).not.toBeInTheDocument()
+  })
+
+  it('um link desligado ou vencido avisa', async () => {
+    mockApi({ ...ANONYMOUS, [`GET /api/links/${TOKEN}`]: { status: 404, body: { error: 'Esse link não vale mais. Peça um link novo para alguém do racha.' } } })
+    start(`/r/${TOKEN}`)
+    expect(await screen.findByRole('heading', { name: 'Esse link não vale mais' })).toBeInTheDocument()
+    expect(screen.getByText('Esse link não vale mais. Peça um link novo para alguém do racha.')).toBeInTheDocument()
+  })
+})
+
+describe('acessibilidade do link de consulta', () => {
+  it.each([
+    ['a página do link', `/r/${TOKEN}`, { ...ANONYMOUS, [`GET /api/links/${TOKEN}`]: { status: 200, body: VIEW } }],
+    ['a engrenagem com o link', `/rachas/${BAR.id}/configuracoes`, settingsRoutes(LINK)],
+  ])('%s não tem violações da WCAG 2.2 AA', async (_, path, routes) => {
+    mockApi(routes)
+    const { container } = start(path)
+    await waitFor(() => expect(container.querySelector('h1')).not.toBeNull())
+    await screen.findAllByText(/Bar do Zé|Link de consulta/)
+    expect(await axeViolations(container)).toEqual([])
+  })
+})

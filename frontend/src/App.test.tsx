@@ -304,9 +304,11 @@ describe('app instalável', () => {
   })
 
   it('depois de instalado, o perfil não oferece instalar de novo', async () => {
-    mockApi({ 'GET /api/me': { status: 200, body: LIA } })
+    mockApi({ 'GET /api/me': { status: 200, body: LIA }, 'GET /api/me/pix': { status: 204 } })
     start('/perfil')
     expect(await screen.findByRole('button', { name: 'Instalar o app' })).toBeInTheDocument()
+    // O cartão da chave Pix carrega depois: espera a tela assentar antes de instalar
+    await screen.findByRole('button', { name: 'Cadastrar a sua chave Pix' })
     act(() => {
       window.dispatchEvent(new Event('appinstalled'))
     })

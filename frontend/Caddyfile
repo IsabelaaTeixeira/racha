@@ -40,6 +40,10 @@
 		# Fica só nas páginas: as respostas da API são JSON, que o navegador não executa.
 		header Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
+		# O link de consulta (/r/código) não deve aparecer em buscadores, mesmo que alguém o publique
+		@view path /r/*
+		header @view X-Robots-Tag "noindex, nofollow"
+
 		# O manifesto do app instalável: o Caddy não conhece a extensão .webmanifest.
 		# O sw.js (service worker) cai no Cache-Control acima: o navegador sempre confere se
 		# ele mudou, e é assim que o app instalado descobre uma versão nova.

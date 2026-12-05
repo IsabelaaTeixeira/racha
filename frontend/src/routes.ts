@@ -168,6 +168,13 @@ export function parseInvitePath(path: string): string | null {
   return INVITE_PATH.exec(path)?.[1] ?? null
 }
 
+// O link de consulta: /r/<código do link>, que abre sem login
+const VIEW_PATH = /^\/r\/([A-Za-z0-9_-]{22})$/
+
+export function parseViewPath(path: string): string | null {
+  return VIEW_PATH.exec(path)?.[1] ?? null
+}
+
 function isAppPath(path: string): boolean {
   return (
     APP_PATHS.includes(path) ||
@@ -195,7 +202,7 @@ function isAppPath(path: string): boolean {
 //   disse o nome: a pessoa escolhe ou digita o nome dela no próprio convite).
 export function redirectFor(session: SessionState, path: string): string | null {
   if (session.status === 'loading' || session.status === 'unavailable' || path === '/entrar/link') return null
-  if (parseInvitePath(path) !== null) return null
+  if (parseInvitePath(path) !== null || parseViewPath(path) !== null) return null
   if (session.status === 'anonymous') return SIGN_IN_PATHS.includes(path) ? null : '/entrar'
   if (SIGN_IN_PATHS.includes(path) || !isAppPath(path)) return '/'
   if (!session.user.name && path !== '/perfil/nome') return '/perfil/nome'
