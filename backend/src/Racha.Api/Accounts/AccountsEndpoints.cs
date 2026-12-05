@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Racha.Api.Data;
+using Racha.Api.Email;
 using Racha.Api.Security;
 
 namespace Racha.Api.Accounts;
@@ -19,9 +20,6 @@ public static class AccountsEndpoints
 
     private const string TooManyLinks =
         "Você já pediu vários links. Espere uns minutos e tente de novo.";
-
-    private const string EmailUnavailable =
-        "O envio de e-mail ainda não está disponível.";
 
     private const string InvalidLink =
         "Esse link não vale mais: ele expira em 15 minutos e só funciona uma vez. Peça um novo.";
@@ -54,7 +52,7 @@ public static class AccountsEndpoints
     }
 
     private static async Task<Results<NoContent, JsonHttpResult<ErrorResponse>>> RequestLinkAsync(
-        LinkRequest request, LoginLinkService links, CancellationToken cancellationToken)
+        LinkRequest request, LoginLinkService links, IOptions<GoogleOptions> google, CancellationToken cancellationToken)
     {
         var email = LoginLinkService.NormalizeEmail(request.Email);
         if (email is null)
@@ -68,10 +66,29 @@ public static class AccountsEndpoints
                 ? TypedResults.NoContent()
                 : Error(StatusCodes.Status429TooManyRequests, TooManyLinks);
         }
-        catch (EmailUnavailableException)
+        catch (EmailUnavailableException unavailable)
         {
-            return Error(StatusCodes.Status503ServiceUnavailable, EmailUnavailable);
+            return Error(StatusCodes.Status503ServiceUnavailable, EmailFailureMessage(unavailable.Reason, google.Value.IsConfigured));
         }
+    }
+
+    /// <summary>
+    /// O que a pessoa lê quando o link não sai (decisão de 05/12/2026). A cota do dia do Resend
+    /// volta à meia-noite UTC, 21h em Brasília; o Google, quando existe, é a saída na hora.
+    /// </summary>
+    internal static string EmailFailureMessage(EmailFailure reason, bool google)
+    {
+        if (reason == EmailFailure.Off)
+        {
+            return google ? "O envio de e-mail não está disponível. Entre com o Google." : "O envio de e-mail não está disponível.";
+        }
+        var message = reason switch
+        {
+            EmailFailure.DailyLimit => "Não deu para mandar o link agora. Tente de novo depois das 21h",
+            EmailFailure.MonthlyLimit => "Não deu para mandar o link agora. Tente de novo mais tarde",
+            _ => "Não deu para mandar o link agora. Tente de novo daqui a pouco",
+        };
+        return google ? $"{message} ou entre com o Google." : $"{message}.";
     }
 
     private static async Task<Results<Ok<LoginResponse>, JsonHttpResult<ErrorResponse>>> VerifyLinkAsync(

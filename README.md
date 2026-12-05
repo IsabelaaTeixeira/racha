@@ -35,7 +35,7 @@ Rode `make` sem argumentos para ver todos os comandos.
 
 ### Entrar no app em desenvolvimento
 
-- **Link e código no e-mail:** o serviço de e-mail ainda não foi escolhido. Em desenvolvimento, o link de login e o código de 6 dígitos aparecem no terminal da API (`make api`). Fora do desenvolvimento, o pedido responde que o envio está indisponível, e nem o link nem o código vão para o log.
+- **Link e código no e-mail:** em produção, os e-mails saem pelo [Resend](https://resend.com) (configuração em [deploy/README.md](deploy/README.md)). Em desenvolvimento, sem a chave do Resend, o link de login e o código de 6 dígitos aparecem no terminal da API (`make api`), e nem o link nem o código vão para o log fora dele. O `make stack` não manda e-mail para fora: lá, pedir o link responde que o envio está indisponível.
 - **Google (opcional):** crie no Google Cloud um cliente OAuth do tipo "Aplicativo da Web", com a origem `http://localhost:5173` e o URI de redirecionamento `http://localhost:5173/api/auth/google/callback`. Guarde as chaves nos segredos do usuário do .NET, fora do repositório (comece a linha com um espaço para o segredo não ficar no histórico do terminal):
 
   ```bash

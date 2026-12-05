@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using Racha.Api.Accounts;
 using Racha.Api.Data;
+using Racha.Api.Email;
 using Racha.Api.Expenses;
 using Racha.Api.Groups;
 using Racha.Api.Health;
@@ -55,6 +56,7 @@ builder.Services.AddDbContext<RachaDbContext>((services, options) =>
 builder.Services.AddAccounts(builder.Configuration, builder.Environment);
 builder.Services.AddGroups(builder.Environment);
 builder.Services.AddPix(builder.Environment);
+builder.Services.AddEmail(builder.Environment);
 
 builder.Services.AddOpenApi(openApi => openApi.AddDocumentTransformer((document, _, _) =>
 {

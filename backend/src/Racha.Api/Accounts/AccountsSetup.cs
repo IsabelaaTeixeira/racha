@@ -23,17 +23,6 @@ public static class AccountsSetup
         services.AddScoped<LoginLinkService>();
         services.AddSingleton<LoginCodes>();
 
-        // O link no terminal existe só no desenvolvimento. Em produção, até o serviço de e-mail
-        // ser escolhido, pedir um link responde que o envio está indisponível.
-        if (environment.IsDevelopment())
-        {
-            services.AddSingleton<ILoginEmailSender, DevelopmentLoginEmailSender>();
-        }
-        else
-        {
-            services.AddSingleton<ILoginEmailSender, UnavailableLoginEmailSender>();
-        }
-
         services.AddAuthentication(SessionAuthenticationHandler.SchemeName)
             .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(SessionAuthenticationHandler.SchemeName, null)
             .AddGoogleLogin(configuration, environment);

@@ -29,6 +29,8 @@ internal static class TestEnvironment
                         ["Accounts:PublicUrl"] = "https://racha.teste",
                         ["Groups:InviteKey"] = Support.TestKeys.Invite,
                         ["Pix:EncryptionKey"] = Support.TestKeys.Pix,
+                        ["Email:ResendApiKey"] = Support.TestKeys.Resend,
+                        ["Email:From"] = "Racha <avisos@racha.teste>",
                         ["Authentication:Google:ClientId"] = "",
                         ["Authentication:Google:ClientSecret"] = "",
                     }));

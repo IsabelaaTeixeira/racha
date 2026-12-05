@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Racha.Api.Accounts;
 using Racha.Api.Data;
+using Racha.Api.Email;
 using Racha.Api.Groups;
 
 namespace Racha.Api.Pix;
