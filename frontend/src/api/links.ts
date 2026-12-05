@@ -12,3 +12,26 @@ export const linksApi = {
   setEnabled: (id: string, enabled: boolean) => api<void>(base(id), { method: 'PATCH', body: { enabled } }),
   renew: (id: string) => api<GroupLink>(`${base(id)}/renew`, { method: 'POST' }),
 }
+
+// O que o link mostra, sem login (os valores em centavos)
+export type LinkView = {
+  name: string
+  kind: 'quick' | 'ongoing'
+  status: 'open' | 'settled' | 'closedWithPending'
+  expiresAt: string | null
+  pending: number
+  people: { id: string; name: string }[]
+  debts: { from: string; to: string; amount: number; receiverHasPix: boolean }[]
+  payments: { from: string; to: string; amount: number }[]
+  tab: { orders: { description: string | null; amount: number; consumers: string[] }[]; total: number; openedById: string | null } | null
+}
+
+// O Pix das dívidas de uma pessoa (o "Quem é você?")
+export type LinkPix = { to: string; amount: number; type: string; masked: string; payload: string }
+
+const open = (token: string) => `/api/links/${encodeURIComponent(token)}`
+
+export const viewApi = {
+  get: (token: string) => api<LinkView>(open(token)),
+  pix: (token: string, memberId: string) => api<LinkPix[]>(`${open(token)}/pix/${encodeURIComponent(memberId)}`),
+}

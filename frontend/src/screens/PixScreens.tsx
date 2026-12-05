@@ -57,7 +57,7 @@ function ZapLink({ text, children }: { text: string; children: ReactNode }) {
 }
 
 // O copia e cola, com o botão de copiar
-function CopyPaste({ payload }: { payload: string }) {
+export function CopyPaste({ payload }: { payload: string }) {
   const [copied, setCopied] = useState(false)
   const [failed, setFailed] = useState(false)
 

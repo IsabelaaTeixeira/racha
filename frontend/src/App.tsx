@@ -9,6 +9,7 @@ import { PersonScreen, SettingsScreen } from './screens/PersonScreens.tsx'
 import { PaymentScreen, PaymentsScreen, ReceiveScreen, SettleHelpScreen } from './screens/SettlementScreens.tsx'
 import { OrderScreen } from './screens/TabScreens.tsx'
 import { MemberPixScreen, OwnPixScreen, PayScreen } from './screens/PixScreens.tsx'
+import { ViewScreen } from './screens/LinkScreens.tsx'
 import { EmailSentScreen, EmailSignInScreen, LinkLandingScreen, SignInScreen } from './screens/SignInScreens.tsx'
 import {
   newGroupKind,
@@ -27,6 +28,7 @@ import {
   parseSettingsPath,
   parseSettleHelpPath,
   parseTabClosePath,
+  parseViewPath,
   redirectFor,
 } from './routes.ts'
 import { useSession } from './session/context.ts'
@@ -86,6 +88,8 @@ function Routes() {
 
   const inviteToken = parseInvitePath(path)
   if (inviteToken) return <InviteScreen key={inviteToken} token={inviteToken} />
+  const viewToken = parseViewPath(path)
+  if (viewToken) return <ViewScreen key={viewToken} token={viewToken} />
   const personRoute = parsePersonPath(path)
   if (personRoute) return <PersonScreen key={path} id={personRoute.id} memberId={personRoute.memberId} />
   const settingsId = parseSettingsPath(path)

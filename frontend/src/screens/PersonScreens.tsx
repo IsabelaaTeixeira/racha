@@ -23,6 +23,7 @@ import { useSettlement } from '../groups/useSettlement.ts'
 import { formatMoney } from '../money.ts'
 import { navigate } from '../router/router.ts'
 import { groupPath, settleHelpPath } from '../routes.ts'
+import { LinkCard } from './LinkScreens.tsx'
 import { MemberPixCard } from './PixScreens.tsx'
 import { BackHeader, Screen } from './Screen.tsx'
 
@@ -286,8 +287,8 @@ function OwnAdminRole({ group, member, onChanged }: { group: Group; member: Memb
 }
 
 // A engrenagem do racha: a simplificação das dívidas (com as perguntas do acerto), encerrar o
-// Racha rápido com pendência, sair e apagar. O link de consulta (M5) e os lembretes (M6) entram
-// nos marcos deles, sem botão sem destino.
+// Racha rápido com pendência, sair e apagar, e o link de consulta (M5). Os lembretes (M6) entram
+// no marco deles, sem botão sem destino.
 export function SettingsScreen({ id }: { id: string }) {
   const { group, error } = useGroup(id)
   const { settlement, error: settlementError, reload } = useSettlement(id)
@@ -333,6 +334,7 @@ export function SettingsScreen({ id }: { id: string }) {
     <Screen header={<BackHeader title={current.name} backTo={groupPath(current.id)} />}>
       <Heading>Configurações</Heading>
       <SimplifyCard id={current.id} settlement={settlement} onChanged={reload} />
+      <LinkCard id={current.id} />
       {settlement.canClose &&
         (confirmingClose ? (
           <ConfirmBox>

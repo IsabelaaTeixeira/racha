@@ -11,6 +11,7 @@ import {
   orderPath,
   parseMemberPixPath,
   parsePayPath,
+  parseViewPath,
   payPath,
   parseNewExpensePath,
   parseOrderPath,
@@ -113,6 +114,14 @@ describe('os endereços dos rachas', () => {
       expect(redirectFor(named, path)).toBeNull()
       expect(redirectFor(anonymous, path)).toBe('/entrar')
     }
+  })
+
+  it('o link de consulta abre para todos, até para quem não entrou', () => {
+    const TOKEN = 'codigo-do-link-1234567'
+    expect(parseViewPath(`/r/${TOKEN}`)).toBe(TOKEN)
+    expect(parseViewPath('/r/curto')).toBeNull()
+    expect(redirectFor(anonymous, `/r/${TOKEN}`)).toBeNull()
+    expect(redirectFor(named, `/r/${TOKEN}`)).toBeNull()
   })
 
   it('o Pix: pagar ou mostrar o Pix de uma dívida, a chave de quem não tem conta e a sua chave', () => {

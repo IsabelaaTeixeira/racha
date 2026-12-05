@@ -141,8 +141,9 @@ describe('a comanda no Resumo', () => {
     const api = mockApi(racha({ tab: { orders: [order({})], total: 4500 } }))
     start(`/rachas/${BAR.id}`)
     await screen.findByRole('button', { name: /Mudar Balde/ })
+    // O relógio é ligado logo depois de a tela aparecer
+    await waitFor(() => expect(intervals.mock.calls.some(([, delay]) => delay === 15_000)).toBe(true))
     const refresh = intervals.mock.calls.find(([, delay]) => delay === 15_000)
-    expect(refresh).toBeDefined()
 
     // A Bia anotou um pedido no celular dela
     api.set(`GET ${GROUP}/tab`, { status: 200, body: OPEN })
