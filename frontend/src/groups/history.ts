@@ -93,6 +93,14 @@ function describe(entry: HistoryEntry, group: Group): string | null {
         : `${actor} desligou a simplificação das dívidas.`
     case 'closed':
       return `${actor} encerrou o racha com ${money('pending')} pendente.`
+    case 'pix_informed':
+      return `${actor} informou a chave Pix de ${text('name')}.`
+    case 'pix_removed':
+      return `${actor} apagou a chave Pix de ${text('name')}.`
+    case 'link_toggled':
+      return entry.data.enabled === true ? `${actor} ligou o link de consulta.` : `${actor} desligou o link de consulta.`
+    case 'link_renewed':
+      return `${actor} renovou o link de consulta por mais 30 dias.`
     case 'tab_opened':
       return `${actor} abriu a comanda.`
     case 'order_added':

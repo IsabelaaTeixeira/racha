@@ -12,8 +12,18 @@ export type SettlementStatus = 'open' | 'settled' | 'closedWithPending'
 export type MemberBalance = { memberId: string; paid: number; consumed: number; sent: number; received: number; balance: number }
 
 // merged: a simplificação juntou esta dívida (o "Por que esse valor?"); canMark: você pode
-// marcar como pago (quem recebe, ou admin no lugar de quem não tem conta)
-export type Debt = { from: string; to: string; amount: number; merged: boolean; canMark: boolean }
+// marcar como pago (quem recebe, ou admin no lugar de quem não tem conta); receiverHasPix: quem
+// recebe tem chave Pix; pix: o copia e cola, só para quem deve ou recebe esta dívida (M5)
+export type DebtPix = { type: string; masked: string; informedById: string | null; payload: string }
+export type Debt = {
+  from: string
+  to: string
+  amount: number
+  merged: boolean
+  canMark: boolean
+  receiverHasPix?: boolean
+  pix?: DebtPix | null
+}
 
 // canDelete: você pode apagar (quem pode marcar pode apagar); undoUntil: se a última mudança
 // foi sua, até quando dá para desfazer

@@ -97,6 +97,12 @@ describe('o texto de cada linha do histórico', () => {
     [entry('lia', 'simplify_changed', { enabled: false }), 'Você desligou a simplificação das dívidas.'],
     [entry('bia', 'simplify_changed', { enabled: true }), 'Bia ligou a simplificação das dívidas.'],
     [entry('lia', 'closed', { pending: 3000 }), 'Você encerrou o racha com R$ 30,00 pendente.'],
+    // O Pix e o link de consulta (M5)
+    [entry('lia', 'pix_informed', { memberId: 'ana', name: 'Ana' }), 'Você informou a chave Pix de Ana.'],
+    [entry('bia', 'pix_removed', { memberId: 'ana', name: 'Ana' }), 'Bia apagou a chave Pix de Ana.'],
+    [entry('lia', 'link_toggled', { enabled: false }), 'Você desligou o link de consulta.'],
+    [entry('lia', 'link_toggled', { enabled: true }), 'Você ligou o link de consulta.'],
+    [entry('bia', 'link_renewed'), 'Bia renovou o link de consulta por mais 30 dias.'],
     // A comanda aberta
     [entry('bia', 'tab_opened'), 'Bia abriu a comanda.'],
     [entry('bia', 'order_added', { description: 'Balde', amount: 4500 }), 'Bia anotou Balde (R$ 45,00).'],

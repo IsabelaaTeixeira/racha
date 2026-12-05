@@ -20,6 +20,7 @@ import { navigate } from '../router/router.ts'
 import { useSession } from '../session/context.ts'
 import type { ThemePreference } from '../theme/theme.ts'
 import { useTheme } from '../theme/useTheme.ts'
+import { OwnPixCard } from './PixScreens.tsx'
 import { BackHeader, Screen } from './Screen.tsx'
 
 function messageOf(error: unknown): string {
@@ -164,6 +165,7 @@ export function ProfileScreen() {
           Mudar o nome
         </LinkButton>
       </Card>
+      <OwnPixCard />
       <Card className="flex flex-col gap-2.5 px-3.5 pt-3 pb-3.5">
         <span className="flex flex-col gap-0.5">
           <span id={`${id}-aparencia`} className="text-[15px] font-bold">

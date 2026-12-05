@@ -6,7 +6,7 @@ import { Card, ChevronRightIcon, Chip, Explain, Heading, Hero, HelpText, LinkBut
 import { displayName, inlineName, joinNames } from '../groups/members.ts'
 import { formatMoney } from '../money.ts'
 import { navigate } from '../router/router.ts'
-import { paymentPath, paymentsPath, receivePath } from '../routes.ts'
+import { memberPixPath, paymentPath, paymentsPath, payPath, receivePath } from '../routes.ts'
 
 // O Resumo de um racha com contas (telas 24 a 27 do protótipo): o destaque, "Quem tá devendo" e
 // "Já pagaram". Sem "Pagar" e sem "Mandar no zap" até o M5, que traz o Pix e o link de consulta.
@@ -96,13 +96,17 @@ function DebtRow({ group, debt, canChangeSimplify }: { group: Group; debt: Debt;
   const [open, setOpen] = useState(false)
   const explainId = useId()
   const toYou = debt.to === group.you
+  const fromYou = debt.from === group.you
   const receiver = group.members.find((m) => m.id === debt.to)
+  const isAdmin = group.members.some((m) => m.id === group.you && m.isAdmin)
   const amount = formatMoney(debt.amount)
   const action = toYou ? 'Recebi' : 'Marcar como pago'
   const label = `Marcar que ${inlineName(group, debt.from)} pagou ${amount}${toYou ? '' : ` pra ${displayName(group, debt.to)}`}`
   // Quem recebe e tem conta marca quando o dinheiro chegar. Se quem recebe não tem conta, quem
   // administra marca, e a regra fica nas perguntas da engrenagem (escolha de 03/12/2026)
-  const waiting = !debt.canMark && receiver?.hasAccount ? `${receiver.name} marca como pago quando receber.` : null
+  const waiting = !fromYou && !debt.canMark && receiver?.hasAccount ? `${receiver.name} marca como pago quando receber.` : null
+  // Quem deve paga pelo Pix; sem chave de quem recebe, a linha diz isso (M5)
+  const noKey = fromYou && !debt.pix ? `${displayName(group, debt.to)} ainda não cadastrou a chave Pix.` : null
   const who = debt.from === group.you ? 'você faz' : `${displayName(group, debt.from)} faz`
   const switchText = canChangeSimplify
     ? 'Dá pra desligar isso na engrenagem.'
@@ -120,6 +124,15 @@ function DebtRow({ group, debt, canChangeSimplify }: { group: Group; debt: Debt;
             {!toYou && <span className="text-[13px] text-ink-2">pra {displayName(group, debt.to)}</span>}
           </span>
         </span>
+        {fromYou && debt.pix && (
+          <SmallButton
+            variant="pay"
+            aria-label={`Pagar ${amount} pra ${displayName(group, debt.to)} com Pix`}
+            onClick={() => navigate(payPath(group.id, debt.from, debt.to))}
+          >
+            Pagar
+          </SmallButton>
+        )}
         {debt.canMark && (
           <SmallButton aria-label={label} onClick={() => navigate(receivePath(group.id, debt.from, debt.to))}>
             {action}
@@ -127,6 +140,22 @@ function DebtRow({ group, debt, canChangeSimplify }: { group: Group; debt: Debt;
         )}
       </div>
       {waiting && <HelpText className="text-[13px]">{waiting}</HelpText>}
+      {noKey && <HelpText className="text-[13px]">{noKey}</HelpText>}
+      {toYou && (
+        <LinkButton
+          size="sm"
+          className="self-start"
+          onClick={() => navigate(debt.pix ? payPath(group.id, debt.from, debt.to) : '/perfil/pix')}
+        >
+          {debt.pix ? `Mostrar meu Pix pra ${displayName(group, debt.from)}` : 'Cadastrar a minha chave Pix'}
+        </LinkButton>
+      )}
+      {/* Quem administra informa a chave de quem não tem conta (protótipo) */}
+      {isAdmin && !toYou && receiver && !receiver.hasAccount && debt.receiverHasPix === false && (
+        <LinkButton size="sm" className="self-start" onClick={() => navigate(memberPixPath(group.id, debt.to))}>
+          Adicionar a chave Pix de {receiver.name}
+        </LinkButton>
+      )}
       {debt.merged && (
         <>
           <LinkButton size="sm" className="self-start" aria-expanded={open} aria-controls={explainId} onClick={() => setOpen(!open)}>
