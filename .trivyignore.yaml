@@ -35,3 +35,11 @@ vulnerabilities:
       fora passa pelo código com a falha. A correção (1.20.3) já está no código do Caddy e deve
       sair na próxima versão.
     expired_at: 2027-01-31
+  - id: CVE-2026-136270
+    statement: >-
+      glibc 2.39-0ubuntu8.12 na imagem aspnet:10.0-noble-chiseled, a mais nova em 12/12/2026
+      (a correção é a 2.39-0ubuntu8.13). A falha deixa uma variável de ambiente preparada chegar
+      a programas setuid e virar ganho de privilégio. A imagem chiseled não tem nenhum programa
+      setuid ou setgid nem shell (conferido em 12/12/2026), e a API roda como usuário comum
+      (1654), então não há o que explorar. Sai daqui quando a Microsoft reconstruir a imagem.
+    expired_at: 2027-01-15
