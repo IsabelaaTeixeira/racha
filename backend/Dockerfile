@@ -1,5 +1,5 @@
 # Etapa 1: restaura, compila e publica a API com o SDK do .NET
-FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd AS build
 
 # Sem a telemetria do .NET (que é ligada por padrão) e sem a mensagem de boas-vindas
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
@@ -19,7 +19,7 @@ RUN dotnet publish src/Racha.Api/Racha.Api.csproj --configuration Release --no-r
 
 # Etapa 2: imagem final "chiseled", só com o runtime do ASP.NET e o mínimo do Ubuntu. Não tem
 # shell nem gerenciador de pacotes, então quem invadisse a API não teria ferramentas à mão.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled@sha256:bcdfe6b8e923ad3d05f01dfa805ab97c99d742823ce030856002a6db38122712
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled@sha256:2721816bf06e13da5a162a9e3ee759ae475697f75730e25cca647976034896e0
 
 WORKDIR /app
 COPY --from=build /app ./
