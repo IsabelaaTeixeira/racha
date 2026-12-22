@@ -149,6 +149,9 @@ jobs:
           # Só carrega no Docker local: a imagem é publicada depois, se passar na varredura
           load: true
           tags: ${{ env.IMAGE }}:${{ github.sha }}
+          # Um valor novo a cada execução refaz a camada do apk upgrade da imagem do site, que
+          # o cache reaproveitaria (ver frontend/Dockerfile). A imagem da API não usa este valor.
+          build-args: ALPINE_REFRESH=${{ github.run_id }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
       # Bloqueia vulnerabilidades altas e críticas que já têm correção. Exceções aceitas
