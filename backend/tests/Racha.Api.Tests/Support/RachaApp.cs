@@ -96,17 +96,13 @@ public sealed class RachaApp(
     }
 
     /// <summary>
-    /// Um cliente que guarda cookies, como um navegador, e manda o cabeçalho que o site manda
-    /// (X-Racha), sem o qual os pedidos que mudam dados são recusados.
+    /// Um cliente que guarda cookies, como um navegador (ver <see cref="CookieJar"/>), não segue
+    /// redirecionamentos e manda o cabeçalho que o site manda (X-Racha), sem o qual os pedidos
+    /// que mudam dados são recusados.
     /// </summary>
     public HttpClient CreateApiClient(bool https = false)
     {
-        var client = CreateClient(new WebApplicationFactoryClientOptions
-        {
-            BaseAddress = new Uri(https ? "https://localhost" : "http://localhost"),
-            HandleCookies = true,
-            AllowAutoRedirect = false,
-        });
+        var client = CreateDefaultClient(new Uri(https ? "https://localhost" : "http://localhost"), new CookieJar(Time));
         client.DefaultRequestHeaders.Add(CsrfProtection.HeaderName, "1");
         return client;
     }
