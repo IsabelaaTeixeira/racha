@@ -46,6 +46,14 @@ updates:
       - dependency-name: "@types/node"
         update-types: [version-update:semver-major]
 
+  # O Caddy compilado na imagem do site (frontend/caddy). Aqui vêm as versões novas do Caddy;
+  # as bibliotecas dele seguem as versões que o Caddy pede e só sobem antes disso por falha
+  # de segurança (alertas do Dependabot e a varredura do Trivy no CI)
+  - package-ecosystem: gomod
+    directory: /frontend/caddy
+    schedule:
+      interval: weekly
+
   - package-ecosystem: docker
     directories: [/backend, /frontend]
     schedule:

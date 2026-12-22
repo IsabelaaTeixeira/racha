@@ -2,39 +2,6 @@
 # Cada entrada precisa de justificativa e de data de validade: depois dela, o CI
 # volta a falhar e a decisão tem que ser revista.
 vulnerabilities:
-  - id: CVE-2026-78661
-    paths:
-      - usr/bin/caddy
-    statement: >-
-      golang.org/x/net/html 0.60.0 dentro do binário do Caddy 2.11.9 (a versão mais nova
-      em 12/11/2026). A falha deixa lento o parser de HTML diante de uma entrada preparada.
-      O código do Caddy não usa esse parser diretamente, e a nossa configuração só serve
-      arquivos estáticos e repassa requisições para a API, sem processar HTML de ninguém.
-      A correção (x/net 0.62.0) já está no código do Caddy e deve sair na próxima versão.
-    expired_at: 2027-01-31
-  - id: CVE-2026-97054
-    paths:
-      - usr/bin/caddy
-    statement: >-
-      Biblioteca padrão do Go 1.27.3 dentro do binário do Caddy 2.11.9 (a versão mais nova em
-      19/11/2026); a correção está no Go 1.27.4, de 11/11/2026, e ainda não saiu um Caddy com
-      ela. A falha (GO-2026-6859) pode derrubar um servidor HTTP/1 quando o limite do
-      MaxBytesReader estoura enquanto a resposta é escrita. No Caddy, o MaxBytesReader só é
-      usado pela diretiva request_body, que a nossa configuração não usa, e pela API de
-      administração, que só escuta dentro do contêiner. Nada está no ar ainda. Sai daqui
-      quando a imagem do Caddy vier com o Go corrigido.
-    expired_at: 2026-12-31
-  - id: CVE-2026-116591
-    paths:
-      - usr/bin/caddy
-    statement: >-
-      github.com/klauspost/compress 1.20.1 dentro do binário do Caddy 2.11.9 (a versão mais nova
-      em 12/12/2026). Um quadro zstd preparado derruba o descompactador (GHSA-fpmh-frq8-7rj8).
-      A nossa configuração só compacta respostas (encode zstd gzip), o que usa o compactador;
-      o Caddy não descompacta o corpo dos pedidos nem as respostas da API, então nada vindo de
-      fora passa pelo código com a falha. A correção (1.20.3) já está no código do Caddy e deve
-      sair na próxima versão.
-    expired_at: 2027-01-31
   - id: CVE-2026-136270
     statement: >-
       glibc 2.39-0ubuntu8.12 na imagem aspnet:10.0-noble-chiseled, a mais nova em 12/12/2026
