@@ -19,7 +19,7 @@ RUN dotnet publish src/Racha.Api/Racha.Api.csproj --configuration Release --no-r
 
 # Etapa 2: imagem final "chiseled", só com o runtime do ASP.NET e o mínimo do Ubuntu. Não tem
 # shell nem gerenciador de pacotes, então quem invadisse a API não teria ferramentas à mão.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled@sha256:2721816bf06e13da5a162a9e3ee759ae475697f75730e25cca647976034896e0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled@sha256:b0d2fb5222beaf8dd6501192a8cafbef42a04fcfcc72602ecd4c4e756aacc2fb
 
 WORKDIR /app
 COPY --from=build /app ./
