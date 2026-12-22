@@ -1,12 +1,11 @@
 # Vulnerabilidades aceitas de forma consciente pelo Trivy no CI.
 # Cada entrada precisa de justificativa e de data de validade: depois dela, o CI
-# volta a falhar e a decisão tem que ser revista.
-vulnerabilities:
-  - id: CVE-2026-136270
-    statement: >-
-      glibc 2.39-0ubuntu8.12 na imagem aspnet:10.0-noble-chiseled, a mais nova em 12/12/2026
-      (a correção é a 2.39-0ubuntu8.13). A falha deixa uma variável de ambiente preparada chegar
-      a programas setuid e virar ganho de privilégio. A imagem chiseled não tem nenhum programa
-      setuid ou setgid nem shell (conferido em 12/12/2026), e a API roda como usuário comum
-      (1654), então não há o que explorar. Sai daqui quando a Microsoft reconstruir a imagem.
-    expired_at: 2027-01-15
+# volta a falhar e a decisão tem que ser revista. Formato de uma entrada:
+#
+#   - id: CVE-AAAA-NNNNN
+#     paths:            # opcional: só neste arquivo da imagem (ex.: usr/bin/caddy)
+#       - caminho/na/imagem
+#     statement: >-
+#       O que é a falha, onde ela está, por que não nos atinge e quando a entrada sai.
+#     expired_at: AAAA-MM-DD
+vulnerabilities: []
