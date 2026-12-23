@@ -1,8 +1,22 @@
-import { api } from './client.ts'
+import { api, download } from './client.ts'
 
 export type User = { id: string; email: string; name: string | null }
 export type LoginResponse = { user: User; created: boolean }
 export type Providers = { google: boolean }
+
+// O que acontece com cada racha quando a conta é excluída (decisões de 22/12/2026)
+export type GroupFate = 'stays' | 'deleted' | 'unattended'
+export type DebtLine = { name: string; amount: number }
+export type GroupDeletion = {
+  id: string
+  name: string
+  fate: GroupFate
+  // Quem vira admin, se você é a única admin e alguém com conta fica
+  newAdmin: string | null
+  youOwe: DebtLine[]
+  owedToYou: DebtLine[]
+}
+export type DeletionPreview = { recentLogin: boolean; hasPixKey: boolean; groups: GroupDeletion[] }
 
 export const accountsApi = {
   providers: () => api<Providers>('/api/auth/providers'),
@@ -14,6 +28,9 @@ export const accountsApi = {
   updateName: (name: string) => api<User>('/api/me', { method: 'PATCH', body: { name } }),
   logout: () => api<void>('/api/auth/logout', { method: 'POST' }),
   logoutAll: () => api<void>('/api/auth/logout-all', { method: 'POST' }),
+  deletionPreview: () => api<DeletionPreview>('/api/me/deletion'),
+  deleteAccount: () => api<void>('/api/me', { method: 'DELETE' }),
+  exportData: () => download('/api/me/export'),
 }
 
 // A mesma regra da API: um @ e um domínio com ponto, sem espaços

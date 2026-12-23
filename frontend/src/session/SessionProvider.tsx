@@ -41,9 +41,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSession({ status: 'anonymous' })
   }, [])
 
+  const forget = useCallback(() => setSession({ status: 'anonymous' }), [])
+
   const value = useMemo(
-    () => ({ session, setUser, retry, signOut, signOutEverywhere }),
-    [session, setUser, retry, signOut, signOutEverywhere],
+    () => ({ session, setUser, retry, signOut, signOutEverywhere, forget }),
+    [session, setUser, retry, signOut, signOutEverywhere, forget],
   )
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

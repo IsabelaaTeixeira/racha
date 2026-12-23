@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { accountsApi, NAME_MAX_LENGTH } from '../api/accounts.ts'
+import { accountsApi, NAME_MAX_LENGTH, type DeletionPreview, type GroupDeletion } from '../api/accounts.ts'
 import { ApiError } from '../api/client.ts'
 import {
   Button,
@@ -14,10 +14,13 @@ import {
   SmallButton,
   TextField,
 } from '../components/ui/index.ts'
+import { saveFile } from '../download.ts'
+import { formatMoney } from '../money.ts'
 import { promptInstall, useInstall } from '../pwa/install.ts'
 import { useOnline } from '../pwa/online.ts'
 import { navigate } from '../router/router.ts'
 import { useSession } from '../session/context.ts'
+import { forgetPendingDeletion, rememberPendingDeletion } from '../session/pendingDeletion.ts'
 import type { ThemePreference } from '../theme/theme.ts'
 import { useTheme } from '../theme/useTheme.ts'
 import { OwnPixCard } from './PixScreens.tsx'
@@ -92,6 +95,27 @@ export function NameScreen() {
   )
 }
 
+// Baixar os dados (decisão de 22/12/2026): um arquivo JSON, na hora, sem e-mail
+function useDataExport() {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function run() {
+    setBusy(true)
+    setError(null)
+    try {
+      const { blob, fileName } = await accountsApi.exportData()
+      saveFile(blob, fileName ?? 'racha-dados.json')
+    } catch (failure) {
+      setError(messageOf(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return { busy, error, run }
+}
+
 const APPEARANCE: Array<{ value: ThemePreference; label: string; description: string }> = [
   { value: 'system', label: 'Seguir o celular', description: 'Segue o modo claro ou escuro do celular.' },
   { value: 'light', label: 'Claro', description: 'Sempre claro, mesmo com o celular no escuro.' },
@@ -108,6 +132,7 @@ export function ProfileScreen() {
   const [confirmAll, setConfirmAll] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const dataExport = useDataExport()
   const current = APPEARANCE.find((a) => a.value === preference) ?? APPEARANCE[0]
 
   // O navegador abre a própria instalação; se ele não oferece, o passo a passo do aparelho
@@ -198,6 +223,174 @@ export function ProfileScreen() {
             Instalar o app
           </SmallButton>
         </Card>
+      )}
+      <Card className="flex flex-col gap-2.5 px-3.5 pt-3 pb-3.5">
+        <span className="flex flex-col gap-0.5">
+          <span className="text-[15px] font-bold">Seus dados</span>
+          <span className="text-[13px] text-ink-2">Baixe tudo o que o Racha guarda sobre você, num arquivo.</span>
+        </span>
+        <div className="flex flex-wrap items-center gap-4">
+          <SmallButton disabled={dataExport.busy} onClick={dataExport.run}>
+            Baixar os meus dados
+          </SmallButton>
+          <LinkButton size="sm" className="text-error" onClick={() => navigate('/perfil/excluir')}>
+            Excluir a conta
+          </LinkButton>
+        </div>
+        {dataExport.error && <ErrorText role="alert">{dataExport.error}</ErrorText>}
+      </Card>
+    </Screen>
+  )
+}
+
+// O que muda em cada racha, numa frase por linha
+function deletionLines(group: GroupDeletion): string[] {
+  const lines = [
+    ...group.youOwe.map((debt) => `Você deve ${formatMoney(debt.amount)} pra ${debt.name}.`),
+    ...group.owedToYou.map((debt) => `${debt.name} te deve ${formatMoney(debt.amount)}.`),
+  ]
+  if (group.newAdmin) lines.push(`${group.newAdmin} vira admin.`)
+  if (group.fate === 'deleted') lines.push('O racha é apagado junto: só você tinha conta nele, e ninguém deve nada.')
+  if (group.fate === 'unattended') {
+    lines.push('O racha fica sem ninguém com conta. Ele continua no link de consulta, e quem entrar pelo convite vira admin.')
+  }
+  if (lines.length === 0) lines.push('Nada pendente. O seu nome fica, sem conta.')
+  return lines
+}
+
+// Excluir a conta (decisões de 22/12/2026): na hora, com login recente e aviso por e-mail. Antes
+// da confirmação, a tela mostra o que muda em cada racha, inclusive o que ainda falta pagar.
+export function DeleteAccountScreen() {
+  const { forget, signOut } = useSession()
+  const dataExport = useDataExport()
+  const [preview, setPreview] = useState<DeletionPreview | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const [reauth, setReauth] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
+
+  useEffect(() => {
+    forgetPendingDeletion()
+    let active = true
+    accountsApi.deletionPreview().then(
+      (loaded) => {
+        if (!active) return
+        setPreview(loaded)
+        setReauth(!loaded.recentLogin)
+      },
+      (caught: unknown) => active && setLoadError(messageOf(caught)),
+    )
+    return () => {
+      active = false
+    }
+  }, [])
+
+  async function remove() {
+    setBusy(true)
+    setFailure(null)
+    try {
+      await accountsApi.deleteAccount()
+      forget()
+      navigate('/entrar', { replace: true, state: { notice: 'Sua conta foi excluída. Mandamos um aviso pro seu e-mail.' } })
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 403) {
+        setReauth(true)
+        setConfirming(false)
+      } else {
+        setFailure(messageOf(caught))
+      }
+      setBusy(false)
+    }
+  }
+
+  // Sai desta sessão (antiga) e entra de novo: a sessão nova vale para excluir, e o app volta aqui
+  async function signInAgain() {
+    rememberPendingDeletion()
+    try {
+      await signOut()
+    } finally {
+      navigate('/entrar', { replace: true })
+    }
+  }
+
+  const header = <BackHeader title="Perfil" backTo="/perfil" />
+  if (loadError) {
+    return (
+      <Screen header={header}>
+        <Heading>Excluir a sua conta</Heading>
+        <ErrorText role="alert">{loadError}</ErrorText>
+      </Screen>
+    )
+  }
+  if (!preview) return null
+  const owed = preview.groups.some((g) => g.owedToYou.length > 0)
+
+  return (
+    <Screen
+      header={header}
+      footer={
+        reauth ? (
+          <div className="flex flex-col gap-2" role="alert">
+            <ErrorText>Por segurança, entre de novo antes de excluir a conta.</ErrorText>
+            <Button variant="light" onClick={signInAgain}>
+              Entrar de novo
+            </Button>
+          </div>
+        ) : confirming ? (
+          <ConfirmBox>
+            <p className="m-0 text-[15px] font-bold">Excluir a sua conta agora?</p>
+            <p className="m-0 text-sm">A conta sai na hora e não dá pra desfazer.</p>
+            <Button variant="danger" disabled={busy} onClick={remove}>
+              Sim, excluir
+            </Button>
+            <LinkButton size="sm" className="self-center" onClick={() => setConfirming(false)}>
+              Cancelar
+            </LinkButton>
+            {failure && <ErrorText role="alert">{failure}</ErrorText>}
+          </ConfirmBox>
+        ) : (
+          <Button variant="light" onClick={() => setConfirming(true)}>
+            Excluir a minha conta
+          </Button>
+        )
+      }
+    >
+      <Heading>Excluir a sua conta</Heading>
+      <HelpText>A conta sai na hora, com o seu e-mail, o seu perfil e a sua chave Pix.</HelpText>
+      <HelpText>
+        O seu nome continua em cada racha, sem conta, com as contas e os saldos, pra ninguém perder o registro de
+        quem deve a quem. Se quiser voltar, é só entrar de novo e assumir o seu nome pelo convite.
+      </HelpText>
+      <div className="flex flex-col items-start gap-1.5">
+        <SmallButton disabled={dataExport.busy} onClick={dataExport.run}>
+          Baixar os meus dados antes
+        </SmallButton>
+        {dataExport.error && <ErrorText role="alert">{dataExport.error}</ErrorText>}
+      </div>
+      {preview.groups.length > 0 && (
+        <>
+          <Heading level={2}>Nos seus rachas</Heading>
+          {owed && preview.hasPixKey && (
+            <p className="m-0 text-sm font-semibold">
+              Sem a conta, quem te deve não vê mais a sua chave Pix: combine outro jeito de receber.
+            </p>
+          )}
+          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+            {preview.groups.map((group) => (
+              <li key={group.id}>
+                <Card className="flex flex-col gap-1 px-3.5 py-3">
+                  <span className="text-[15px] font-bold">{group.name}</span>
+                  {deletionLines(group).map((line) => (
+                    <span key={line} className="text-sm">
+                      {line}
+                    </span>
+                  ))}
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </Screen>
   )

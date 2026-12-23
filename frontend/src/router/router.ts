@@ -48,3 +48,8 @@ function focusScreenTitle() {
   title.setAttribute('tabindex', '-1')
   title.focus({ preventScroll: true })
 }
+
+// O aviso que uma tela deixa para a próxima no state (ex.: "Você saiu de Bar do Zé...")
+export function noticeFrom(state: unknown): string | null {
+  return state && typeof state === 'object' && 'notice' in state && typeof state.notice === 'string' ? state.notice : null
+}
