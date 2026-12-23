@@ -3,7 +3,7 @@
 // houver uma página pessoal, basta preencher url, e o nome vira um link nas duas páginas.
 type Controller = { name: string; url: string | null }
 
-export const CONTROLLER: Controller = { name: 'Isabela T', url: null }
+export const CONTROLLER: Controller = { name: 'Isabela T.', url: null }
 
 // O canal para pedidos sobre os dados, dúvidas e denúncias de abuso
 export const CONTACT_EMAIL = 'contato@racha.dev'

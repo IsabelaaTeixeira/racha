@@ -594,7 +594,7 @@ const TERMS_SECTIONS: Section[] = [
     title: 'Se o Racha parar',
     body: (
       <P>
-        Se o Racha for encerrado, o app avisa com pelo menos 30 dias de antecedência, para dar tempo de acertar as contas e
+        Se o Racha for encerrado, o app avisa com pelo menos 15 dias de antecedência, para dar tempo de acertar as contas e
         baixar os seus dados.
       </P>
     ),

@@ -782,7 +782,7 @@ describe('página inicial, privacidade e termos', () => {
     expect(window.location.pathname).toBe('/privacidade')
     expect(document.title).toBe('Privacidade · Racha')
     expect(screen.getByText('Atualizada em', { exact: false })).toHaveTextContent('Atualizada em 23 de dezembro de 2026')
-    expect(screen.getByText(/O Racha é mantido por Isabela T, pessoa física/)).toBeInTheDocument()
+    expect(screen.getByText(/O Racha é mantido por Isabela T\., pessoa física/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Em resumo' })).toBeInTheDocument()
     const index = screen.getByRole('navigation', { name: 'Nesta página' })
     expect(within(index).getByRole('link', { name: 'Cookies e o que fica no seu aparelho' })).toHaveAttribute(
