@@ -37,11 +37,15 @@ COPY --from=caddy /caddy /usr/bin/caddy
 # e o apk upgrade não rodaria de novo: o CI passa um ALPINE_REFRESH diferente a cada build,
 # o que obriga o Docker a refazer daqui para baixo.
 # O setcap dá ao binário a mesma permissão do oficial (abrir as portas 80 e 443 sem ser root).
+# As pastas dos registros de acesso (ver o Caddyfile) já nascem do usuário do Caddy: o volume
+# vazio montado em cima herda o dono. A do mascarado pode ser lida pela API; a do completo, não.
 ARG ALPINE_REFRESH
 RUN apk upgrade --no-cache \
     && setcap cap_net_bind_service=p /usr/bin/caddy \
     && addgroup -S racha && adduser -S -D -H -G racha racha \
-    && chown -R racha:racha /data /config
+    && mkdir -p /logs/completo /logs/mascarado \
+    && chown -R racha:racha /data /config /logs \
+    && chmod 700 /logs/completo && chmod 755 /logs/mascarado
 
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/dist /srv

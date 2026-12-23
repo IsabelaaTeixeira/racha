@@ -74,6 +74,29 @@ O link de login e os avisos (como "Sua chave Pix mudou") saem pelo [Resend](http
 
 Quando os 100 e-mails do dia acabam, pedir o link responde "Não deu para mandar o link agora. Tente de novo depois das 21h ou entre com o Google." A cota volta à meia-noite UTC, 21h em Brasília. Uma chave recusada, a cota do mês esgotada ou um domínio fora do ar aparecem como erro no log da API (`docker compose logs api`), sem o endereço de ninguém.
 
+## Registros de acesso e visitas
+
+O Caddy grava cada pedido em dois arquivos, que viram outro à meia-noite (UTC) e saem sozinhos no prazo. Os prazos estão no [`Caddyfile`](../frontend/Caddyfile) e na página de privacidade, e precisam mudar juntos.
+
+- **Completo** (volume `logs-completo`): com o IP inteiro, por no máximo 7 dias. Serve para bloquear um ataque ou responder a um pedido da Justiça. Só o Caddy enxerga este volume.
+- **Mascarado** (volume `logs-mascarado`): sem o final do IP (`177.10.20.0`), por no máximo 30 dias. A API lê esta pasta de hora em hora e guarda só os totais de cada dia, sem IP, na tabela `daily_visits`.
+
+Nos dois, os códigos secretos dos convites e dos links de consulta aparecem como `codigo`, e o cabeçalho Referer não é gravado. A saída do container (`docker compose logs web`) não recebe os pedidos.
+
+Para ler um registro (aqui, os pedidos de hoje com erro 5xx; o `jq` roda no servidor, `sudo apt install jq`):
+
+```bash
+docker compose exec web sh -c 'cat /logs/completo/acesso.log' | jq -c 'select(.status >= 500) | {ts, ip: .request.client_ip, uri: .request.uri}'
+```
+
+Para ver as visitas por dia (em UTC):
+
+```bash
+docker compose exec db psql -U racha -d racha -c "select day, page, views, visitors from daily_visits order by day desc, page limit 40"
+```
+
+`views` conta as páginas pedidas ao servidor, e `visitors` conta os visitantes diferentes, por aproximação (o IP sem o final mais o navegador). Quem já tem o app guardado no aparelho abre as páginas pelo cache, sem pedir nada ao servidor. Por isso, os números ficam mais perto de "aparelhos novos por dia" do que de todas as visitas.
+
 ## Voltar para uma versão anterior
 
 Cada imagem é marcada com o hash do commit. No servidor:

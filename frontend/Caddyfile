@@ -1,7 +1,53 @@
+# Registros de acesso (decisão de 23/12/2026). Cada pedido vai para dois arquivos:
+#   completo:  com o IP inteiro, para bloquear um ataque ou investigar um abuso recente. Fica no
+#              máximo 7 dias (o arquivo do dia e os de até 5 dias antes, que saem na virada).
+#   mascarado: sem o final do IP (177.10.20.0), para ver padrões e somar as visitas. Fica no
+#              máximo 30 dias. A API lê só esta pasta e guarda os totais por dia, sem IP
+#              (backend/src/Racha.Api/Visits); por isso ele pode ser lido por outros (mode 644).
+# Os arquivos viram outro à meia-noite (UTC), e os antigos saem sozinhos no prazo. Nos dois, os
+# códigos secretos dos convites e dos links de consulta viram "codigo", e o Referer (que traz o
+# endereço da página de onde o pedido saiu) não é gravado. O Caddy já esconde os cookies.
+{
+	log acesso-completo {
+		include http.log.access.racha
+		output file /logs/completo/acesso.log {
+			roll_at 00:00
+			roll_keep 14
+			roll_keep_for 5d
+		}
+		format filter {
+			request>uri regexp ^/(c|r|api/invites|api/links)/[^/?]+ /${1}/codigo
+			request>headers>Referer delete
+		}
+	}
+	log acesso-mascarado {
+		include http.log.access.racha
+		output file /logs/mascarado/acesso.log {
+			mode 644
+			roll_at 00:00
+			roll_keep 60
+			roll_keep_for 28d
+		}
+		format filter {
+			request>uri regexp ^/(c|r|api/invites|api/links)/[^/?]+ /${1}/codigo
+			request>headers>Referer delete
+			request>remote_ip ip_mask 24 48
+			request>client_ip ip_mask 24 48
+			request>remote_port delete
+		}
+	}
+}
+
 # SITE_ADDRESS vem do ambiente:
 #   produção: o domínio (ex.: racha.exemplo.com.br), e o Caddy obtém o certificado HTTPS sozinho
 #   local:    http://localhost:8080, sem HTTPS
 {$SITE_ADDRESS} {
+	# Os pedidos vão só para os dois arquivos acima: nada com IP sai na saída do container,
+	# que o Docker guardaria sem prazo
+	log racha {
+		output discard
+	}
+
 	encode zstd gzip
 
 	header {

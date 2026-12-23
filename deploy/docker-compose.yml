@@ -46,6 +46,10 @@ services:
       Email__ResendApiKey: ${RESEND_KEY:?defina RESEND_KEY no .env}
       Email__From: "Racha <avisos@${DOMAIN}>"
       Email__ReplyTo: contato@${DOMAIN}
+      # Os registros de acesso sem o final do IP, para somar as visitas do dia
+      Visits__LogDirectory: /logs/caddy
+    volumes:
+      - logs-mascarado:/logs/caddy:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -63,6 +67,16 @@ services:
       # Guarda os certificados HTTPS entre reinícios (sem isso, o Caddy pediria um novo a cada deploy)
       - caddy-data:/data
       - caddy-config:/config
+      # Os registros de acesso (prazos no Caddyfile): o completo só o Caddy vê
+      - logs-completo:/logs/completo
+      - logs-mascarado:/logs/mascarado
+    # Os pedidos não saem aqui (vão para os registros acima), mas a saída do container também
+    # tem tamanho limitado, para nada ficar guardado sem prazo
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     depends_on:
       - api
 
@@ -70,3 +84,5 @@ volumes:
   db-data:
   caddy-data:
   caddy-config:
+  logs-completo:
+  logs-mascarado:
