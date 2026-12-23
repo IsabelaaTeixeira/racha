@@ -173,6 +173,3 @@ public sealed record PixKeyResponse(string Type, string Masked, Guid? InformedBy
 {
     public static PixKeyResponse From(ReceiverKey key) => new(key.Type, key.Masked, key.InformedById);
 }
-
-/// <summary>Trocar a chave pede um login recente: o site manda a pessoa entrar de novo.</summary>
-public sealed record ReauthResponse(string Error, bool Reauth);

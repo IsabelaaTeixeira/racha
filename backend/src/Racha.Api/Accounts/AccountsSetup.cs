@@ -21,6 +21,8 @@ public static class AccountsSetup
         services.AddSingleton<SessionCookie>();
         services.AddScoped<SessionService>();
         services.AddScoped<LoginLinkService>();
+        services.AddScoped<AccountDeletionService>();
+        services.AddScoped<AccountExportService>();
         services.AddSingleton<LoginCodes>();
 
         services.AddAuthentication(SessionAuthenticationHandler.SchemeName)

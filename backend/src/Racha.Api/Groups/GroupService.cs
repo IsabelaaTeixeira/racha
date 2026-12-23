@@ -382,12 +382,22 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
     /// </summary>
     public async Task LeaveAsync(Member actor, CancellationToken cancellationToken)
     {
-        var now = time.GetUtcNow();
-        var wasAdmin = actor.IsAdmin;
         // Duas linhas no histórico ("saiu" e, se for o caso, "virou admin"), nessa ordem: cada uma
         // é gravada na sua vez, porque numa gravação só o banco não garante a ordem. A transação
         // mantém tudo ou nada.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await LeaveWithinTransactionAsync(actor, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// O mesmo que <see cref="LeaveAsync"/>, dentro de uma transação que quem chama abriu (excluir
+    /// a conta tira a pessoa de todos os rachas numa transação só).
+    /// </summary>
+    internal async Task LeaveWithinTransactionAsync(Member actor, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        var wasAdmin = actor.IsAdmin;
         actor.UserId = null;
         actor.IsAdmin = false;
         Record(actor.GroupId, actor.Id, GroupEventTypes.MemberLeft, new { memberId = actor.Id, name = actor.Name }, now);
@@ -407,7 +417,6 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
                 await db.SaveChangesAsync(cancellationToken);
             }
         }
-        await transaction.CommitAsync(cancellationToken);
     }
 
     /// <summary>Apaga o racha inteiro, para todo mundo e sem volta (só admin).</summary>
@@ -426,12 +435,18 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
         // As contas, os pagamentos e a comanda saem antes: o banco não deixa uma pessoa sumir enquanto ela
         // está em alguma conta ou pagamento, nem no meio de apagar o racha inteiro
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.Payments.Where(p => p.GroupId == actor.GroupId).ExecuteDeleteAsync(cancellationToken);
-        await db.TabOrders.Where(o => o.GroupId == actor.GroupId).ExecuteDeleteAsync(cancellationToken);
-        await db.Expenses.Where(e => e.GroupId == actor.GroupId).ExecuteDeleteAsync(cancellationToken);
-        await db.Groups.Where(g => g.Id == actor.GroupId).ExecuteDeleteAsync(cancellationToken);
+        await DeleteWithinTransactionAsync(actor.GroupId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return AdminChange.Done;
+    }
+
+    /// <summary>Apaga o racha e tudo o que é dele, dentro de uma transação que quem chama abriu.</summary>
+    internal async Task DeleteWithinTransactionAsync(Guid groupId, CancellationToken cancellationToken)
+    {
+        await db.Payments.Where(p => p.GroupId == groupId).ExecuteDeleteAsync(cancellationToken);
+        await db.TabOrders.Where(o => o.GroupId == groupId).ExecuteDeleteAsync(cancellationToken);
+        await db.Expenses.Where(e => e.GroupId == groupId).ExecuteDeleteAsync(cancellationToken);
+        await db.Groups.Where(g => g.Id == groupId).ExecuteDeleteAsync(cancellationToken);
     }
 
     // Um racha sem admin (o último saiu e ninguém mais tinha conta): quem entra pelo convite assume a função

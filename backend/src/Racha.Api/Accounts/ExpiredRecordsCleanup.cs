@@ -7,7 +7,8 @@ namespace Racha.Api.Accounts;
 /// <summary>
 /// Apaga de hora em hora as sessões e os links de login vencidos e as contas e os pagamentos
 /// apagados que já não dá para desfazer. Eles já não valem (a busca confere o vencimento); a limpeza só evita
-/// guardar o que não serve mais para nada.
+/// guardar o que não serve mais para nada. Também refaz a exclusão das contas excluídas que
+/// voltaram com uma cópia de segurança (<see cref="AccountDeletionService.RedoAsync"/>).
 /// </summary>
 public sealed partial class ExpiredRecordsCleanup(
     IServiceScopeFactory scopes,
@@ -54,7 +55,12 @@ public sealed partial class ExpiredRecordsCleanup(
             .ExecuteDeleteAsync(cancellationToken);
         // A chave Pix informada de quem não tem conta, quando o Racha rápido encerra e o link vence
         var keys = await scope.ServiceProvider.GetRequiredService<Sharing.ViewLinkService>().PurgeInformedKeysAsync(cancellationToken);
-        return sessions + links + failures + expenses + payments + orders + keys;
+        // Uma conta excluída que voltou com uma cópia de segurança restaurada sai de novo; depois do
+        // prazo das cópias, o identificador da conta excluída também sai
+        var redone = await scope.ServiceProvider.GetRequiredService<AccountDeletionService>().RedoAsync(cancellationToken);
+        var deletedStart = now - options.Value.DeletedAccountRetention;
+        var deleted = await db.DeletedAccounts.Where(d => d.DeletedAt <= deletedStart).ExecuteDeleteAsync(cancellationToken);
+        return sessions + links + failures + expenses + payments + orders + keys + redone + deleted;
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "A limpeza de sessões e links vencidos falhou")]

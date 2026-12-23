@@ -18,6 +18,7 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<LoginLink> LoginLinks => Set<LoginLink>();
     public DbSet<LoginCodeFailure> LoginCodeFailures => Set<LoginCodeFailure>();
+    public DbSet<DeletedAccount> DeletedAccounts => Set<DeletedAccount>();
     public DbSet<Group> Groups => Set<Group>();
     public DbSet<Member> Members => Set<Member>();
     public DbSet<GroupEvent> GroupEvents => Set<GroupEvent>();
@@ -60,6 +61,14 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
             // Para contar as tentativas erradas de um e-mail nas últimas 24 horas
             failure.HasIndex(f => new { f.Email, f.FailedAt });
             failure.HasIndex(f => f.FailedAt);
+        });
+
+        modelBuilder.Entity<DeletedAccount>(deleted =>
+        {
+            // O identificador é o da conta que existia: nenhuma linha de users aponta para cá
+            deleted.HasKey(d => d.UserId);
+            deleted.Property(d => d.UserId).ValueGeneratedNever();
+            deleted.HasIndex(d => d.DeletedAt);
         });
 
         modelBuilder.Entity<Group>(group =>

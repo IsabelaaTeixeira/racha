@@ -14,6 +14,23 @@ public sealed record NoticeEmail(string Recipient, string Subject, string Body)
 
         Se foi você, está tudo certo. Se não foi você, entre no Racha, troque a chave de volta e toque em "Sair de todos os aparelhos" no perfil.
         """);
+
+    /// <summary>
+    /// O aviso de conta excluída (decisão de 19/11/2026, como o da chave Pix). A exclusão é na
+    /// hora (22/12/2026), então o e-mail não desfaz nada: diz o que ficou e como voltar.
+    /// </summary>
+    public static NoticeEmail AccountDeleted(string recipient) => new(
+        recipient,
+        "Sua conta no Racha foi excluída",
+        """
+        Oi!
+
+        A sua conta no Racha foi excluída agora, junto com o seu e-mail, o seu perfil e a sua chave Pix.
+
+        O seu nome continua nos rachas, sem conta, com as contas e os saldos, para ninguém perder o registro de quem deve a quem. Se quiser voltar, é só entrar de novo e assumir o seu nome pelo convite de cada racha.
+
+        Se não foi você, responda este e-mail.
+        """);
 }
 
 /// <summary>Quem manda os e-mails de aviso. Um aviso que não sai não impede a mudança.</summary>

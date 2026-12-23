@@ -38,6 +38,12 @@ public sealed class AccountsOptions
 
     public TimeSpan IpWindow { get; set; } = TimeSpan.FromMinutes(15);
 
+    /// <summary>
+    /// Quanto tempo o identificador de uma conta excluída fica guardado: o mesmo prazo das cópias
+    /// de segurança, para refazer a exclusão se uma cópia de antes dela for restaurada.
+    /// </summary>
+    public TimeSpan DeletedAccountRetention { get; set; } = TimeSpan.FromDays(30);
+
     /// <summary>De quanto em quanto tempo as sessões, os links e as tentativas vencidas são apagados.</summary>
     public TimeSpan CleanupInterval { get; set; } = TimeSpan.FromHours(1);
 }
