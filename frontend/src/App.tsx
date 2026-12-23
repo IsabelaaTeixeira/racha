@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { navigate, useLocation } from './router/router.ts'
-import { NameScreen, ProfileScreen, UnavailableScreen } from './screens/AccountScreens.tsx'
+import { DeleteAccountScreen, NameScreen, ProfileScreen, UnavailableScreen } from './screens/AccountScreens.tsx'
 import { ExpenseFlowScreen, ExpenseScreen } from './screens/ExpenseScreens.tsx'
 import { ClosedGroupsScreen, GroupScreen, HomeScreen, NewGroupScreen } from './screens/GroupScreens.tsx'
 import { InstallScreen } from './screens/InstallScreen.tsx'
@@ -33,6 +33,7 @@ import {
 } from './routes.ts'
 import { useSession } from './session/context.ts'
 import { pendingInvite } from './session/pendingInvite.ts'
+import { pendingDeletion } from './session/pendingDeletion.ts'
 import { pendingPix } from './session/pendingPix.ts'
 import { forgetPendingLogin, pendingLoginEmail } from './session/pendingLogin.ts'
 import { SessionProvider } from './session/SessionProvider.tsx'
@@ -82,6 +83,15 @@ function Routes() {
     pixChecked.current = true
     if (path !== '/perfil/pix') navigate('/perfil/pix', { replace: true })
   }, [pixToResume, target, session.status, path])
+
+  // Voltando do login que excluir a conta pediu: de volta à tela de excluir, uma vez
+  const [deletionToResume] = useState(pendingDeletion)
+  const deletionChecked = useRef(false)
+  useEffect(() => {
+    if (deletionChecked.current || !deletionToResume || target || session.status !== 'authenticated') return
+    deletionChecked.current = true
+    if (path !== '/perfil/excluir') navigate('/perfil/excluir', { replace: true })
+  }, [deletionToResume, target, session.status, path])
 
   if (session.status === 'loading' || target) return null
   if (session.status === 'unavailable') return <UnavailableScreen onRetry={retry} />
@@ -139,6 +149,8 @@ function Routes() {
       return <InstallScreen />
     case '/perfil/pix':
       return <OwnPixScreen />
+    case '/perfil/excluir':
+      return <DeleteAccountScreen />
     default:
       return <HomeScreen />
   }

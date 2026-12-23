@@ -51,7 +51,7 @@ import { noticeOf, type ExpenseNotice } from '../expenses/notice.ts'
 import { dayLabel, describeEvent } from '../groups/history.ts'
 import { inlineName, sortedMembers } from '../groups/members.ts'
 import { dateLabel, formatMoney } from '../money.ts'
-import { navigate } from '../router/router.ts'
+import { navigate, noticeFrom } from '../router/router.ts'
 import { expensePath, groupPath, newExpensePath, orderPath, payPath, personPath, settingsPath, tabClosePath, type GroupTab } from '../routes.ts'
 import { useSession } from '../session/context.ts'
 import { BackHeader, HomeHeader, Screen } from './Screen.tsx'
@@ -205,11 +205,6 @@ function GroupList({ groups }: { groups: GroupSummary[] }) {
       ))}
     </ul>
   )
-}
-
-// O aviso que outra tela deixa para o início (ex.: "Você saiu de Bar do Zé...")
-function noticeFrom(state: unknown): string | null {
-  return state && typeof state === 'object' && 'notice' in state && typeof state.notice === 'string' ? state.notice : null
 }
 
 export function HomeScreen() {

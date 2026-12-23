@@ -2,7 +2,7 @@ import type { GroupKind } from './api/groups.ts'
 import type { SessionState } from './session/context.ts'
 
 const SIGN_IN_PATHS = ['/entrar', '/entrar/email', '/entrar/email/enviado']
-const APP_PATHS = ['/', '/encerrados', '/perfil', '/perfil/nome', '/perfil/instalar', '/perfil/pix']
+const APP_PATHS = ['/', '/encerrados', '/perfil', '/perfil/nome', '/perfil/instalar', '/perfil/pix', '/perfil/excluir']
 
 // Um racha novo: /novo/rapido ou /novo/fixo
 const NEW_GROUP_PATHS: Record<string, GroupKind> = { '/novo/rapido': 'quick', '/novo/fixo': 'ongoing' }

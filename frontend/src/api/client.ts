@@ -35,6 +35,25 @@ export async function api<T>(path: string, options: { method?: string; body?: un
   return (await response.json()) as T
 }
 
+// Um arquivo da API (ex.: os dados exportados), com o nome que ela sugere no Content-Disposition
+export async function download(path: string): Promise<{ blob: Blob; fileName: string | null }> {
+  let response: Response
+  try {
+    response = await fetch(path, { headers: { 'X-Racha': '1' }, credentials: 'same-origin' })
+  } catch {
+    throw new ApiError(0, OFFLINE_MESSAGE)
+  }
+  if (!response.ok) throw new ApiError(response.status, await errorMessage(response))
+  return { blob: await response.blob(), fileName: fileNameOf(response.headers.get('Content-Disposition')) }
+}
+
+// filename="racha-dados-2026-12-22.json" (ou sem aspas). O nome vem da nossa API, mas só letras,
+// números, ponto e traço passam, para nenhum nome estranho virar caminho no aparelho
+function fileNameOf(disposition: string | null): string | null {
+  const name = /filename="?([^";]+)"?/i.exec(disposition ?? '')?.[1]
+  return name && /^[\w.-]+$/.test(name) ? name : null
+}
+
 // As respostas de erro da API trazem { error: "mensagem pronta para a tela" }
 async function errorMessage(response: Response): Promise<string> {
   try {

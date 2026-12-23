@@ -15,6 +15,8 @@ export type SessionContextValue = {
   retry: (options?: { quiet?: boolean }) => void
   signOut: () => Promise<void>
   signOutEverywhere: () => Promise<void>
+  // A conta foi excluída: a API já apagou a sessão, o site só esquece quem estava conectado
+  forget: () => void
 }
 
 export const SessionContext = createContext<SessionContextValue | null>(null)

@@ -1,8 +1,8 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { accountsApi, codeDigits, isEmail, LOGIN_CODE_LENGTH, type Providers } from '../api/accounts.ts'
 import { ApiError } from '../api/client.ts'
-import { Button, ErrorText, Explain, Heading, HelpText, Label, LinkButton, TextField } from '../components/ui/index.ts'
-import { navigate, useLocation } from '../router/router.ts'
+import { Button, ErrorText, Explain, Heading, HelpText, Label, LinkButton, TextField, Toast } from '../components/ui/index.ts'
+import { navigate, noticeFrom, useLocation } from '../router/router.ts'
 import { useSession } from '../session/context.ts'
 import { forgetPendingLogin, pendingLoginEmail, rememberPendingLogin } from '../session/pendingLogin.ts'
 import { BackHeader, Screen } from './Screen.tsx'
@@ -23,10 +23,12 @@ export function SignInScreen() {
   const [providers, setProviders] = useState<Providers | null>(null)
   // A API volta para /entrar?erro=google quando a pessoa cancela no Google ou algo não confere
   const [googleFailed] = useState(() => new URLSearchParams(window.location.search).get('erro') === 'google')
+  // O aviso de outra tela (ex.: a conta excluída) aparece uma vez
+  const [notice, setNotice] = useState(() => noticeFrom(window.history.state))
 
   useEffect(() => {
     accountsApi.providers().then(setProviders, () => setProviders({ google: false }))
-    if (window.location.search) window.history.replaceState(null, '', '/entrar')
+    if (window.location.search || noticeFrom(window.history.state)) window.history.replaceState(null, '', '/entrar')
   }, [])
 
   const google = providers?.google === true
@@ -35,6 +37,11 @@ export function SignInScreen() {
       bodyClassName="items-center justify-center gap-2.5 text-center"
       footer={
         <>
+          {notice && (
+            <Toast actionLabel="Ok" onAction={() => setNotice(null)}>
+              {notice}
+            </Toast>
+          )}
           {googleFailed && (
             <ErrorText role="alert" className="text-center">
               Não deu pra entrar com o Google. Tente de novo ou receba um link no e-mail.
