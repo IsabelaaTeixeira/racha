@@ -36,7 +36,7 @@ const unnamed: SessionState = { status: 'authenticated', user: { id: '1', email:
 
 describe('para onde cada pessoa vai', () => {
   it.each([
-    [anonymous, '/', '/entrar'],
+    [anonymous, '/', null],
     [anonymous, '/perfil', '/entrar'],
     [anonymous, '/entrar/email', null],
     [anonymous, '/entrar/link', null],
@@ -62,6 +62,19 @@ describe('para onde cada pessoa vai', () => {
     [unnamed, '/perfil/nome', null],
   ] as const)('%o em %s vai para %s', (session, path, expected) => {
     expect(redirectFor(session, path)).toBe(expected)
+  })
+
+  it('no app instalado, quem não entrou abre direto na tela de entrar', () => {
+    expect(redirectFor(anonymous, '/', true)).toBe('/entrar')
+    expect(redirectFor(anonymous, '/perfil', true)).toBe('/entrar')
+    expect(redirectFor(named, '/', true)).toBeNull()
+  })
+
+  it('a privacidade e os termos abrem para todos, até para quem ainda não disse o nome', () => {
+    for (const path of ['/privacidade', '/termos']) {
+      for (const session of [anonymous, named, unnamed]) expect(redirectFor(session, path)).toBeNull()
+      expect(redirectFor(anonymous, path, true)).toBeNull()
+    }
   })
 
   it('enquanto carrega, ninguém é mandado para lugar nenhum', () => {

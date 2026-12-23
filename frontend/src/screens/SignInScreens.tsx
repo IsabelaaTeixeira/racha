@@ -1,11 +1,13 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { accountsApi, codeDigits, isEmail, LOGIN_CODE_LENGTH, type Providers } from '../api/accounts.ts'
+import { accountsApi, codeDigits, isEmail, LOGIN_CODE_LENGTH } from '../api/accounts.ts'
 import { ApiError } from '../api/client.ts'
 import { Button, ErrorText, Explain, Heading, HelpText, Label, LinkButton, TextField, Toast } from '../components/ui/index.ts'
 import { navigate, noticeFrom, useLocation } from '../router/router.ts'
 import { useSession } from '../session/context.ts'
 import { forgetPendingLogin, pendingLoginEmail, rememberPendingLogin } from '../session/pendingLogin.ts'
 import { BackHeader, Screen } from './Screen.tsx'
+import { signedOutStart, useGoogleSignIn } from '../session/signIn.ts'
+import { SignInButtons, TermsNotice } from './SiteParts.tsx'
 
 const EMAIL_SHAPE_ERROR = 'Confere o e-mail: ele precisa de um @ e de um domínio, como voce@exemplo.com.'
 
@@ -20,18 +22,16 @@ function emailFromState(state: unknown): string | undefined {
 
 // Entrar: a primeira tela de quem não está conectado (tela 19 do protótipo)
 export function SignInScreen() {
-  const [providers, setProviders] = useState<Providers | null>(null)
+  const google = useGoogleSignIn()
   // A API volta para /entrar?erro=google quando a pessoa cancela no Google ou algo não confere
   const [googleFailed] = useState(() => new URLSearchParams(window.location.search).get('erro') === 'google')
   // O aviso de outra tela (ex.: a conta excluída) aparece uma vez
   const [notice, setNotice] = useState(() => noticeFrom(window.history.state))
 
   useEffect(() => {
-    accountsApi.providers().then(setProviders, () => setProviders({ google: false }))
     if (window.location.search || noticeFrom(window.history.state)) window.history.replaceState(null, '', '/entrar')
   }, [])
 
-  const google = providers?.google === true
   return (
     <Screen
       bodyClassName="items-center justify-center gap-2.5 text-center"
@@ -47,12 +47,8 @@ export function SignInScreen() {
               Não deu pra entrar com o Google. Tente de novo ou receba um link no e-mail.
             </ErrorText>
           )}
-          {google && <Button onClick={() => window.location.assign('/api/auth/google')}>Entrar com Google</Button>}
-          {/* Sem o Google, o e-mail é a ação principal da tela */}
-          <Button variant={google ? 'light' : 'primary'} onClick={() => navigate('/entrar/email')}>
-            Receber link no e-mail
-          </Button>
-          <HelpText className="text-center text-[13px]">Primeira vez? Entrar já cria a sua conta.</HelpText>
+          <SignInButtons google={google} />
+          <TermsNotice action="entrar" className="text-center" />
         </>
       }
     >
@@ -92,7 +88,7 @@ export function EmailSignInScreen() {
   return (
     <form onSubmit={submit} noValidate>
       <Screen
-        header={<BackHeader title="Entrar com e-mail" backTo="/entrar" />}
+        header={<BackHeader title="Entrar com e-mail" backTo={signedOutStart()} />}
         bodyClassName="pt-8"
         footer={
           <Button type="submit" disabled={!valid || sending}>
