@@ -6,7 +6,7 @@ import { PrivacyScreen, TermsScreen } from './LegalScreens.tsx'
 // Com a página pessoal preenchida em src/site.ts, o nome de quem mantém o Racha vira um link
 vi.mock('../site.ts', async (original) => ({
   ...(await original<typeof import('../site.ts')>()),
-  CONTROLLER: { name: 'Isabela T', url: 'https://exemplo.com/isabela' },
+  CONTROLLER: { name: 'Isabela T.', url: 'https://exemplo.com/isabela' },
 }))
 
 const anonymous: SessionContextValue = {
@@ -24,6 +24,6 @@ describe('quem mantém o Racha', () => {
     ['termos', <TermsScreen key="t" />],
   ])('na %s, o nome leva à página pessoal quando ela existe', (_, page) => {
     render(<SessionContext.Provider value={anonymous}>{page}</SessionContext.Provider>)
-    expect(screen.getByRole('link', { name: 'Isabela T' })).toHaveAttribute('href', 'https://exemplo.com/isabela')
+    expect(screen.getByRole('link', { name: 'Isabela T.' })).toHaveAttribute('href', 'https://exemplo.com/isabela')
   })
 })
