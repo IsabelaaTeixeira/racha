@@ -38,18 +38,22 @@ describe('aparência', () => {
     expect(resolveTheme('dark', false)).toBe('dark')
   })
 
-  it('guarda a escolha no navegador, e "seguir o celular" apaga a escolha guardada', () => {
+  it('sem escolha guardada, a aparência é o claro', () => {
+    expect(readPreference()).toBe('light')
+  })
+
+  it('guarda a escolha no navegador, também a de seguir o celular', () => {
     savePreference('dark')
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
     expect(readPreference()).toBe('dark')
     savePreference('system')
-    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBeNull()
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('system')
     expect(readPreference()).toBe('system')
   })
 
-  it('ignora valores estranhos guardados e volta para "seguir o celular"', () => {
+  it('ignora valores estranhos guardados e volta para o claro', () => {
     window.localStorage.setItem(THEME_STORAGE_KEY, 'roxo')
-    expect(readPreference()).toBe('system')
+    expect(readPreference()).toBe('light')
   })
 
   it('não quebra quando o navegador bloqueia o armazenamento', () => {
@@ -59,8 +63,10 @@ describe('aparência', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('bloqueado', 'SecurityError')
     })
-    expect(readPreference()).toBe('system')
+    expect(() => readPreference()).not.toThrow()
     expect(() => savePreference('dark')).not.toThrow()
+    // Sem armazenamento, a escolha vale enquanto a página estiver aberta
+    expect(readPreference()).toBe('dark')
   })
 
   it('aplica o tema no documento e na cor da barra do navegador', () => {
@@ -73,7 +79,16 @@ describe('aparência', () => {
     meta.remove()
   })
 
-  it('o hook segue o aparelho e troca sozinho quando o modo do aparelho muda', () => {
+  it('o app abre no claro mesmo com o aparelho no escuro', () => {
+    mockSystemTheme(true)
+    const { result } = renderHook(() => useTheme())
+    expect(result.current.preference).toBe('light')
+    expect(result.current.theme).toBe('light')
+    expect(document.documentElement.dataset.theme).toBe('light')
+  })
+
+  it('quem escolheu seguir o celular troca sozinho quando o modo do aparelho muda', () => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'system')
     const system = mockSystemTheme(false)
     const { result } = renderHook(() => useTheme())
     expect(result.current.theme).toBe('light')
@@ -83,12 +98,12 @@ describe('aparência', () => {
     expect(document.documentElement.dataset.theme).toBe('dark')
   })
 
-  it('a escolha da pessoa vale mais que o modo do aparelho e fica guardada', () => {
-    mockSystemTheme(true)
+  it('o escuro é uma escolha da pessoa, que fica guardada', () => {
+    mockSystemTheme(false)
     const { result } = renderHook(() => useTheme())
-    act(() => result.current.setPreference('light'))
-    expect(result.current.theme).toBe('light')
-    expect(document.documentElement.dataset.theme).toBe('light')
-    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
+    act(() => result.current.setPreference('dark'))
+    expect(result.current.theme).toBe('dark')
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
   })
 })

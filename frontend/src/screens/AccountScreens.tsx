@@ -122,9 +122,10 @@ function useDataExport() {
 }
 
 const APPEARANCE: Array<{ value: ThemePreference; label: string; description: string }> = [
-  { value: 'system', label: 'Seguir o celular', description: 'Segue o modo claro ou escuro do celular.' },
+  // O claro vem primeiro: é como o app abre (decisão de 23/12/2026)
   { value: 'light', label: 'Claro', description: 'Sempre claro, mesmo com o celular no escuro.' },
   { value: 'dark', label: 'Escuro', description: 'Sempre escuro, mesmo com o celular no claro.' },
+  { value: 'system', label: 'Seguir o celular', description: 'Segue o modo claro ou escuro do celular.' },
 ]
 
 // Perfil (tela 20 do protótipo). A chave Pix e os lembretes entram nos marcos deles.

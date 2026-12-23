@@ -8,9 +8,11 @@
   } catch {
     preference = null
   }
+  // Sem escolha guardada, sempre o claro (decisão de 23/12/2026); o aparelho só conta para
+  // quem escolheu "seguir o celular"
   var dark =
     preference === 'dark' ||
-    (preference !== 'light' &&
+    (preference === 'system' &&
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-color-scheme: dark)').matches)
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')

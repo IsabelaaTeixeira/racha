@@ -1,5 +1,7 @@
 // Aparência escolhida pela pessoa no perfil. Fica guardada só neste navegador
-// (decisão de 19/11/2026): celular e computador podem ter escolhas diferentes.
+// (decisão de 19/11/2026): celular e computador podem ter escolhas diferentes. Sem escolha
+// guardada, o app abre sempre no claro, o "Azulejo", mesmo com o aparelho no escuro
+// (decisão de 23/12/2026); o escuro e "seguir o celular" são escolhas de cada pessoa.
 export type ThemePreference = 'system' | 'light' | 'dark'
 export type ResolvedTheme = 'light' | 'dark'
 
@@ -11,19 +13,21 @@ const DARK_QUERY = '(prefers-color-scheme: dark)'
 // Cor da barra do navegador no celular, igual ao fundo de cada tema
 const THEME_COLORS: Record<ResolvedTheme, string> = { light: '#f5eedf', dark: '#1c1714' }
 
+const DEFAULT_PREFERENCE: ThemePreference = 'light'
+
 function isPreference(value: unknown): value is ThemePreference {
   return value === 'system' || value === 'light' || value === 'dark'
 }
 
 // Cópia em memória para quando o navegador bloqueia o armazenamento
-let memoryPreference: ThemePreference = 'system'
+let memoryPreference: ThemePreference = DEFAULT_PREFERENCE
 
 // O armazenamento pode não existir ou lançar erro (aba anônima, cookies bloqueados):
-// nesses casos vale a escolha feita nesta página, ou "seguir o celular", sem quebrar nada.
+// nesses casos vale a escolha feita nesta página, ou o claro, sem quebrar nada.
 export function readPreference(): ThemePreference {
   try {
     const value = window.localStorage.getItem(THEME_STORAGE_KEY)
-    return isPreference(value) ? value : 'system'
+    return isPreference(value) ? value : DEFAULT_PREFERENCE
   } catch {
     return memoryPreference
   }
@@ -32,8 +36,7 @@ export function readPreference(): ThemePreference {
 export function savePreference(preference: ThemePreference): void {
   memoryPreference = preference
   try {
-    if (preference === 'system') window.localStorage.removeItem(THEME_STORAGE_KEY)
-    else window.localStorage.setItem(THEME_STORAGE_KEY, preference)
+    window.localStorage.setItem(THEME_STORAGE_KEY, preference)
   } catch {
     // Sem armazenamento, a escolha vale só até fechar a página
   }
