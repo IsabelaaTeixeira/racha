@@ -25,6 +25,7 @@ import type { ThemePreference } from '../theme/theme.ts'
 import { useTheme } from '../theme/useTheme.ts'
 import { OwnPixCard } from './PixScreens.tsx'
 import { BackHeader, Screen } from './Screen.tsx'
+import { TermsNotice } from './SiteParts.tsx'
 
 function messageOf(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Algo deu errado. Tente de novo.'
@@ -69,9 +70,13 @@ export function NameScreen() {
         header={firstTime ? undefined : <BackHeader title="Perfil" backTo="/perfil" />}
         bodyClassName="pt-8"
         footer={
-          <Button type="submit" disabled={!valid || saving}>
-            {firstTime ? 'Continuar' : 'Salvar'}
-          </Button>
+          <>
+            {/* As contas de antes da frase confirmam aqui; a API guarda a data na primeira vez */}
+            {firstTime && <TermsNotice action="continuar" />}
+            <Button type="submit" disabled={!valid || saving}>
+              {firstTime ? 'Continuar' : 'Salvar'}
+            </Button>
+          </>
         }
       >
         <h1 className="m-0">

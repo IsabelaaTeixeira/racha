@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.tsx'
@@ -260,7 +260,7 @@ describe('o código do e-mail', () => {
     mockApi({ ...ANONYMOUS })
     start('/')
     expect(await screen.findByRole('button', { name: 'Receber link no e-mail' })).toBeInTheDocument()
-    expect(window.location.pathname).toBe('/entrar')
+    expect(window.location.pathname).toBe('/')
   })
 
   it('"Usar outro e-mail" esquece o pedido', async () => {
@@ -708,8 +708,125 @@ describe('admins e saída', () => {
   })
 })
 
+// O app instalado: o navegador responde que a tela está em display-mode standalone
+function asInstalledApp() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(display-mode: standalone)',
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  }))
+}
+
+describe('página inicial, privacidade e termos', () => {
+  it('quem abre o site no navegador sem ter entrado vê a página inicial, com os botões de entrar', async () => {
+    mockApi({ ...ANONYMOUS })
+    start('/')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Racha' })).toBeInTheDocument()
+    expect(screen.getByText('A conta, sem treta.')).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Lança', 'Calcula', 'Acerta'])
+    expect(screen.getByRole('button', { name: 'Receber link no e-mail' })).toBeInTheDocument()
+    expect(screen.getByText(/você confirma que tem 18 anos ou mais/)).toHaveTextContent(
+      'Primeira vez? Entrar já cria a sua conta. Ao entrar, você confirma que tem 18 anos ou mais, concorda com os termos de uso e leu a política de privacidade.',
+    )
+    expect(screen.getByRole('link', { name: 'termos de uso' })).toHaveAttribute('href', '/termos')
+    expect(screen.getByRole('link', { name: 'política de privacidade' })).toHaveAttribute('href', '/privacidade')
+    const footer = screen.getByRole('navigation', { name: 'Rodapé' })
+    expect(within(footer).getByRole('link', { name: 'contato@racha.dev' })).toHaveAttribute('href', 'mailto:contato@racha.dev')
+    expect(window.location.pathname).toBe('/')
+  })
+
+  it('com o Google configurado, a página inicial oferece os dois jeitos de entrar', async () => {
+    mockApi({ ...ANONYMOUS, 'GET /api/auth/providers': { status: 200, body: { google: true } } })
+    start('/')
+    expect(await screen.findByRole('button', { name: 'Entrar com Google' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Receber link no e-mail' })).toBeInTheDocument()
+  })
+
+  it('o voltar do e-mail, no navegador, leva de volta à página inicial', async () => {
+    const user = userEvent.setup()
+    mockApi({ ...ANONYMOUS })
+    start('/')
+    await user.click(await screen.findByRole('button', { name: 'Receber link no e-mail' }))
+    expect(await screen.findByRole('textbox', { name: 'Qual é o seu e-mail?' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Voltar' }))
+    expect(await screen.findByText('A conta, sem treta.')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/')
+  })
+
+  it('o app instalado abre direto na tela de entrar, sem a página inicial', async () => {
+    asInstalledApp()
+    mockApi({ ...ANONYMOUS })
+    start('/')
+    expect(await screen.findByRole('button', { name: 'Receber link no e-mail' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/entrar')
+    expect(screen.queryByRole('heading', { name: 'Lança' })).not.toBeInTheDocument()
+  })
+
+  it('a tela de entrar também mostra a frase, com os links', async () => {
+    mockApi({ ...ANONYMOUS })
+    start('/entrar')
+    expect(await screen.findByText(/você confirma que tem 18 anos ou mais/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'termos de uso' })).toHaveAttribute('href', '/termos')
+  })
+
+  it('o link da frase abre a privacidade sem recarregar, com a data, o responsável e o resumo', async () => {
+    const user = userEvent.setup()
+    mockApi({ ...ANONYMOUS })
+    start('/')
+    await user.click(await screen.findByRole('link', { name: 'política de privacidade' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Privacidade' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/privacidade')
+    expect(document.title).toBe('Privacidade · Racha')
+    expect(screen.getByText('Atualizada em', { exact: false })).toHaveTextContent('Atualizada em 23 de dezembro de 2026')
+    expect(screen.getByText(/O Racha é mantido por Isabela T, pessoa física/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Em resumo' })).toBeInTheDocument()
+    const index = screen.getByRole('navigation', { name: 'Nesta página' })
+    expect(within(index).getByRole('link', { name: 'Cookies e o que fica no seu aparelho' })).toHaveAttribute(
+      'href',
+      '#cookies',
+    )
+    expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/entrar')
+  })
+
+  it('quem entrou e ainda não disse o nome pode ler os termos, e volta para os rachas', async () => {
+    mockApi({ 'GET /api/me': { status: 200, body: { ...LIA, name: null } } })
+    start('/termos')
+    expect(await screen.findByRole('link', { name: 'Seus rachas' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('heading', { level: 1, name: 'Termos de uso' })).toBeInTheDocument()
+    expect(screen.getByText('Atualizados em', { exact: false })).toHaveTextContent('Atualizados em 23 de dezembro de 2026')
+    expect(screen.getByRole('heading', { name: 'O Racha não movimenta dinheiro' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/termos')
+  })
+
+  it('com a API fora do ar, a privacidade abre do mesmo jeito', async () => {
+    mockApi({ 'GET /api/me': { status: 503 } })
+    start('/privacidade')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Privacidade' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Entrar' })).toBeInTheDocument())
+    expect(screen.queryByText(/fora do ar/i)).not.toBeInTheDocument()
+  })
+
+  it('o primeiro nome mostra a frase; mudar o nome depois, não', async () => {
+    mockApi({ 'GET /api/me': { status: 200, body: { ...LIA, name: null } } })
+    start('/perfil/nome')
+    expect(await screen.findByText(/Ao continuar, você confirma que tem 18 anos ou mais/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'política de privacidade' })).toHaveAttribute('href', '/privacidade')
+    cleanup()
+
+    mockApi({ 'GET /api/me': { status: 200, body: LIA } })
+    start('/perfil/nome')
+    expect(await screen.findByRole('button', { name: 'Salvar' })).toBeInTheDocument()
+    expect(screen.queryByText(/18 anos/)).not.toBeInTheDocument()
+  })
+})
+
 describe('acessibilidade das telas', () => {
   it.each([
+    ['página inicial', '/', ANONYMOUS],
+    ['privacidade', '/privacidade', ANONYMOUS],
+    ['termos', '/termos', ANONYMOUS],
     ['entrar', '/entrar', ANONYMOUS],
     ['e-mail', '/entrar/email', ANONYMOUS],
     ['link', '/entrar/link#t=x', ANONYMOUS],

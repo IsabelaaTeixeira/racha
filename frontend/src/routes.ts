@@ -2,6 +2,12 @@ import type { GroupKind } from './api/groups.ts'
 import type { SessionState } from './session/context.ts'
 
 const SIGN_IN_PATHS = ['/entrar', '/entrar/email', '/entrar/email/enviado']
+// A privacidade e os termos: abrem para todos, tenham entrado ou não
+const LEGAL_PATHS = ['/privacidade', '/termos']
+
+export function isLegalPath(path: string): boolean {
+  return LEGAL_PATHS.includes(path)
+}
 const APP_PATHS = ['/', '/encerrados', '/perfil', '/perfil/nome', '/perfil/instalar', '/perfil/pix', '/perfil/excluir']
 
 // Um racha novo: /novo/rapido ou /novo/fixo
@@ -196,14 +202,19 @@ function isAppPath(path: string): boolean {
 }
 
 // Para onde a pessoa deve ir, ou null se pode ficar onde está:
-// - quem não entrou só vê as telas de entrar;
+// - quem não entrou só vê as telas de entrar e, no navegador, a página inicial em /; o app
+//   instalado (standalone) abre direto na tela de entrar;
 // - quem entrou não volta para elas e, sem nome, primeiro diz como quer aparecer;
-// - o link do e-mail e o convite abrem para todos (o convite, também para quem ainda não
-//   disse o nome: a pessoa escolhe ou digita o nome dela no próprio convite).
-export function redirectFor(session: SessionState, path: string): string | null {
+// - o link do e-mail, o convite, a privacidade e os termos abrem para todos (o convite, também
+//   para quem ainda não disse o nome: a pessoa escolhe ou digita o nome dela no próprio convite;
+//   os termos e a privacidade, porque a frase do primeiro nome leva até eles).
+export function redirectFor(session: SessionState, path: string, standalone = false): string | null {
   if (session.status === 'loading' || session.status === 'unavailable' || path === '/entrar/link') return null
-  if (parseInvitePath(path) !== null || parseViewPath(path) !== null) return null
-  if (session.status === 'anonymous') return SIGN_IN_PATHS.includes(path) ? null : '/entrar'
+  if (parseInvitePath(path) !== null || parseViewPath(path) !== null || isLegalPath(path)) return null
+  if (session.status === 'anonymous') {
+    if (SIGN_IN_PATHS.includes(path) || (path === '/' && !standalone)) return null
+    return '/entrar'
+  }
   if (SIGN_IN_PATHS.includes(path) || !isAppPath(path)) return '/'
   if (!session.user.name && path !== '/perfil/nome') return '/perfil/nome'
   return null

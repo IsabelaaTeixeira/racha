@@ -59,6 +59,11 @@
   /* Sobre o azul sólido (herói), o secundário marrom some (contraste 1,3): fica igual ao principal */
   --c-ink-2-on-blue: #ffffff;
   --c-ink-3-on-blue: #ffffff;
+  /* A faixa da página inicial: o azul do ícone, igual nos dois temas (escolha de 23/12/2026),
+     com o texto creme e o R do ícone. O escuro não troca estes valores. */
+  --c-azulejo: #1e4c96;
+  --c-on-azulejo: #f5eedf;
+  --c-azulejo-ink: #2b2118; /* a sombra do R */
 }
 
 [data-theme='dark'] {
@@ -175,6 +180,9 @@
   --color-toast-bg: var(--c-toast-bg);
   --color-toast-text: var(--c-toast-text);
   --color-toast-border: var(--c-toast-border);
+  --color-azulejo: var(--c-azulejo);
+  --color-on-azulejo: var(--c-on-azulejo);
+  --color-azulejo-ink: var(--c-azulejo-ink);
 
   /* Sombras "carimbo": deslocadas e sem desfoque, sempre na cor do papel */
   --shadow-button: 4px 4px 0 var(--c-shadow);

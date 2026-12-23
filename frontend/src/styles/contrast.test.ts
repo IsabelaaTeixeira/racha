@@ -42,6 +42,7 @@ const TEXT_PAIRS: Array<[string, string]> = [
   ['ink-2', 'surface'],
   ['ink-3', 'surface'],
   ['on-blue', 'blue'],
+  ['on-azulejo', 'azulejo'],
   ['on-mustard', 'mustard'],
   ['on-danger', 'danger'],
   ['on-disabled', 'disabled'],
