@@ -2,7 +2,7 @@
 
 Aplicativo web para dividir despesas entre amigos. Cada pessoa lança o que pagou, o app calcula quem deve quanto a quem e gera o QR code Pix para acertar as contas.
 
-> Em desenvolvimento. O M1 (identidade visual, contas com link no e-mail e Google, e o app instalável), o M2 (rachas, convite por link, admins e saída), o M3 (contas com as seis formas de dividir, taxa de serviço e saldo de cada pessoa) o M4 (quem deve a quem, com simplificação das dívidas, pagamentos parciais e encerramento do racha) a comanda aberta (anotar os pedidos durante a noite e fechar a conta no fim) e o M5 (Pix com QR code e copia e cola, chaves criptografadas e o link de consulta para quem não tem conta) estão prontos. Próximo marco: **M6, lembretes**.
+> Em desenvolvimento. O M1 (identidade visual, contas com link no e-mail e Google, e o app instalável), o M2 (rachas, convite por link, admins e saída), o M3 (contas com as seis formas de dividir, taxa de serviço e saldo de cada pessoa) o M4 (quem deve a quem, com simplificação das dívidas, pagamentos parciais e encerramento do racha) a comanda aberta (anotar os pedidos durante a noite e fechar a conta no fim) e o M5 (Pix com QR code e copia e cola, chaves criptografadas e o link de consulta para quem não tem conta) estão prontos. Agora o app se prepara para ir ao ar: o envio de e-mail pelo Resend e a privacidade da conta (excluir a conta e baixar os próprios dados) já estão prontos; faltam a página inicial pública com a de privacidade, o backup criptografado e a montagem do servidor. Depois vem o **M6, lembretes**.
 
 ## Stack
 
