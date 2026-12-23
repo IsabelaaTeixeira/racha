@@ -50,6 +50,10 @@ services:
       # O stack local não manda e-mail para fora: pedir o link de login responde que o envio
       # está indisponível (entre com o Google ou use o modo de desenvolvimento)
       Email__Enabled: "false"
+      # Soma as visitas pelos registros do Caddy, como em produção
+      Visits__LogDirectory: /logs/caddy
+    volumes:
+      - logs-mascarado:/logs/caddy:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -61,8 +65,13 @@ services:
       SITE_ADDRESS: http://localhost:8080
     ports:
       - "127.0.0.1:8080:8080"
+    volumes:
+      - logs-completo:/logs/completo
+      - logs-mascarado:/logs/mascarado
     depends_on:
       - api
 
 volumes:
   db-data:
+  logs-completo:
+  logs-mascarado:
