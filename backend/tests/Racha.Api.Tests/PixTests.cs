@@ -103,7 +103,7 @@ public sealed class PixTests(TestDatabase database) : IClassFixture<TestDatabase
     public async Task Trocar_a_chave_pede_um_login_recente()
     {
         await using var racha = await RachaAsync("recente");
-        racha.App.Time.Advance(PixService.RecentLogin + TimeSpan.FromMinutes(1));
+        racha.App.Time.Advance(SessionService.RecentLogin + TimeSpan.FromMinutes(1));
 
         var old = await SetOwnAsync(racha.Lia, PixKeyTypes.Email, "lia@exemplo.com");
         await racha.App.LoginAsync(racha.Lia, "recente-lia@exemplo.com");

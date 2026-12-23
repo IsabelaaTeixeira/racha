@@ -7,6 +7,12 @@ namespace Racha.Api.Accounts;
 /// <summary>Cria, encontra e derruba sessões.</summary>
 public sealed class SessionService(RachaDbContext db, TimeProvider time, IOptions<AccountsOptions> options)
 {
+    /// <summary>
+    /// Trocar a própria chave Pix e excluir a conta pedem um login feito há no máximo 10 minutos
+    /// (decisão de 19/11/2026): quem roubasse a sessão não faria nenhuma das duas coisas.
+    /// </summary>
+    public static readonly TimeSpan RecentLogin = TimeSpan.FromMinutes(10);
+
     /// <summary>Abre uma sessão nova e devolve o token, que só existe aqui e no cookie.</summary>
     public async Task<(Session Session, string Token)> CreateAsync(Guid userId, CancellationToken cancellationToken)
     {

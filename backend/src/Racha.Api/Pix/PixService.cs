@@ -37,9 +37,6 @@ public sealed record ReceiverKey(string Type, string Key, Guid? InformedById)
 /// </summary>
 public sealed class PixService(RachaDbContext db, PixCrypto crypto, INoticeEmailSender notices, TimeProvider time)
 {
-    /// <summary>Trocar a própria chave pede um login feito há no máximo 10 minutos (decisão de 19/11/2026).</summary>
-    public static readonly TimeSpan RecentLogin = TimeSpan.FromMinutes(10);
-
     public DateTimeOffset Now => time.GetUtcNow();
 
     /// <summary>A própria chave aberta, ou null sem chave.</summary>
@@ -54,7 +51,7 @@ public sealed class PixService(RachaDbContext db, PixCrypto crypto, INoticeEmail
     public async Task<(PixOutcome, ReceiverKey?)> SetOwnAsync(
         User user, DateTimeOffset sessionCreatedAt, string? type, string? value, CancellationToken cancellationToken)
     {
-        if (Now - sessionCreatedAt > RecentLogin)
+        if (Now - sessionCreatedAt > SessionService.RecentLogin)
         {
             return (PixOutcome.Reauthenticate, null);
         }

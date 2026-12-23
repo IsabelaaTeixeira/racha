@@ -78,3 +78,14 @@ public sealed class LoginCodeFailure
     public required string Email { get; set; }
     public DateTimeOffset FailedAt { get; set; }
 }
+
+/// <summary>
+/// Uma conta excluída: só o identificador aleatório dela e quando, sem e-mail nem nome. Fica
+/// guardada pelo mesmo prazo das cópias de segurança (30 dias), para a exclusão ser refeita se
+/// uma cópia de antes dela for restaurada (decisão de 22/12/2026).
+/// </summary>
+public sealed class DeletedAccount
+{
+    public Guid UserId { get; set; }
+    public DateTimeOffset DeletedAt { get; set; }
+}

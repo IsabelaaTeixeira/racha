@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -34,6 +35,8 @@ public static class AccountsEndpoints
 
     private const string InvalidName = "O nome precisa ter de 1 a 60 caracteres.";
 
+    private const string ReauthenticateToDelete = "Por segurança, entre de novo antes de excluir a conta.";
+
     public static RouteGroupBuilder MapAccounts(this RouteGroupBuilder api)
     {
         var auth = api.MapGroup("/auth").WithTags("auth");
@@ -48,6 +51,9 @@ public static class AccountsEndpoints
         var me = api.MapGroup("/me").WithTags("me").RequireAuthorization();
         me.MapGet("/", GetMeAsync);
         me.MapPatch("/", UpdateMeAsync);
+        me.MapDelete("/", DeleteMeAsync);
+        me.MapGet("/deletion", PreviewDeletionAsync);
+        me.MapGet("/export", ExportAsync);
         return api;
     }
 
@@ -186,6 +192,64 @@ public static class AccountsEndpoints
         return TypedResults.Ok(UserResponse.From(user));
     }
 
+    // O que acontece em cada racha se a pessoa excluir a conta, e se ela precisa entrar de novo antes
+    private static async Task<Results<Ok<DeletionPreview>, UnauthorizedHttpResult>> PreviewDeletionAsync(
+        ClaimsPrincipal principal, RachaDbContext db, AccountDeletionService deletion, CancellationToken cancellationToken)
+    {
+        var (user, session) = await CurrentAsync(principal, db, cancellationToken);
+        if (user is null || session is null)
+        {
+            return TypedResults.Unauthorized();
+        }
+        return TypedResults.Ok(await deletion.PreviewAsync(user, session.CreatedAt, cancellationToken));
+    }
+
+    private static async Task<Results<NoContent, JsonHttpResult<ReauthResponse>, UnauthorizedHttpResult>> DeleteMeAsync(
+        HttpContext context,
+        ClaimsPrincipal principal,
+        RachaDbContext db,
+        AccountDeletionService deletion,
+        SessionCookie cookie,
+        CancellationToken cancellationToken)
+    {
+        var (user, session) = await CurrentAsync(principal, db, cancellationToken);
+        if (user is null || session is null)
+        {
+            return TypedResults.Unauthorized();
+        }
+        if (await deletion.DeleteAsync(user, session.CreatedAt, cancellationToken) == DeletionOutcome.Reauthenticate)
+        {
+            return TypedResults.Json(new ReauthResponse(ReauthenticateToDelete, Reauth: true), statusCode: StatusCodes.Status403Forbidden);
+        }
+        cookie.Delete(context.Response);
+        return TypedResults.NoContent();
+    }
+
+    // O arquivo vai direto para o download; no-store para nenhum cache guardar uma cópia
+    private static async Task<Results<FileContentHttpResult, UnauthorizedHttpResult>> ExportAsync(
+        HttpContext context, ClaimsPrincipal principal, RachaDbContext db, AccountExportService export, CancellationToken cancellationToken)
+    {
+        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == principal.UserId(), cancellationToken);
+        if (user is null)
+        {
+            return TypedResults.Unauthorized();
+        }
+        var data = await export.BuildAsync(user, principal.SessionId(), cancellationToken);
+        context.Response.Headers.CacheControl = "no-store";
+        return TypedResults.File(
+            JsonSerializer.SerializeToUtf8Bytes(data, AccountExportService.Json), "application/json; charset=utf-8", export.FileName());
+    }
+
+    private static async Task<(User? User, Session? Session)> CurrentAsync(
+        ClaimsPrincipal principal, RachaDbContext db, CancellationToken cancellationToken)
+    {
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == principal.UserId(), cancellationToken);
+        var session = principal.SessionId() is { } sessionId
+            ? await db.Sessions.AsNoTracking().SingleOrDefaultAsync(s => s.Id == sessionId, cancellationToken)
+            : null;
+        return (user, session);
+    }
+
     /// <summary>O nome sem espaços nas pontas, de 1 a 60 caracteres e sem caracteres de controle.</summary>
     internal static string? NormalizeName(string? name)
     {
@@ -219,3 +283,9 @@ public sealed record UserResponse(Guid Id, string Email, string? Name)
 
 /// <summary>A conta que entrou e se ela acabou de ser criada (aí o site pede o nome).</summary>
 public sealed record LoginResponse(UserResponse User, bool Created);
+
+/// <summary>
+/// Trocar a chave Pix e excluir a conta pedem um login recente: o site manda a pessoa entrar de
+/// novo (<see cref="SessionService.RecentLogin"/>).
+/// </summary>
+public sealed record ReauthResponse(string Error, bool Reauth);
