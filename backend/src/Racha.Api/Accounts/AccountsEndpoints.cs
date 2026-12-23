@@ -175,7 +175,7 @@ public static class AccountsEndpoints
     }
 
     private static async Task<Results<Ok<UserResponse>, JsonHttpResult<ErrorResponse>, UnauthorizedHttpResult>> UpdateMeAsync(
-        UpdateMeRequest request, ClaimsPrincipal principal, RachaDbContext db, CancellationToken cancellationToken)
+        UpdateMeRequest request, ClaimsPrincipal principal, RachaDbContext db, TimeProvider time, CancellationToken cancellationToken)
     {
         var name = NormalizeName(request.Name);
         if (name is null)
@@ -188,6 +188,9 @@ public static class AccountsEndpoints
             return TypedResults.Unauthorized();
         }
         user.Name = name;
+        // A tela do nome repete a frase dos 18 anos e dos termos: quem tem conta de antes dela
+        // confirma aqui
+        user.TermsAcceptedAt ??= time.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(UserResponse.From(user));
     }

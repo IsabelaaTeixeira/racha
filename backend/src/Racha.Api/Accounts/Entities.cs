@@ -22,6 +22,13 @@ public sealed class User
 
     public DateTimeOffset CreatedAt { get; set; }
 
+    /// <summary>
+    /// Quando a pessoa confirmou que tem 18 anos ou mais e aceitou os termos de uso: a frase fica
+    /// logo abaixo dos botões que criam a conta (decisão de 23/12/2026). Null só nas contas
+    /// criadas antes da frase existir; elas confirmam ao dizer o nome.
+    /// </summary>
+    public DateTimeOffset? TermsAcceptedAt { get; set; }
+
     /// <summary>O tipo da chave Pix da pessoa (veja <see cref="Pix.PixKeyTypes"/>), ou null sem chave.</summary>
     public string? PixType { get; set; }
 

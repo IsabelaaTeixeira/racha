@@ -63,6 +63,7 @@ public sealed class GoogleLoginService(RachaDbContext db, TimeProvider time)
             Name = ShortName(name),
             GoogleSubject = subject,
             CreatedAt = now,
+            TermsAcceptedAt = now,
         };
         db.Users.Add(user);
         try

@@ -5,6 +5,7 @@ using Racha.Api.Expenses;
 using Racha.Api.Groups;
 using Racha.Api.Settling;
 using Racha.Api.Tabs;
+using Racha.Api.Visits;
 
 namespace Racha.Api.Data;
 
@@ -27,6 +28,7 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<TabOrder> TabOrders => Set<TabOrder>();
     public DbSet<TabOrderConsumer> TabOrderConsumers => Set<TabOrderConsumer>();
+    public DbSet<DailyVisit> DailyVisits => Set<DailyVisit>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -69,6 +71,13 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
             deleted.HasKey(d => d.UserId);
             deleted.Property(d => d.UserId).ValueGeneratedNever();
             deleted.HasIndex(d => d.DeletedAt);
+        });
+
+        modelBuilder.Entity<DailyVisit>(visits =>
+        {
+            // Um total por dia e grupo de páginas; nada liga essas linhas a uma pessoa
+            visits.HasKey(v => new { v.Day, v.Page });
+            visits.Property(v => v.Page).HasMaxLength(DailyVisit.PageMaxLength);
         });
 
         modelBuilder.Entity<Group>(group =>

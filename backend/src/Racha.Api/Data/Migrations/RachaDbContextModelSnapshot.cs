@@ -204,6 +204,10 @@ namespace Racha.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("pix_updated_at");
 
+                    b.Property<DateTimeOffset?>("TermsAcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("terms_accepted_at");
+
                     b.HasKey("Id")
                         .HasName("pk_users");
 
@@ -741,6 +745,31 @@ namespace Racha.Api.Data.Migrations
                         .HasDatabaseName("ix_tab_order_consumers_member_id");
 
                     b.ToTable("tab_order_consumers");
+                });
+
+            modelBuilder.Entity("Racha.Api.Visits.DailyVisit", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<string>("Page")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("page");
+
+                    b.Property<int>("Views")
+                        .HasColumnType("integer")
+                        .HasColumnName("views");
+
+                    b.Property<int>("Visitors")
+                        .HasColumnType("integer")
+                        .HasColumnName("visitors");
+
+                    b.HasKey("Day", "Page")
+                        .HasName("pk_daily_visits");
+
+                    b.ToTable("daily_visits");
                 });
 
             modelBuilder.Entity("Racha.Api.Accounts.Session", b =>
