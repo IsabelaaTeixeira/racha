@@ -149,7 +149,9 @@ describe('conta', () => {
     const user = userEvent.setup()
     mockApi({ 'GET /api/me': { status: 200, body: LIA } })
     start('/perfil')
-    await user.click(await screen.findByRole('button', { name: 'Escuro' }))
+    // Sem escolha guardada, o app está no claro
+    expect(await screen.findByRole('button', { name: 'Claro' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Escuro' }))
     expect(screen.getByRole('button', { name: 'Escuro' })).toHaveAttribute('aria-pressed', 'true')
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(window.localStorage.getItem('racha.theme')).toBe('dark')

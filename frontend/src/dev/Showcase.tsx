@@ -45,9 +45,9 @@ import { useTheme } from '../theme/useTheme.ts'
 export function Showcase() {
   const { preference, setPreference } = useTheme()
   const appearance: Array<[ThemePreference, string]> = [
-    ['system', 'Seguir o celular'],
     ['light', 'Claro'],
     ['dark', 'Escuro'],
+    ['system', 'Seguir o celular'],
   ]
 
   return (
