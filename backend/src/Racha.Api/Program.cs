@@ -13,6 +13,7 @@ using Racha.Api.Security;
 using Racha.Api.Settling;
 using Racha.Api.Sharing;
 using Racha.Api.Tabs;
+using Racha.Api.Visits;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -57,6 +58,7 @@ builder.Services.AddAccounts(builder.Configuration, builder.Environment);
 builder.Services.AddGroups(builder.Environment);
 builder.Services.AddPix(builder.Environment);
 builder.Services.AddEmail(builder.Environment);
+builder.Services.AddVisits(builder.Configuration);
 
 builder.Services.AddOpenApi(openApi => openApi.AddDocumentTransformer((document, _, _) =>
 {

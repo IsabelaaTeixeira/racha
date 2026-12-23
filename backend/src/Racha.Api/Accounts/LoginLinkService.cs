@@ -197,7 +197,7 @@ public sealed partial class LoginLinkService(
         {
             return new LoginResult(user, Created: false);
         }
-        user = new User { Id = Guid.CreateVersion7(now), Email = link.Email, CreatedAt = now };
+        user = new User { Id = Guid.CreateVersion7(now), Email = link.Email, CreatedAt = now, TermsAcceptedAt = now };
         db.Users.Add(user);
         try
         {

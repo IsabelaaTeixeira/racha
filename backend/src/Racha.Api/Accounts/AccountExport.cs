@@ -52,6 +52,7 @@ public sealed class AccountExportService(
             user.Email,
             user.Name,
             user.CreatedAt,
+            user.TermsAcceptedAt,
             user.GoogleSubject is not null,
             key is null ? null : new PixKeyData(key.Type, key.Masked, user.PixUpdatedAt));
         var sessions = await db.Sessions.AsNoTracking()
@@ -120,7 +121,8 @@ public sealed record AccountExport(
     string About, int Version, DateTimeOffset ExportedAt, AccountData Account, IReadOnlyList<SessionData> Sessions, IReadOnlyList<GroupData> Groups);
 
 /// <param name="GoogleLinked">Se a conta já entrou com o Google (o identificador do Google não sai).</param>
-public sealed record AccountData(string Email, string? Name, DateTimeOffset CreatedAt, bool GoogleLinked, PixKeyData? PixKey);
+public sealed record AccountData(
+    string Email, string? Name, DateTimeOffset CreatedAt, DateTimeOffset? TermsAcceptedAt, bool GoogleLinked, PixKeyData? PixKey);
 
 public sealed record PixKeyData(string Type, string Masked, DateTimeOffset? UpdatedAt);
 

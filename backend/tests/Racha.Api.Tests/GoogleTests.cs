@@ -94,6 +94,8 @@ public sealed class GoogleTests(TestDatabase database) : IClassFixture<TestDatab
         Assert.Equal("nova.google@gmail.com", login.User.Email);
         Assert.Equal("Nova Pessoa", login.User.Name);
         Assert.Equal("sub-nova", login.User.GoogleSubject);
+        // A frase dos 18 anos e dos termos fica logo abaixo do botão do Google
+        Assert.Equal(app.Time.Now, login.User.TermsAcceptedAt);
     }
 
     [Fact]
