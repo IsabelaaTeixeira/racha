@@ -1,7 +1,7 @@
 # A cópia de segurança do banco: faz, confere, criptografa e manda para fora do servidor.
 # A mesma imagem restaura uma cópia (ver deploy/README.md).
 # O build parte da raiz do repositório: docker build -f backup/Dockerfile .
-FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 # O cliente do Postgres precisa ser da mesma versão principal do banco (18), ou mais nova.
 # O CI passa um ALPINE_REFRESH diferente a cada build, para as correções de segurança do Alpine
