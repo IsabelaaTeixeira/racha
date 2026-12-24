@@ -2,7 +2,7 @@
 
 Aplicativo web para dividir despesas entre amigos. Cada pessoa lança o que pagou, o app calcula quem deve quanto a quem e gera o QR code Pix para acertar as contas.
 
-> Em desenvolvimento. O M1 (identidade visual, contas com link no e-mail e Google, e o app instalável), o M2 (rachas, convite por link, admins e saída), o M3 (contas com as seis formas de dividir, taxa de serviço e saldo de cada pessoa) o M4 (quem deve a quem, com simplificação das dívidas, pagamentos parciais e encerramento do racha) a comanda aberta (anotar os pedidos durante a noite e fechar a conta no fim) e o M5 (Pix com QR code e copia e cola, chaves criptografadas e o link de consulta para quem não tem conta) estão prontos. Agora o app se prepara para ir ao ar: o envio de e-mail pelo Resend e a privacidade da conta (excluir a conta e baixar os próprios dados) já estão prontos; faltam a página inicial pública com a de privacidade, o backup criptografado e a montagem do servidor. Depois vem o **M6, lembretes**.
+> Em desenvolvimento. O M1 (identidade visual, contas com link no e-mail e Google, e o app instalável), o M2 (rachas, convite por link, admins e saída), o M3 (contas com as seis formas de dividir, taxa de serviço e saldo de cada pessoa) o M4 (quem deve a quem, com simplificação das dívidas, pagamentos parciais e encerramento do racha) a comanda aberta (anotar os pedidos durante a noite e fechar a conta no fim) e o M5 (Pix com QR code e copia e cola, chaves criptografadas e o link de consulta para quem não tem conta) estão prontos. Agora o app se prepara para ir ao ar: o envio de e-mail pelo Resend, a privacidade da conta (excluir a conta e baixar os próprios dados), a página inicial com a privacidade e os termos, e o backup criptografado já estão prontos; falta a montagem do servidor. Depois vem o **M6, lembretes**.
 
 ## Stack
 
@@ -29,6 +29,7 @@ make api      # API em http://localhost:8000 (documentação em /api/openapi/v1.
 make web      # frontend em http://localhost:5173
 make check    # roda as mesmas verificações do CI
 make stack    # tudo em containers, como em produção: http://localhost:8080
+make backup-test  # testa a cópia de segurança e a restauração, de ponta a ponta
 ```
 
 Rode `make` sem argumentos para ver todos os comandos.

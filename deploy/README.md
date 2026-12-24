@@ -60,7 +60,7 @@ ssh-keyscan -t ed25519 SEU_DOMINIO_OU_IP > known_hosts_vps
 
 As imagens do GHCR nascem privadas. Escolha uma das opções:
 
-- Torne os pacotes `racha-api` e `racha-web` públicos (*GitHub → Packages → Package settings*). Para um projeto de código aberto, é o mais simples.
+- Torne os pacotes `racha-api`, `racha-web` e `racha-backup` públicos (*GitHub → Packages → Package settings*). Para um projeto de código aberto, é o mais simples.
 - Ou, no servidor, como `deploy`: `docker login ghcr.io` com um token que tenha só a permissão `read:packages`.
 
 ## 6. E-mail (Resend)
@@ -73,6 +73,68 @@ O link de login e os avisos (como "Sua chave Pix mudou") saem pelo [Resend](http
 4. Os e-mails saem como `Racha <avisos@SEU_DOMINIO>`, e as respostas vão para `contato@SEU_DOMINIO`. Para recebê-las, encaminhe esse endereço para a sua caixa de e-mail (na Cloudflare, *Email Routing*, que é grátis).
 
 Quando os 100 e-mails do dia acabam, pedir o link responde "Não deu para mandar o link agora. Tente de novo depois das 21h ou entre com o Google." A cota volta à meia-noite UTC, 21h em Brasília. Uma chave recusada, a cota do mês esgotada ou um domínio fora do ar aparecem como erro no log da API (`docker compose logs api`), sem o endereço de ninguém.
+
+## 7. Cópia de segurança (Backblaze, age e Healthchecks)
+
+Todo dia, às 3h de Brasília, o container `backup` exporta o banco, restaura a cópia num banco temporário e compara os totais de cada tabela, criptografa com o [age](https://age-encryption.org) e manda para o [Backblaze B2](https://www.backblaze.com/cloud-storage) (10 GB grátis). Se alguma etapa falhar, nada é enviado, o Healthchecks avisa por e-mail e uma nova tentativa sai em uma hora. As sessões e os links de login ficam fora da cópia: depois de restaurar, todo mundo entra de novo.
+
+Prepare tudo antes de subir o site pela primeira vez:
+
+1. **Par de chaves do age**, na sua máquina, nunca no servidor (`sudo apt install age`):
+
+   ```bash
+   age-keygen
+   ```
+
+   Guarde a linha `AGE-SECRET-KEY-...` no gerenciador de senhas: sem ela, nenhuma cópia abre. A chave pública (`age1...`) vai em `BACKUP_AGE_RECIPIENT`, no `.env` do servidor.
+
+2. **Bucket no Backblaze**: crie um bucket privado, com um nome difícil de adivinhar. A região aparece no endereço dele (`s3.us-east-005.backblazeb2.com`). Nas regras de ciclo de vida, escolha uma regra própria para o bucket inteiro (prefixo vazio): esconder **27** dias depois do envio e apagar **1** dia depois de esconder. A regra roda uma vez por dia, então cada arquivo some entre 28 e 30 dias depois. O prazo de 30 dias está na página de privacidade, e os dois precisam mudar juntos. Não ligue o Object Lock, que impede a regra de apagar.
+
+3. **Duas chaves do Backblaze**, criadas pela [linha de comando](https://www.backblaze.com/docs/cloud-storage-command-line-tools), que deixa escolher cada permissão:
+
+   ```bash
+   b2 key create --bucket NOME_DO_BUCKET racha-servidor writeFiles
+   b2 key create --bucket NOME_DO_BUCKET racha-restaurar listFiles,readFiles
+   ```
+
+   A primeira só grava e vai no `.env` (`BACKUP_KEY_ID` e `BACKUP_KEY`): quem invadir o servidor não lê, não lista e não apaga as cópias. A segunda fica só no gerenciador de senhas.
+
+4. **Healthchecks.io**: crie um *check* com período de 1 dia e tolerância de 3 horas, e ponha o endereço dele em `HEALTHCHECK_URL`. O sinal não leva nenhum dado do app.
+
+Na primeira vez que o container sobe, a cópia sai na hora. Confira com `docker compose logs backup`. Para fazer uma cópia agora: `docker compose run --rm backup backup`.
+
+### O ensaio, a cada 3 meses
+
+Na sua máquina, com a chave de leitura e a chave privada à mão:
+
+```bash
+make restore-check
+```
+
+Ele abre a cópia mais nova num banco descartável, na memória, mostra quantas contas e rachas voltaram e apaga tudo. É a única prova de que a chave privada guardada abre mesmo as cópias.
+
+### Restaurar de verdade
+
+No servidor, como `deploy`, em `~/racha` (num servidor novo, depois das seções 1 a 5, com o mesmo `.env`):
+
+```bash
+docker compose stop web api backup
+docker compose up -d --wait db
+docker compose run --rm --no-deps backup restore   # a mais nova; "restore --list" mostra todas
+docker compose run --rm migrate                    # refaz as exclusões de conta
+docker compose up -d
+```
+
+O `restore` pede a chave de leitura e a chave privada no terminal e não grava nenhuma. Ele não apaga nada: o banco de antes fica com o nome `racha_antes_<data>`.
+
+A lista das contas excluídas é guardada no Backblaze na hora de cada exclusão, só com o identificador aleatório. O `restore` junta essa lista à cópia, e o `migrate` exclui de novo quem tinha saído. Por isso, **não suba a API sem o `migrate` terminar bem**.
+
+Depois de conferir o site, apague o banco antigo, no máximo em 30 dias, porque ele pode ter dados de contas excluídas:
+
+```bash
+docker compose exec db psql -U racha -d racha -c "\l"
+docker compose exec db dropdb -U racha racha_antes_<data>
+```
 
 ## Registros de acesso e visitas
 
