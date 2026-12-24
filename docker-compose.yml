@@ -24,21 +24,12 @@ services:
       timeout: 5s
       retries: 10
 
-  # Aplica as migrations do banco e sai. A API só sobe depois que ele termina sem erro.
+  # Aplica as migrations do banco, refaz as exclusões depois de uma restauração e sai. A API só sobe depois que ele termina sem erro.
   migrate:
     profiles: [stack]
     build: ./backend
     command: ["--migrate"]
-    environment:
-      ConnectionStrings__Racha: Host=db;Port=5432;Database=racha;Username=racha;Password=racha
-    depends_on:
-      db:
-        condition: service_healthy
-
-  api:
-    profiles: [stack]
-    build: ./backend
-    environment:
+    environment: &api-environment
       # Sem ASPNETCORE_ENVIRONMENT, a API roda como em produção (documentação desligada e
       # chaves obrigatórias)
       ConnectionStrings__Racha: Host=db;Port=5432;Database=racha;Username=racha;Password=racha
@@ -50,6 +41,17 @@ services:
       # O stack local não manda e-mail para fora: pedir o link de login responde que o envio
       # está indisponível (entre com o Google ou use o modo de desenvolvimento)
       Email__Enabled: "false"
+      # Nem guarda nada fora da máquina (a cópia de segurança tem teste próprio: make backup-test)
+      Backup__Enabled: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    profiles: [stack]
+    build: ./backend
+    environment:
+      <<: *api-environment
       # Soma as visitas pelos registros do Caddy, como em produção
       Visits__LogDirectory: /logs/caddy
     volumes:

@@ -21,6 +21,7 @@ permissions:
 env:
   TRIVY_IMAGE: ghcr.io/aquasecurity/trivy@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c # 0.76.1
   GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f # v8.30.1
+  SHELLCHECK_IMAGE: koalaman/shellcheck@sha256:c9a9cafadb136460fb5a362f6d111427486be1762adb3493d80a56a53c1cc00f # v0.12.0
 
 jobs:
   secrets:
@@ -116,9 +117,26 @@ jobs:
       - name: Assinaturas dos pacotes
         run: npm audit signatures
 
+  backup:
+    name: Backup (cópia e restauração de ponta a ponta)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Conferir os scripts (shellcheck)
+        run: |
+          docker run --rm -v "$PWD/backup:/app:ro" "$SHELLCHECK_IMAGE" -x -s sh \
+            /app/entrypoint.sh /app/schedule.sh /app/backup.sh /app/restore.sh
+          docker run --rm -v "$PWD/backup:/app:ro" "$SHELLCHECK_IMAGE" \
+            /app/test/end-to-end.sh /app/test/restore-check.sh
+      # Com a API, o Postgres e um servidor S3 de verdade, todos dentro do CI
+      - name: Copiar, perder o banco e restaurar
+        run: backup/test/end-to-end.sh
+
   images:
     name: Imagem ${{ matrix.image }}
-    needs: [secrets, backend, frontend]
+    needs: [secrets, backend, frontend, backup]
     runs-on: ubuntu-latest
     permissions:
       contents: read # ler o código
@@ -130,6 +148,8 @@ jobs:
             context: backend
           - image: racha-web
             context: frontend
+          - image: racha-backup
+            context: backup
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -149,8 +169,8 @@ jobs:
           # Só carrega no Docker local: a imagem é publicada depois, se passar na varredura
           load: true
           tags: ${{ env.IMAGE }}:${{ github.sha }}
-          # Um valor novo a cada execução refaz a camada do apk upgrade da imagem do site, que
-          # o cache reaproveitaria (ver frontend/Dockerfile). A imagem da API não usa este valor.
+          # Um valor novo a cada execução refaz a camada do apk upgrade das imagens do site e
+          # do backup, que o cache reaproveitaria. A imagem da API não usa este valor.
           build-args: ALPINE_REFRESH=${{ github.run_id }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}

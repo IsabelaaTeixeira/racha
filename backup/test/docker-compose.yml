@@ -1,0 +1,97 @@
+# Só dos testes: um banco descartável na memória e um Backblaze de mentira. Quem usa é o
+# end-to-end.sh (cópia e restauração inteiras) e o restore-check.sh (o ensaio com a cópia de verdade).
+name: racha-backup-test
+
+x-postgres: &postgres
+  PGHOST: db
+  PGUSER: racha
+  PGDATABASE: racha
+  PGPASSWORD: racha
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: racha
+      POSTGRES_PASSWORD: racha
+      POSTGRES_DB: racha
+    # Na memória: os dados somem com o container e nunca tocam o disco
+    tmpfs: /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U racha -d racha"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+
+  # O passo de banco da API, que refaz as exclusões
+  migrate:
+    build: ../../backend
+    image: racha-api:backup-test
+    command: ["--migrate"]
+    environment: &api
+      ConnectionStrings__Racha: Host=db;Port=5432;Database=racha;Username=racha;Password=racha
+      Accounts__PublicUrl: http://localhost
+      Groups__InviteKey: chave-so-dos-testes-do-backup-nunca-use-em-producao
+      Pix__EncryptionKey: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      Email__Enabled: "false"
+      Backup__Enabled: "false"
+
+  # A API no modo de desenvolvimento: o código de login sai no log, e o destino do backup pode ser http
+  api:
+    image: racha-api:backup-test
+    environment:
+      <<: *api
+      ASPNETCORE_ENVIRONMENT: Development
+      Email__Enabled: "true"
+      Backup__Enabled: "true"
+      Backup__Endpoint: http://s3:7070
+      Backup__Region: us-east-1
+      Backup__Bucket: racha-teste
+      Backup__KeyId: idfalso
+      Backup__Key: chavefalsa
+
+  backup:
+    build: ..
+    image: racha-backup:test
+    environment: &backup
+      <<: *postgres
+      BACKUP_ENDPOINT: http://s3:7070
+      BACKUP_REGION: us-east-1
+      BACKUP_BUCKET: racha-teste
+      BACKUP_KEY_ID: idfalso
+      BACKUP_KEY: ${BACKUP_KEY:-chavefalsa}
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
+      HEALTHCHECK_URL: http://ping:8080/sinal
+
+  restore:
+    image: racha-backup:test
+    command: [restore]
+    # Os arquivos da restauração (a cópia aberta) também só na memória
+    tmpfs: /tmp:mode=1777
+    environment:
+      <<: *postgres
+      BACKUP_ENDPOINT: ${BACKUP_ENDPOINT:-http://s3:7070}
+      BACKUP_REGION: ${BACKUP_REGION:-us-east-1}
+      BACKUP_BUCKET: ${BACKUP_BUCKET:-racha-teste}
+      RESTORE_KEY_ID: ${RESTORE_KEY_ID:-}
+      RESTORE_KEY: ${RESTORE_KEY:-}
+      AGE_IDENTITY: ${AGE_IDENTITY:-}
+
+  # Um servidor S3 de verdade (código aberto), para conferir as assinaturas
+  s3:
+    image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    command: [posix, /tmp]
+    environment:
+      ROOT_ACCESS_KEY: idfalso
+      ROOT_SECRET_KEY: chavefalsa
+
+  # O Healthchecks de mentira: responde 200 e escreve cada endereço pedido no log. Os testes também
+  # usam este container para falar com a API e com o S3 de dentro da rede
+  ping:
+    image: racha-backup:test
+    environment: *backup
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        printf 'IFS= read -r line; echo "$$line" >&2; printf "HTTP/1.0 200 OK\r\n\r\n"' >/tmp/reply
+        exec nc -lk -p 8080 -e sh /tmp/reply

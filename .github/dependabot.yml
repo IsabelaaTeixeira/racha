@@ -55,7 +55,7 @@ updates:
       interval: weekly
 
   - package-ecosystem: docker
-    directories: [/backend, /frontend]
+    directories: [/backend, /frontend, /backup]
     schedule:
       interval: weekly
     ignore:
