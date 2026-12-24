@@ -37,11 +37,18 @@ printf '%s\n' "$copies" | grep -Fx -- "$copy" >/dev/null || die "não existe a c
 
 require PGHOST PGUSER PGDATABASE PGPASSWORD
 query() { psql --no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 "$@"; }
-others=$(query --dbname=postgres --set "name=$PGDATABASE" <<'SQL'
-select count(*) from pg_stat_activity where datname = :'name';
+# Só conta quem continua conectado: a verificação de saúde do banco entra e sai a cada poucos segundos
+tries=5
+while :; do
+    others=$(query --dbname=postgres --set "name=$PGDATABASE" <<'SQL'
+select count(*) from pg_stat_activity where datname = :'name' and backend_type = 'client backend';
 SQL
-)
-[ "$others" = 0 ] || die "o banco está em uso ($others conexões): pare a API e o backup antes (docker compose stop api backup)"
+    )
+    [ "$others" != 0 ] || break
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || die "o banco está em uso ($others conexões): pare a API e o backup antes (docker compose stop api backup)"
+    sleep 1
+done
 
 ask AGE_IDENTITY "chave privada do age (AGE-SECRET-KEY-...)"
 

@@ -113,6 +113,8 @@ check "e o banco continua como estava" 1 "$(sql 'select count(*) from users')"
 step "o servidor se perde: banco novo e vazio"
 compose rm --stop --force db >/dev/null
 compose up --detach --wait db
+# Uma conexão que logo sai, como a da verificação de saúde do banco, não impede a restauração
+compose exec --detach db psql -U racha -d racha -c "select pg_sleep(3)"
 compose run --rm -T restore
 check "a cópia trouxe as duas contas" 2 "$(sql 'select count(*) from users')"
 check "sem as sessões" 0 "$(sql 'select count(*) from sessions')"
