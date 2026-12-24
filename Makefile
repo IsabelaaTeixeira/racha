@@ -1,6 +1,6 @@
 # Atalhos para as tarefas do dia a dia. Rode "make" sem argumentos para ver a lista.
 .DEFAULT_GOAL := help
-.PHONY: help db api web stack check check-backend check-frontend
+.PHONY: help db api web stack check check-backend check-frontend backup-test restore-check
 
 help: ## Lista os comandos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-16s %s\n", $$1, $$2}'
@@ -25,3 +25,9 @@ check-backend: ## Formatação, análise (avisos viram erro), testes e auditoria
 
 check-frontend: ## Lint, tipos, testes e build do frontend
 	cd frontend && npm run lint && npm run typecheck && npm test && npm run build
+
+backup-test: ## Testa a cópia de segurança e a restauração de ponta a ponta, sem nada de fora
+	backup/test/end-to-end.sh
+
+restore-check: ## O ensaio de 3 em 3 meses: abre a cópia mais nova num banco descartável
+	backup/test/restore-check.sh
