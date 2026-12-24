@@ -1,67 +1,64 @@
 # Deploy
 
-O deploy é automático: a cada merge na `main`, o GitHub Actions publica as imagens no GHCR, copia `docker-compose.yml` para o servidor e sobe a nova versão por SSH. Esta página descreve a preparação do servidor, feita uma vez só.
+O deploy é automático: a cada merge na `main` com o CI verde, o GitHub Actions publica as imagens no GHCR e pede ao servidor, por SSH, para subir aquele commit. Esta página descreve a preparação do servidor, feita uma vez só.
 
-## 1. Servidor e domínio
+Faça as seções 6 e 7 (e-mail e cópia de segurança) antes da 3: o `racha-config` pede as chaves delas.
 
-1. Crie uma VPS com Ubuntu LTS (1 vCPU e 1 GB de RAM bastam para começar).
-2. No seu provedor de DNS, crie um registro `A` apontando o domínio (ou subdomínio) para o IP da VPS.
+## 1. A máquina
 
-## 2. Acesso seguro
+O exemplo é o Azure for Students, mas o script serve para qualquer VPS com Ubuntu 24.04 LTS (1 vCPU e 1 GB de RAM bastam para começar).
 
-1. Crie um usuário para administrar (`adduser voce && usermod -aG sudo voce`) e entre com chave SSH.
-2. Em `/etc/ssh/sshd_config`, defina `PasswordAuthentication no` e `PermitRootLogin no`, e reinicie o SSH.
-3. Firewall:
+1. Em *Virtual machines → Create*, escolha a região *Brazil South*, a imagem *Ubuntu Server 24.04 LTS* (x64) e o tamanho *B2ats v2*. Em *Disks*, escolha *Premium SSD* de *64 GiB (P6)*. Essa máquina (750 horas por mês) e esse disco são grátis por 12 meses; outro tamanho sai do crédito. O IP estático também sai do crédito.
+2. Em *Administrator account*, use *SSH public key*, com uma chave sua. O usuário é seu, para administrar; o do deploy é outro.
+3. Em *Networking*, libere as portas de entrada 22, 80 e 443 (TCP), e a 443 (UDP) depois, no grupo de segurança da rede. O IP precisa ser estático.
+4. Em *Advanced → Custom data*, cole o arquivo [`server/setup.sh`](server/setup.sh) inteiro. Ele não tem segredo.
 
-   ```bash
-   sudo ufw allow OpenSSH
-   sudo ufw allow 80/tcp
-   sudo ufw allow 443/tcp
-   sudo ufw allow 443/udp
-   sudo ufw enable
-   ```
-
-   Atenção: portas publicadas pelo Docker (`ports:` no compose) passam por fora do ufw. Por isso só o Caddy publica portas; o banco e a API ficam apenas na rede interna do Docker.
-
-## 3. Docker e usuário de deploy
-
-1. Instale o Docker Engine pelo [repositório oficial](https://docs.docker.com/engine/install/ubuntu/), que já traz o plugin `docker compose`.
-2. Crie um usuário só para o deploy e coloque-o no grupo `docker`:
-
-   ```bash
-   sudo adduser --disabled-password deploy
-   sudo usermod -aG docker deploy
-   ```
-
-   Estar no grupo `docker` equivale a ter acesso de root na máquina. Por isso esse usuário não deve ser usado para mais nada.
-
-3. Como `deploy`, crie a pasta e o arquivo de configuração:
-
-   ```bash
-   mkdir ~/racha && cd ~/racha
-   # copie o conteúdo de deploy/.env.example para .env e preencha
-   chmod 600 .env
-   ```
-
-## 4. Chave SSH do GitHub Actions
-
-Na sua máquina:
+O script roda sozinho na primeira vez que a máquina liga e leva uns 5 minutos. Ele instala o Docker, liga o firewall, cria 2 GB de memória extra no disco, deixa o SSH só com chave e sem root, liga as atualizações automáticas (com reinício às 4h30 de Brasília, se precisar) e cria o usuário `deploy`. Para acompanhar:
 
 ```bash
-ssh-keygen -t ed25519 -f racha-deploy -N "" -C "github-actions-deploy"
-ssh-keyscan -t ed25519 SEU_DOMINIO_OU_IP > known_hosts_vps
+sudo tail -f /var/log/cloud-init-output.log   # termina com "servidor pronto"
 ```
 
-- Adicione o conteúdo de `racha-deploy.pub` em `/home/deploy/.ssh/authorized_keys` no servidor.
-- No GitHub, em *Settings → Secrets and variables → Actions*, crie os **secrets** `VPS_HOST`, `VPS_USER` (`deploy`), `VPS_SSH_KEY` (conteúdo de `racha-deploy`, a chave privada) e `VPS_KNOWN_HOSTS` (conteúdo de `known_hosts_vps`). Depois apague esses dois arquivos da sua máquina.
-- Crie também a **variável** `DEPLOY_ENABLED` com o valor `true`. Sem ela, o job de deploy é pulado.
+Portas publicadas pelo Docker (`ports:` no compose) passam por fora do ufw. Por isso só o Caddy publica portas; o banco e a API ficam apenas na rede interna do Docker.
 
-## 5. Acesso às imagens
+## 2. O domínio e a chave do GitHub Actions
+
+1. No seu provedor de DNS, crie um registro `A` apontando o domínio para o IP da máquina. Na Cloudflare, deixe a nuvem cinza (*DNS only*): o Caddy precisa receber as visitas direto para emitir o certificado, e a API, para limitar as tentativas por IP.
+2. Na sua máquina:
+
+   ```bash
+   ssh-keygen -t ed25519 -f racha-deploy -N "" -C "github-actions-deploy"
+   ssh-keyscan -t ed25519 SEU_DOMINIO > known_hosts_vps
+   ```
+
+3. No GitHub, em *Settings → Secrets and variables → Actions*, crie os **secrets** `VPS_HOST`, `VPS_USER` (`deploy`), `VPS_SSH_KEY` (conteúdo de `racha-deploy`, a chave privada) e `VPS_KNOWN_HOSTS` (conteúdo de `known_hosts_vps`).
+
+Essa chave só consegue pedir "publique o commit tal". Ela não abre um terminal nem envia arquivos: o `docker-compose.yml` vem de dentro da imagem `racha-backup` do commit pedido.
+
+## 3. A configuração
+
+No servidor, com o seu usuário:
+
+```bash
+sudo racha-config
+```
+
+Ele sorteia as chaves do app, pergunta o resto (o domínio, as chaves do Resend, do Google e do Backblaze, o endereço do Healthchecks e o conteúdo de `racha-deploy.pub`) e grava tudo em `/opt/racha/.env`, que só o root lê. Pode rodar de novo para trocar um valor; Enter mantém o atual. Depois de trocar, aplique com `sudo sh -c "cd /opt/racha && docker compose up -d"`.
+
+Guarde uma cópia do `/opt/racha/.env` no gerenciador de senhas: num servidor novo, sem a mesma `PIX_KEY`, as chaves Pix guardadas não abrem. Depois apague `racha-deploy`, `racha-deploy.pub` e `known_hosts_vps` da sua máquina.
+
+## 4. Acesso às imagens
 
 As imagens do GHCR nascem privadas. Escolha uma das opções:
 
 - Torne os pacotes `racha-api`, `racha-web` e `racha-backup` públicos (*GitHub → Packages → Package settings*). Para um projeto de código aberto, é o mais simples.
-- Ou, no servidor, como `deploy`: `docker login ghcr.io` com um token que tenha só a permissão `read:packages`.
+- Ou, no servidor: `sudo docker login ghcr.io` com um token que tenha só a permissão `read:packages`.
+
+## 5. O primeiro deploy
+
+No GitHub, crie a **variável** (não secret) `DEPLOY_ENABLED` com o valor `true`. A partir daí, cada merge na `main` vai para o ar. Para publicar sem esperar um merge, rode de novo o último CI da `main`, ou, no servidor: `sudo racha-deploy "deploy <hash completo do commit>"`.
+
+O deploy só termina bem quando o site responde em `https://SEU_DOMINIO/api/health`. Se ele não responder em 2 minutos, o job falha e o GitHub avisa por e-mail.
 
 ## 6. E-mail (Resend)
 
@@ -69,7 +66,7 @@ O link de login e os avisos (como "Sua chave Pix mudou") saem pelo [Resend](http
 
 1. No Resend, adicione o domínio em *Domains* e crie no seu provedor de DNS os registros que ele mostrar: o DKIM (`TXT` em `resend._domainkey`) e o SPF e o `MX` do subdomínio `send`, que recebe as devoluções. Espere o domínio aparecer como verificado.
 2. Crie também o registro DMARC, um `TXT` em `_dmarc`, com `v=DMARC1; p=quarantine`. Como só o Resend manda e-mail pelo domínio, assinado com o DKIM dele, um e-mail que se passe pelo Racha vai para o spam.
-3. Em *API Keys*, crie uma chave com a permissão *Sending access*, restrita ao domínio. Ela só aparece uma vez: guarde-a no gerenciador de senhas e em `RESEND_KEY`, no `.env` do servidor.
+3. Em *API Keys*, crie uma chave com a permissão *Sending access*, restrita ao domínio. Ela só aparece uma vez: guarde-a no gerenciador de senhas até o `racha-config` pedir (`RESEND_KEY`).
 4. Os e-mails saem como `Racha <avisos@SEU_DOMINIO>`, e as respostas vão para `contato@SEU_DOMINIO`. Para recebê-las, encaminhe esse endereço para a sua caixa de e-mail (na Cloudflare, *Email Routing*, que é grátis).
 
 Quando os 100 e-mails do dia acabam, pedir o link responde "Não deu para mandar o link agora. Tente de novo depois das 21h ou entre com o Google." A cota volta à meia-noite UTC, 21h em Brasília. Uma chave recusada, a cota do mês esgotada ou um domínio fora do ar aparecem como erro no log da API (`docker compose logs api`), sem o endereço de ninguém.
@@ -115,9 +112,11 @@ Ele abre a cópia mais nova num banco descartável, na memória, mostra quantas 
 
 ### Restaurar de verdade
 
-No servidor, como `deploy`, em `~/racha` (num servidor novo, depois das seções 1 a 5, com o mesmo `.env`):
+No servidor (num novo, faça antes as seções 1 a 5, com o mesmo `.env` guardado no gerenciador de senhas):
 
 ```bash
+sudo -i
+cd /opt/racha
 docker compose stop web api backup
 docker compose up -d --wait db
 docker compose run --rm --no-deps backup restore   # a mais nova; "restore --list" mostra todas
@@ -164,6 +163,9 @@ docker compose exec db psql -U racha -d racha -c "select day, page, views, visit
 Cada imagem é marcada com o hash do commit. No servidor:
 
 ```bash
-cd ~/racha
-IMAGE_TAG=<hash-do-commit-anterior> docker compose up -d
+sudo racha-deploy "deploy <hash completo do commit anterior>"
 ```
+
+A versão no ar é a `IMAGE_TAG` do `/opt/racha/.env`. O próximo merge na `main` publica a versão mais nova de novo.
+
+Os comandos `docker compose` desta página rodam como root, em `/opt/racha` (`sudo -i` e `cd /opt/racha`).

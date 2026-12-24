@@ -1,0 +1,3 @@
+# Quem decide o que aparece na busca é o cabeçalho X-Robots-Tag (ver o Caddyfile)
+User-agent: *
+Allow: /

@@ -64,6 +64,7 @@
 	}
 
 	handle /api/* {
+		header X-Robots-Tag "noindex, nofollow"
 		reverse_proxy api:8000
 	}
 
@@ -86,9 +87,15 @@
 		# Fica só nas páginas: as respostas da API são JSON, que o navegador não executa.
 		header Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
-		# O link de consulta (/r/código) não deve aparecer em buscadores, mesmo que alguém o publique
-		@view path /r/*
-		header @view X-Robots-Tag "noindex, nofollow"
+		# Na busca do Google, só a página inicial, a privacidade e os termos (decisão de 24/12/2026).
+		# As outras telas, como um convite (/c/código) ou um link de consulta (/r/código), ficam
+		# fora mesmo que alguém as publique. O robots.txt não as proíbe: um buscador proibido de
+		# abrir a página não leria este aviso e ainda poderia listar o endereço.
+		@private {
+			not path / /privacidade /termos
+			not file
+		}
+		header @private X-Robots-Tag "noindex, nofollow"
 
 		# O manifesto do app instalável: o Caddy não conhece a extensão .webmanifest.
 		# O sw.js (service worker) cai no Cache-Control acima: o navegador sempre confere se
