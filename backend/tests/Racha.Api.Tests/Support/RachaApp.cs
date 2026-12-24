@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Racha.Api.Accounts;
+using Racha.Api.Backup;
 using Racha.Api.Email;
 using Racha.Api.Security;
 
@@ -37,6 +38,9 @@ public sealed class RachaApp(
     /// <summary>A API do Resend de mentira, sempre no lugar da de verdade.</summary>
     public FakeResend Resend { get; } = new();
 
+    /// <summary>O Backblaze de mentira, sempre no lugar do de verdade.</summary>
+    public FakeBackblaze Backblaze { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(environment);
@@ -59,6 +63,12 @@ public sealed class RachaApp(
                 ["Email:ResendApiKey"] = environment == "Development" ? "" : TestKeys.Resend,
                 ["Email:From"] = "Racha <avisos@racha.teste>",
                 ["Email:ReplyTo"] = "contato@racha.teste",
+                // O destino do backup segue a mesma regra: obrigatório só fora do desenvolvimento
+                ["Backup:Endpoint"] = "https://s3.teste.backblazeb2.com",
+                ["Backup:Region"] = "teste",
+                ["Backup:Bucket"] = "racha-teste",
+                ["Backup:KeyId"] = environment == "Development" ? "" : TestKeys.BackupId,
+                ["Backup:Key"] = environment == "Development" ? "" : TestKeys.Backup,
                 // O Google fica desligado, a não ser nos testes dele: na máquina de quem desenvolve,
                 // os segredos do usuário (com o cliente de verdade) também valem nos testes
                 ["Authentication:Google:ClientId"] = google ? "cliente-de-teste.apps.googleusercontent.com" : "",
@@ -76,6 +86,7 @@ public sealed class RachaApp(
             services.AddSingleton<TimeProvider>(Time);
             services.AddSingleton<INoticeEmailSender>(Notices);
             services.AddHttpClient(ResendClient.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Resend);
+            services.AddHttpClient(DeletedAccountArchive.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => Backblaze);
             // O endereço de login do Google fica fixo: os testes não buscam nada na internet
             services.PostConfigure<OpenIdConnectOptions>(GoogleLogin.SchemeName, options =>
             {
@@ -129,6 +140,10 @@ public static class TestKeys
 
     // Com cara de chave do Resend, mas falsa
     public const string Resend = "re_chave_falsa_dos_testes_123";
+
+    // O identificador e a chave do Backblaze, falsos
+    public const string BackupId = "identificador-falso-dos-testes";
+    public const string Backup = "chave-falsa-do-backup-dos-testes";
 }
 
 public static class Routes

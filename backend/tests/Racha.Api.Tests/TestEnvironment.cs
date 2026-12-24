@@ -31,6 +31,11 @@ internal static class TestEnvironment
                         ["Pix:EncryptionKey"] = Support.TestKeys.Pix,
                         ["Email:ResendApiKey"] = Support.TestKeys.Resend,
                         ["Email:From"] = "Racha <avisos@racha.teste>",
+                        ["Backup:Endpoint"] = "https://s3.teste.backblazeb2.com",
+                        ["Backup:Region"] = "teste",
+                        ["Backup:Bucket"] = "racha-teste",
+                        ["Backup:KeyId"] = Support.TestKeys.BackupId,
+                        ["Backup:Key"] = Support.TestKeys.Backup,
                         ["Authentication:Google:ClientId"] = "",
                         ["Authentication:Google:ClientSecret"] = "",
                     }));
