@@ -3,6 +3,28 @@
 #   IMAGE_TAG=<commit> docker compose pull && IMAGE_TAG=<commit> docker compose up -d
 name: racha
 
+# O que a API e o passo de banco usam. O passo de banco sobe com a mesma configuração porque, além
+# das migrations, ele refaz as exclusões de contas depois de uma restauração.
+x-api-environment: &api-environment
+  ConnectionStrings__Racha: Host=db;Port=5432;Database=racha;Username=racha;Password=${POSTGRES_PASSWORD}
+  ASPNETCORE_ENVIRONMENT: Production
+  # O endereço do site, para montar o link do e-mail de login
+  Accounts__PublicUrl: https://${DOMAIN}
+  # Chave dos links de convite: com ela, o banco guarda só o hash dos links
+  Groups__InviteKey: ${INVITE_KEY:?defina INVITE_KEY no .env}
+  Pix__EncryptionKey: ${PIX_KEY:?defina PIX_KEY no .env}
+  # E-mail pelo Resend (sem a chave, a API não sobe). O domínio precisa estar verificado no
+  # Resend; as respostas vão para o contato, encaminhado para a caixa de quem cuida do site
+  Email__ResendApiKey: ${RESEND_KEY:?defina RESEND_KEY no .env}
+  Email__From: "Racha <avisos@${DOMAIN}>"
+  Email__ReplyTo: contato@${DOMAIN}
+  # O identificador de cada conta excluída vai na hora para o mesmo lugar das cópias
+  Backup__Endpoint: https://s3.${BACKUP_REGION:?defina BACKUP_REGION no .env}.backblazeb2.com
+  Backup__Region: ${BACKUP_REGION}
+  Backup__Bucket: ${BACKUP_BUCKET:?defina BACKUP_BUCKET no .env}
+  Backup__KeyId: ${BACKUP_KEY_ID:?defina BACKUP_KEY_ID no .env}
+  Backup__Key: ${BACKUP_KEY:?defina BACKUP_KEY no .env}
+
 services:
   db:
     image: postgres:18-alpine
@@ -19,13 +41,11 @@ services:
       timeout: 5s
       retries: 10
 
-  # Aplica as migrations do banco e sai. A API nova só sobe depois que ele termina sem erro.
+  # Aplica as migrations do banco, refaz as exclusões depois de uma restauração e sai. A API nova só sobe depois que ele termina sem erro.
   migrate:
     image: ghcr.io/${GHCR_OWNER:?defina GHCR_OWNER no .env}/racha-api:${IMAGE_TAG:-latest}
     command: ["--migrate"]
-    environment:
-      ConnectionStrings__Racha: Host=db;Port=5432;Database=racha;Username=racha;Password=${POSTGRES_PASSWORD}
-      ASPNETCORE_ENVIRONMENT: Production
+    environment: *api-environment
     depends_on:
       db:
         condition: service_healthy
@@ -34,22 +54,39 @@ services:
     image: ghcr.io/${GHCR_OWNER}/racha-api:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
-      ConnectionStrings__Racha: Host=db;Port=5432;Database=racha;Username=racha;Password=${POSTGRES_PASSWORD}
-      ASPNETCORE_ENVIRONMENT: Production
-      # O endereço do site, para montar o link do e-mail de login
-      Accounts__PublicUrl: https://${DOMAIN}
-      # Chave dos links de convite: com ela, o banco guarda só o hash dos links
-      Groups__InviteKey: ${INVITE_KEY:?defina INVITE_KEY no .env}
-      Pix__EncryptionKey: ${PIX_KEY:?defina PIX_KEY no .env}
-      # E-mail pelo Resend (sem a chave, a API não sobe). O domínio precisa estar verificado no
-      # Resend; as respostas vão para o contato, encaminhado para a caixa de quem cuida do site
-      Email__ResendApiKey: ${RESEND_KEY:?defina RESEND_KEY no .env}
-      Email__From: "Racha <avisos@${DOMAIN}>"
-      Email__ReplyTo: contato@${DOMAIN}
+      <<: *api-environment
       # Os registros de acesso sem o final do IP, para somar as visitas do dia
       Visits__LogDirectory: /logs/caddy
     volumes:
       - logs-mascarado:/logs/caddy:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # A cópia de segurança de todo dia, às 3h: confere, criptografa e manda para o Backblaze (ver o
+  # README.md desta pasta). Só tem a chave pública: quem invadir o servidor não abre as cópias
+  backup:
+    image: ghcr.io/${GHCR_OWNER}/racha-backup:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: racha
+      PGDATABASE: racha
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_ENDPOINT: https://s3.${BACKUP_REGION}.backblazeb2.com
+      BACKUP_REGION: ${BACKUP_REGION}
+      BACKUP_BUCKET: ${BACKUP_BUCKET}
+      BACKUP_KEY_ID: ${BACKUP_KEY_ID}
+      BACKUP_KEY: ${BACKUP_KEY}
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:?defina BACKUP_AGE_RECIPIENT no .env}
+      HEALTHCHECK_URL: ${HEALTHCHECK_URL:?defina HEALTHCHECK_URL no .env}
+    volumes:
+      - backup-state:/state
+    logging:
+      driver: json-file
+      options:
+        max-size: 1m
+        max-file: "3"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -82,6 +119,7 @@ services:
 
 volumes:
   db-data:
+  backup-state:
   caddy-data:
   caddy-config:
   logs-completo:
