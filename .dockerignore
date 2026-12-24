@@ -1,0 +1,4 @@
+# Só vale para builds a partir da raiz (a imagem de backup). As da API e do site têm as suas.
+*
+!backup/*.sh
+!deploy/docker-compose.yml

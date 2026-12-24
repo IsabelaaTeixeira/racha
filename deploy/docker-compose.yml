@@ -1,6 +1,6 @@
-# Produção. Fica no servidor em ~/racha/docker-compose.yml, ao lado de um arquivo .env
-# (modelo em .env.example). O deploy do GitHub Actions copia este arquivo e roda:
-#   IMAGE_TAG=<commit> docker compose pull && IMAGE_TAG=<commit> docker compose up -d
+# Produção. Fica no servidor em /opt/racha/docker-compose.yml, ao lado do .env (que o
+# "sudo racha-config" preenche; modelo em .env.example). A cada deploy, o racha-deploy pega a versão
+# deste arquivo que está dentro da imagem racha-backup do commit e grava o commit em IMAGE_TAG no .env.
 name: racha
 
 # O que a API e o passo de banco usam. O passo de banco sobe com a mesma configuração porque, além
@@ -18,6 +18,9 @@ x-api-environment: &api-environment
   Email__ResendApiKey: ${RESEND_KEY:?defina RESEND_KEY no .env}
   Email__From: "Racha <avisos@${DOMAIN}>"
   Email__ReplyTo: contato@${DOMAIN}
+  # O login com o Google; sem as duas, o botão não aparece, e o login por e-mail continua
+  Authentication__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+  Authentication__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
   # O identificador de cada conta excluída vai na hora para o mesmo lugar das cópias
   Backup__Endpoint: https://s3.${BACKUP_REGION:?defina BACKUP_REGION no .env}.backblazeb2.com
   Backup__Region: ${BACKUP_REGION}

@@ -51,7 +51,9 @@ services:
       Backup__Key: chavefalsa
 
   backup:
-    build: ..
+    build:
+      context: ../..
+      dockerfile: backup/Dockerfile
     image: racha-backup:test
     environment: &backup
       <<: *postgres

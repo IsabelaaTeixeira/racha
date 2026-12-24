@@ -130,6 +130,7 @@ jobs:
             /app/entrypoint.sh /app/schedule.sh /app/backup.sh /app/restore.sh
           docker run --rm -v "$PWD/backup:/app:ro" "$SHELLCHECK_IMAGE" \
             /app/test/end-to-end.sh /app/test/restore-check.sh
+          docker run --rm -v "$PWD/deploy/server:/app:ro" "$SHELLCHECK_IMAGE" /app/setup.sh
       # Com a API, o Postgres e um servidor S3 de verdade, todos dentro do CI
       - name: Copiar, perder o banco e restaurar
         run: backup/test/end-to-end.sh
@@ -146,10 +147,13 @@ jobs:
         include:
           - image: racha-api
             context: backend
+            dockerfile: backend/Dockerfile
           - image: racha-web
             context: frontend
+            dockerfile: frontend/Dockerfile
           - image: racha-backup
-            context: backup
+            context: .
+            dockerfile: backup/Dockerfile
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -166,6 +170,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
           # Só carrega no Docker local: a imagem é publicada depois, se passar na varredura
           load: true
           tags: ${{ env.IMAGE }}:${{ github.sha }}
@@ -211,9 +216,6 @@ jobs:
       group: deploy
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - name: Configurar o acesso SSH
         env:
           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
@@ -223,11 +225,12 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-      - name: Copiar o compose e subir a nova versão
+      # A chave só aceita este pedido (racha-deploy, em deploy/server/setup.sh). O servidor pega o
+      # docker-compose.yml de dentro da imagem racha-backup deste commit
+      - name: Publicar este commit
         env:
           TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
         run: |
-          scp deploy/docker-compose.yml "$TARGET:~/racha/docker-compose.yml"
           # $GITHUB_SHA é expandido aqui no CI de propósito: o servidor recebe o hash pronto
           # shellcheck disable=SC2029
-          ssh "$TARGET" "cd ~/racha && export IMAGE_TAG=$GITHUB_SHA && docker compose pull && docker compose up -d --remove-orphans && docker image prune -f"
+          ssh "$TARGET" "deploy $GITHUB_SHA"
