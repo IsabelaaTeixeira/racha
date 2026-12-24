@@ -95,4 +95,7 @@ public sealed class DeletedAccount
 {
     public Guid UserId { get; set; }
     public DateTimeOffset DeletedAt { get; set; }
+
+    /// <summary>Quando o identificador foi guardado fora do servidor; vazio enquanto o envio não deu certo.</summary>
+    public DateTimeOffset? ArchivedAt { get; set; }
 }

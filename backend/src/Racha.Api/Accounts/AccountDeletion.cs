@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Racha.Api.Backup;
 using Racha.Api.Data;
 using Racha.Api.Email;
 using Racha.Api.Groups;
@@ -54,6 +55,7 @@ public sealed class AccountDeletionService(
     GroupService groups,
     SettlementService settlements,
     INoticeEmailSender notices,
+    DeletedAccountArchive archive,
     TimeProvider time)
 {
     /// <summary>O que vai acontecer em cada racha, para a pessoa saber antes de confirmar.</summary>
@@ -87,8 +89,8 @@ public sealed class AccountDeletionService(
     }
 
     /// <summary>
-    /// Exclui a conta, se o login for recente, e manda o aviso por e-mail. Um aviso que não sai não
-    /// impede a exclusão, como na troca da chave Pix.
+    /// Exclui a conta, se o login for recente, guarda o identificador dela fora do servidor e manda o
+    /// aviso por e-mail. Nem um envio nem o outro impede a exclusão, se falhar.
     /// </summary>
     public async Task<DeletionOutcome> DeleteAsync(User user, DateTimeOffset sessionCreatedAt, CancellationToken cancellationToken)
     {
@@ -98,14 +100,17 @@ public sealed class AccountDeletionService(
         }
         var email = user.Email;
         await EraseAsync(user, cancellationToken);
+        // A conta já saiu: fechar a página agora não pode interromper este envio
+        await archive.SendPendingAsync(CancellationToken.None);
         await notices.SendAsync(NoticeEmail.AccountDeleted(email), cancellationToken);
         return DeletionOutcome.Done;
     }
 
     /// <summary>
     /// Refaz a exclusão das contas que voltaram com uma cópia de segurança restaurada: toda conta
-    /// cujo identificador está entre as excluídas sai de novo, sem e-mail. Roda com a limpeza de
-    /// hora em hora, que também roda assim que a API sobe. Devolve quantas contas saíram.
+    /// cujo identificador está entre as excluídas sai de novo, sem e-mail. Roda no passo de
+    /// banco, antes de a API subir (<see cref="DatabaseUpdate"/>), e com a limpeza de hora em hora.
+    /// Devolve quantas contas saíram.
     /// </summary>
     public async Task<int> RedoAsync(CancellationToken cancellationToken)
     {

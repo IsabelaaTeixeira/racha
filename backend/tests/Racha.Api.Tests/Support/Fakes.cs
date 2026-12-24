@@ -114,3 +114,30 @@ public sealed class FakeResend : HttpMessageHandler
 
     public sealed record SentRequest(HttpMethod Method, Uri? Uri, string? Authorization, string UserAgent, string Body);
 }
+
+/// <summary>
+/// Faz o papel do Backblaze: guarda cada pedido e devolve a resposta combinada. Como o Resend de
+/// mentira, entra no lugar da conexão de verdade em todos os testes.
+/// </summary>
+public sealed class FakeBackblaze : HttpMessageHandler
+{
+    private readonly ConcurrentQueue<SentRequest> _requests = new();
+
+    public IReadOnlyCollection<SentRequest> Requests => _requests;
+
+    /// <summary>A resposta do Backblaze; por padrão, arquivo aceito.</summary>
+    public Func<HttpResponseMessage> Respond { get; set; } = () => new HttpResponseMessage(HttpStatusCode.OK);
+
+    /// <summary>Em vez de responder, a conexão falha com este erro.</summary>
+    public Exception? Failure { get; set; }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
+        var authorization = request.Headers.TryGetValues("Authorization", out var values) ? string.Join(",", values) : null;
+        _requests.Enqueue(new SentRequest(request.Method, request.RequestUri, authorization, body));
+        return Failure is null ? Respond() : throw Failure;
+    }
+
+    public sealed record SentRequest(HttpMethod Method, Uri? Uri, string? Authorization, string Body);
+}

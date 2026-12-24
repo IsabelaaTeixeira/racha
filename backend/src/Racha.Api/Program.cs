@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Racha.Api.Accounts;
+using Racha.Api.Backup;
 using Racha.Api.Data;
 using Racha.Api.Email;
 using Racha.Api.Expenses;
@@ -58,6 +59,7 @@ builder.Services.AddAccounts(builder.Configuration, builder.Environment);
 builder.Services.AddGroups(builder.Environment);
 builder.Services.AddPix(builder.Environment);
 builder.Services.AddEmail(builder.Environment);
+builder.Services.AddBackup(builder.Environment);
 builder.Services.AddVisits(builder.Configuration);
 
 builder.Services.AddOpenApi(openApi => openApi.AddDocumentTransformer((document, _, _) =>
@@ -79,11 +81,11 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 var app = builder.Build();
 
-// "dotnet Racha.Api.dll --migrate" só aplica as migrations do banco e sai. É o passo de
-// banco do deploy (e do docker compose), separado da API, que não muda tabelas sozinha.
+// "dotnet Racha.Api.dll --migrate" só atualiza o banco (as migrations e as exclusões refeitas
+// depois de restaurar uma cópia de segurança) e sai. É o passo de banco do deploy (e do docker compose), separado da API, que não muda tabelas sozinha.
 if (args.Contains("--migrate", StringComparer.Ordinal))
 {
-    await MigrateAsync(app);
+    await DatabaseUpdate.RunAsync(app.Services);
     return;
 }
 
@@ -91,7 +93,7 @@ if (args.Contains("--migrate", StringComparer.Ordinal))
 // código sem um passo a mais.
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
-    await MigrateAsync(app);
+    await DatabaseUpdate.RunAsync(app.Services);
 }
 
 app.UseForwardedHeaders();
@@ -119,12 +121,6 @@ api.MapPix();
 api.MapLinks();
 
 app.Run();
-
-static async Task MigrateAsync(WebApplication app)
-{
-    await using var scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider.GetRequiredService<RachaDbContext>().Database.MigrateAsync();
-}
 
 /// <summary>Exposto para os testes de integração (WebApplicationFactory).</summary>
 public partial class Program;

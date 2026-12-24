@@ -8,7 +8,8 @@ namespace Racha.Api.Accounts;
 /// Apaga de hora em hora as sessões e os links de login vencidos e as contas e os pagamentos
 /// apagados que já não dá para desfazer. Eles já não valem (a busca confere o vencimento); a limpeza só evita
 /// guardar o que não serve mais para nada. Também refaz a exclusão das contas excluídas que
-/// voltaram com uma cópia de segurança (<see cref="AccountDeletionService.RedoAsync"/>).
+/// voltaram com uma cópia de segurança (<see cref="AccountDeletionService.RedoAsync"/>) e manda para
+/// fora do servidor os identificadores que não foram na hora (<see cref="Backup.DeletedAccountArchive"/>).
 /// </summary>
 public sealed partial class ExpiredRecordsCleanup(
     IServiceScopeFactory scopes,
@@ -60,6 +61,8 @@ public sealed partial class ExpiredRecordsCleanup(
         var redone = await scope.ServiceProvider.GetRequiredService<AccountDeletionService>().RedoAsync(cancellationToken);
         var deletedStart = now - options.Value.DeletedAccountRetention;
         var deleted = await db.DeletedAccounts.Where(d => d.DeletedAt <= deletedStart).ExecuteDeleteAsync(cancellationToken);
+        // Os identificadores que não foram para fora do servidor na hora da exclusão
+        await scope.ServiceProvider.GetRequiredService<Backup.DeletedAccountArchive>().SendPendingAsync(cancellationToken);
         return sessions + links + failures + expenses + payments + orders + keys + redone + deleted;
     }
 
