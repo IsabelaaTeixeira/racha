@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
 import type { Settlement } from '../api/settlement.ts'
 import { localToday } from '../money.ts'
+import { rememberPendingPix } from '../session/pendingPix.ts'
 import { BAR, BAR_HISTORY, EMPTY_SETTLEMENT, EMPTY_TAB, LIA, mockApi } from '../test/api-mock.ts'
 import { axeViolations } from '../test/axe.ts'
 import { signInWithCode } from '../test/sign-in.ts'
@@ -202,6 +203,23 @@ describe('a sua chave Pix', () => {
     expect(await screen.findByLabelText('Chave aleatória')).toHaveValue('123e4567-e12b-12d1-a456-426655440000')
     expect(window.location.pathname).toBe('/perfil/pix')
     expect(window.sessionStorage.getItem('racha.pending-pix')).toBeNull()
+  })
+
+  it('depois de voltar do login e salvar, o formulário fecha, e trocar de novo começa em branco', async () => {
+    const user = userEvent.setup()
+    rememberPendingPix({ type: 'random', value: '123e4567-e12b-12d1-a456-426655440000' })
+    mockApi({
+      'GET /api/me': { status: 200, body: LIA },
+      'GET /api/me/pix': { status: 204 },
+      'PUT /api/me/pix': { status: 200, body: { type: 'random', masked: 'Aleatória · 123e••••', informedById: null } },
+    })
+    start('/perfil/pix')
+    await user.click(await screen.findByRole('button', { name: 'Salvar a chave' }))
+
+    expect(await screen.findByText('Aleatória · 123e••••')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Chave aleatória')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Trocar a chave' }))
+    expect(screen.getByLabelText('Chave aleatória')).toHaveValue('')
   })
 
   it('entrando de novo com o código do e-mail, sem recarregar a página, também volta com o que foi digitado', async () => {

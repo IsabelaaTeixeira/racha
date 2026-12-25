@@ -250,7 +250,8 @@ export function OwnPixScreen() {
   const [failure, setFailure] = useState<string | null>(null)
   const [reauth, setReauth] = useState<{ type: PixKeyType; value: string } | null>(null)
   const [status, setStatus] = useState('')
-  const [resumed] = useState(pendingPix)
+  // A chave digitada antes de entrar de novo: o formulário abre com ela, até salvar
+  const [resumed, setResumed] = useState(pendingPix)
 
   useEffect(() => {
     forgetPendingPix()
@@ -271,6 +272,7 @@ export function OwnPixScreen() {
     try {
       setKey(await pixApi.setOwn(type, value))
       setEditing(false)
+      setResumed(null)
       setStatus('Chave Pix salva. Mandamos um aviso pro seu e-mail.')
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 403) setReauth({ type, value })
