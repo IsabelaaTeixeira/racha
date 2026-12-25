@@ -7,6 +7,7 @@ import { rememberPendingLogin } from './session/pendingLogin.ts'
 import { BAR, BAR_HISTORY, EMPTY_SETTLEMENT, EMPTY_TAB, INVITE_PREVIEW, INVITE_TOKEN, LIA, mockApi, SUMMARIES } from './test/api-mock.ts'
 import { rememberPendingInvite } from './session/pendingInvite.ts'
 import { axeViolations } from './test/axe.ts'
+import { signInWithCode } from './test/sign-in.ts'
 
 function start(path: string) {
   window.history.replaceState(null, '', path)
@@ -561,6 +562,27 @@ describe('convite', () => {
     await user.click(screen.getByRole('button', { name: 'Entrar no racha' }))
     expect(await screen.findByRole('heading', { name: 'Bar do Zé' })).toBeInTheDocument()
     expect(api.calls.find((c) => c.path.endsWith('/join'))!.body).toEqual({ memberId: '0193f0b2-0000-7000-8000-00000000a002' })
+  })
+
+  it.each([
+    ['quem já tem conta', { user: LIA, created: false }],
+    ['quem é novo', { user: { ...LIA, name: null }, created: true }],
+  ])('%s entra com o código do e-mail, sem recarregar a página, e volta ao convite', async (_, login) => {
+    const user = userEvent.setup()
+    mockApi({
+      ...ANONYMOUS,
+      ...INVITE,
+      'GET /api/groups': { status: 200, body: [] },
+      'POST /api/auth/email/link': { status: 204 },
+      'POST /api/auth/email/code': { status: 200, body: login },
+    })
+    start(`/c/${INVITE_TOKEN}`)
+    await user.click(await screen.findByRole('radio', { name: 'Ana' }))
+    await signInWithCode(user)
+
+    expect(await screen.findByRole('button', { name: 'Entrar no racha' })).toBeEnabled()
+    expect(screen.getByRole('radio', { name: 'Ana' })).toBeChecked()
+    expect(window.location.pathname).toBe(`/c/${INVITE_TOKEN}`)
   })
 
   it('"Não estou na lista" entra com o nome digitado, que já vem com o do perfil', async () => {

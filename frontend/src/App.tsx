@@ -43,6 +43,16 @@ import { forgetPendingLogin, pendingLoginEmail } from './session/pendingLogin.ts
 import { SessionProvider } from './session/SessionProvider.tsx'
 import { useTheme } from './theme/useTheme.ts'
 
+// O que ficou no meio quando a pessoa foi entrar. Cada tela apaga o seu ao abrir:
+// - excluir a conta e trocar a chave Pix, que pedem um login recente (a chave volta digitada);
+// - o convite, com a escolha marcada (também para quem ainda não disse o nome).
+function pendingPath(): string | null {
+  if (pendingDeletion()) return '/perfil/excluir'
+  if (pendingPix()) return '/perfil/pix'
+  const invite = pendingInvite()
+  return invite && `/c/${invite.token}`
+}
+
 function Routes() {
   const { session, retry } = useSession()
   const path = normalizePath(useLocation().pathname)
@@ -71,34 +81,17 @@ function Routes() {
     }
   }, [resumeEmail, target, legal, session.status, path])
 
-  // Voltando do login no meio de um convite: de volta ao convite, uma vez, com a escolha marcada
-  // (o Google e o link do e-mail trazem a pessoa para o início ou para "Como você quer aparecer")
-  const [inviteToResume] = useState(() => pendingInvite()?.token ?? null)
-  const inviteChecked = useRef(false)
+  // De volta de um login que começou no meio de outra coisa: uma vez por login, volta para lá.
+  // Olha o que ficou guardado só depois de a pessoa entrar, e não na abertura do app: com o
+  // código do e-mail, tudo acontece na mesma página, sem recarregar.
+  const returnChecked = useRef(false)
   useEffect(() => {
-    if (inviteChecked.current || !inviteToResume || target || legal || session.status !== 'authenticated') return
-    inviteChecked.current = true
-    if (parseInvitePath(path) === null) navigate(`/c/${inviteToResume}`, { replace: true })
-  }, [inviteToResume, target, legal, session.status, path])
-
-  // Voltando do login que a troca da chave Pix pediu: de volta à tela da chave, uma vez, com o
-  // que a pessoa tinha digitado (a tela da chave apaga o que ficou guardado)
-  const [pixToResume] = useState(() => pendingPix() !== null)
-  const pixChecked = useRef(false)
-  useEffect(() => {
-    if (pixChecked.current || !pixToResume || target || legal || session.status !== 'authenticated') return
-    pixChecked.current = true
-    if (path !== '/perfil/pix') navigate('/perfil/pix', { replace: true })
-  }, [pixToResume, target, legal, session.status, path])
-
-  // Voltando do login que excluir a conta pediu: de volta à tela de excluir, uma vez
-  const [deletionToResume] = useState(pendingDeletion)
-  const deletionChecked = useRef(false)
-  useEffect(() => {
-    if (deletionChecked.current || !deletionToResume || target || legal || session.status !== 'authenticated') return
-    deletionChecked.current = true
-    if (path !== '/perfil/excluir') navigate('/perfil/excluir', { replace: true })
-  }, [deletionToResume, target, legal, session.status, path])
+    if (session.status === 'anonymous') returnChecked.current = false
+    if (returnChecked.current || target || legal || session.status !== 'authenticated') return
+    returnChecked.current = true
+    const pending = pendingPath()
+    if (pending && pending !== path) navigate(pending, { replace: true })
+  }, [target, legal, session.status, path])
 
   // Abrem até enquanto a sessão carrega ou com a API fora do ar: são só texto
   if (path === '/privacidade') return <PrivacyScreen />

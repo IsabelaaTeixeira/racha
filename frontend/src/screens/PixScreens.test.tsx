@@ -6,6 +6,7 @@ import type { Settlement } from '../api/settlement.ts'
 import { localToday } from '../money.ts'
 import { BAR, BAR_HISTORY, EMPTY_SETTLEMENT, EMPTY_TAB, LIA, mockApi } from '../test/api-mock.ts'
 import { axeViolations } from '../test/axe.ts'
+import { signInWithCode } from '../test/sign-in.ts'
 
 // O Bar do Zé: a Lia (você, admin), a Ana e o Diego (sem conta)
 const YOU = BAR.you
@@ -201,6 +202,28 @@ describe('a sua chave Pix', () => {
     expect(await screen.findByLabelText('Chave aleatória')).toHaveValue('123e4567-e12b-12d1-a456-426655440000')
     expect(window.location.pathname).toBe('/perfil/pix')
     expect(window.sessionStorage.getItem('racha.pending-pix')).toBeNull()
+  })
+
+  it('entrando de novo com o código do e-mail, sem recarregar a página, também volta com o que foi digitado', async () => {
+    const user = userEvent.setup()
+    mockApi({
+      'GET /api/me': { status: 200, body: LIA },
+      'GET /api/me/pix': { status: 204 },
+      'PUT /api/me/pix': { status: 403, body: { error: 'Por segurança, entre de novo antes de trocar a chave Pix.', reauth: true } },
+      'GET /api/groups': { status: 200, body: [] },
+      'GET /api/auth/providers': { status: 200, body: { google: false } },
+      'POST /api/auth/logout': { status: 204 },
+      'POST /api/auth/email/link': { status: 204 },
+      'POST /api/auth/email/code': { status: 200, body: { user: LIA, created: false } },
+    })
+    start('/perfil/pix')
+    await user.type(await screen.findByLabelText('Chave aleatória'), '123e4567-e12b-12d1-a456-426655440000')
+    await user.click(screen.getByRole('button', { name: 'Salvar a chave' }))
+    await user.click(await screen.findByRole('button', { name: 'Entrar de novo' }))
+    await signInWithCode(user)
+
+    expect(await screen.findByLabelText('Chave aleatória')).toHaveValue('123e4567-e12b-12d1-a456-426655440000')
+    expect(window.location.pathname).toBe('/perfil/pix')
   })
 })
 

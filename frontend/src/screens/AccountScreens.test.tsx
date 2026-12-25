@@ -6,6 +6,7 @@ import type { DeletionPreview } from '../api/accounts.ts'
 import { pendingDeletion, rememberPendingDeletion } from '../session/pendingDeletion.ts'
 import { LIA, mockApi, SUMMARIES } from '../test/api-mock.ts'
 import { axeViolations } from '../test/axe.ts'
+import { signInWithCode } from '../test/sign-in.ts'
 
 const SIGNED_IN = {
   'GET /api/me': { status: 200, body: LIA },
@@ -168,6 +169,24 @@ describe('excluir a conta', () => {
     expect(await screen.findByRole('heading', { name: 'Excluir a sua conta' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/perfil/excluir')
     expect(pendingDeletion()).toBe(false)
+  })
+
+  it('entrando de novo com o código do e-mail, sem recarregar a página, também volta para a tela de excluir', async () => {
+    const user = userEvent.setup()
+    const api = mockApi({
+      ...SIGNED_IN,
+      'GET /api/me/deletion': { status: 200, body: { ...PREVIEW, recentLogin: false } },
+      'POST /api/auth/logout': { status: 204 },
+      'POST /api/auth/email/link': { status: 204 },
+      'POST /api/auth/email/code': { status: 200, body: { user: LIA, created: false } },
+    })
+    start('/perfil/excluir')
+    await user.click(await screen.findByRole('button', { name: 'Entrar de novo' }))
+    api.set('GET /api/me/deletion', { status: 200, body: PREVIEW })
+    await signInWithCode(user)
+
+    expect(await screen.findByRole('button', { name: 'Excluir a minha conta' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/perfil/excluir')
   })
 
   it('se o login venceu enquanto a pessoa lia, a confirmação vira o pedido de entrar de novo', async () => {
