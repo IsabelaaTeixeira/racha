@@ -11,6 +11,12 @@ export class ApiError extends Error {
   }
 }
 
+// A API respondeu que aquilo não existe (ou não vale mais). Sem internet, com muitas tentativas ou
+// com a API fora do ar, não dá para saber: a tela oferece tentar de novo.
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404
+}
+
 const OFFLINE_MESSAGE = 'Não deu pra falar com o Racha. Confere a internet e tente de novo.'
 const GENERIC_MESSAGE = 'Algo deu errado do nosso lado. Tente de novo daqui a pouco.'
 

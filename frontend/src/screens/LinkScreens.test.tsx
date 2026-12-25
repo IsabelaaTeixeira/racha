@@ -165,6 +165,43 @@ describe('a página do link, sem login', () => {
     start(`/r/${TOKEN}`)
     expect(await screen.findByRole('heading', { name: 'Esse link não vale mais' })).toBeInTheDocument()
     expect(screen.getByText('Esse link não vale mais. Peça um link novo para alguém do racha.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['sem internet', 'offline' as const, 'Não deu pra falar com o Racha. Confere a internet e tente de novo.'],
+    ['com muitas tentativas', { status: 429, body: { error: 'Muitas tentativas seguidas.' } }, 'Muitas tentativas seguidas.'],
+  ])('%s, o link não é dado como vencido, e dá pra tentar de novo', async (_, failure, message) => {
+    const user = userEvent.setup()
+    const api = mockApi({ ...ANONYMOUS, [`GET /api/links/${TOKEN}`]: failure })
+    start(`/r/${TOKEN}`)
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Não deu pra abrir o link' })).toBeInTheDocument()
+
+    api.set(`GET /api/links/${TOKEN}`, { status: 200, body: VIEW })
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(await screen.findByRole('heading', { name: 'Bar do Zé' })).toBeInTheDocument()
+  })
+
+  it('se a busca do Pix falha, mostra o motivo em vez de dizer que falta a chave, e dá pra tentar de novo', async () => {
+    const user = userEvent.setup()
+    const api = mockApi({
+      ...ANONYMOUS,
+      [`GET /api/links/${TOKEN}`]: { status: 200, body: VIEW },
+      [`GET /api/links/${TOKEN}/pix/${ANA}`]: { status: 429, body: { error: 'Muitas tentativas seguidas.' } },
+    })
+    start(`/r/${TOKEN}`)
+    await user.click(await screen.findByRole('button', { name: 'Ana' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Muitas tentativas seguidas.')
+    expect(screen.queryByText(/ainda não cadastrou a chave Pix/)).not.toBeInTheDocument()
+
+    api.set(`GET /api/links/${TOKEN}/pix/${ANA}`, {
+      status: 200,
+      body: [{ to: YOU, amount: 3000, type: 'phone', masked: 'Celular · (11) •••••-4321', payload: PAYLOAD }],
+    })
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(await screen.findByRole('img', { name: 'QR code do Pix de R$ 30,00 pra Lia' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
 

@@ -617,6 +617,22 @@ describe('convite', () => {
     start(`/c/${INVITE_TOKEN}`)
     expect(await screen.findByRole('heading', { name: 'Esse convite não vale mais' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ir para o início' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['sem internet', 'offline' as const, 'Não deu pra falar com o Racha. Confere a internet e tente de novo.'],
+    ['com muitas tentativas', { status: 429, body: { error: 'Muitas tentativas seguidas.' } }, 'Muitas tentativas seguidas.'],
+  ])('%s, o convite não é dado como vencido, e dá pra tentar de novo', async (_, failure, message) => {
+    const user = userEvent.setup()
+    const api = mockApi({ ...ANONYMOUS, [`GET /api/invites/${INVITE_TOKEN}`]: failure })
+    start(`/c/${INVITE_TOKEN}`)
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Não deu pra abrir o convite' })).toBeInTheDocument()
+
+    api.set(`GET /api/invites/${INVITE_TOKEN}`, { status: 200, body: INVITE_PREVIEW })
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(await screen.findByRole('heading', { name: 'Te chamaram pro racha Bar do Zé' })).toBeInTheDocument()
   })
 })
 
