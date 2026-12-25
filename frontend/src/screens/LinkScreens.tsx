@@ -1,7 +1,8 @@
 import { useEffect, useId, useState } from 'react'
-import { ApiError } from '../api/client.ts'
+import { ApiError, isNotFound } from '../api/client.ts'
 import { linksApi, viewApi, type GroupLink, type LinkPix, type LinkView } from '../api/links.ts'
 import {
+  Button,
   Card,
   Chip,
   ErrorText,
@@ -142,20 +143,23 @@ function subtitle(view: LinkView, names: Map<string, string>): string {
 // o que já foi pago, a comanda e, depois do "Quem é você?", o Pix das suas dívidas
 export function ViewScreen({ token }: { token: string }) {
   const [view, setView] = useState<LinkView | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ message: string; gone: boolean } | null>(null)
   const [me, setMe] = useState<string | null>(() => linkChoice(token))
-  const [pix, setPix] = useState<{ memberId: string; list: LinkPix[] } | null>(null)
+  // O Pix da pessoa escolhida, ou por que não deu para buscar (não é o mesmo que não ter chave)
+  const [pix, setPix] = useState<{ memberId: string; list?: LinkPix[]; failure?: string } | null>(null)
+  const [viewAttempt, setViewAttempt] = useState(0)
+  const [pixAttempt, setPixAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
     viewApi.get(token).then(
       (loaded) => active && setView(loaded),
-      (caught: unknown) => active && setError(messageOf(caught)),
+      (caught: unknown) => active && setError({ message: messageOf(caught), gone: isNotFound(caught) }),
     )
     return () => {
       active = false
     }
-  }, [token])
+  }, [token, viewAttempt])
 
   // A escolha lembrada só vale se a pessoa ainda está no racha
   const chosen = view && me && view.people.some((p) => p.id === me) ? me : null
@@ -166,13 +170,25 @@ export function ViewScreen({ token }: { token: string }) {
     let active = true
     viewApi.pix(token, chosen).then(
       (list) => active && setPix({ memberId: chosen, list }),
-      () => active && setPix({ memberId: chosen, list: [] }),
+      (caught: unknown) => active && setPix({ memberId: chosen, failure: messageOf(caught) }),
     )
     return () => {
       active = false
     }
-  }, [token, chosen])
-  const myPix = pix && pix.memberId === chosen ? pix.list : null
+  }, [token, chosen, pixAttempt])
+  const current = pix?.memberId === chosen ? pix : null
+  const myPix = current?.list
+  const pixFailure = current?.failure
+
+  function retryView() {
+    setError(null)
+    setViewAttempt((n) => n + 1)
+  }
+
+  function retryPix() {
+    setPix(null)
+    setPixAttempt((n) => n + 1)
+  }
 
   function choose(memberId: string | null) {
     rememberLinkChoice(token, memberId)
@@ -187,9 +203,17 @@ export function ViewScreen({ token }: { token: string }) {
 
   if (error) {
     return (
-      <Screen header={<BrandHeader />} footer={footer}>
-        <Heading>Esse link não vale mais</Heading>
-        <HelpText>{error}</HelpText>
+      <Screen
+        header={<BrandHeader />}
+        footer={
+          <>
+            {!error.gone && <Button onClick={retryView}>Tentar de novo</Button>}
+            {footer}
+          </>
+        }
+      >
+        <Heading>{error.gone ? 'Esse link não vale mais' : 'Não deu pra abrir o link'}</Heading>
+        <HelpText>{error.message}</HelpText>
       </Screen>
     )
   }
@@ -215,6 +239,14 @@ export function ViewScreen({ token }: { token: string }) {
                 Não é você? Trocar
               </LinkButton>
             </p>
+            {mine.length > 0 && pixFailure && (
+              <div className="flex flex-col gap-2">
+                <ErrorText role="alert">{pixFailure}</ErrorText>
+                <LinkButton size="sm" className="self-start" onClick={retryPix}>
+                  Tentar de novo
+                </LinkButton>
+              </div>
+            )}
             {mine.length === 0 ? (
               <HelpText>Você não deve nada aqui.</HelpText>
             ) : (

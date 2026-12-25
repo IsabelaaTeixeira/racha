@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { accountsApi, NAME_MAX_LENGTH, type Providers } from '../api/accounts.ts'
-import { ApiError } from '../api/client.ts'
+import { ApiError, isNotFound } from '../api/client.ts'
 import { cleanName, invitesApi, type InviteChoice, type InvitePreview } from '../api/groups.ts'
 import { Button, ErrorText, Heading, HelpText, Label, OptionCard, TextField } from '../components/ui/index.ts'
 import { navigate } from '../router/router.ts'
@@ -28,7 +28,8 @@ export function InviteScreen({ token }: { token: string }) {
     return pending?.token === token ? pending.choice : null
   })
   const [preview, setPreview] = useState<InvitePreview | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<{ message: string; gone: boolean } | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const [providers, setProviders] = useState<Providers | null>(null)
   const [choice, setChoice] = useState<string | null>(
     resumed === null ? null : 'memberId' in resumed ? resumed.memberId : NEW_PERSON,
@@ -49,12 +50,12 @@ export function InviteScreen({ token }: { token: string }) {
     let active = true
     invitesApi.preview(token).then(
       (loaded) => active && setPreview(loaded),
-      (failure: unknown) => active && setLoadError(messageOf(failure)),
+      (failure: unknown) => active && setLoadError({ message: messageOf(failure), gone: isNotFound(failure) }),
     )
     return () => {
       active = false
     }
-  }, [token, signedIn])
+  }, [token, signedIn, attempt])
 
   useEffect(() => {
     if (signedIn) return
@@ -68,11 +69,26 @@ export function InviteScreen({ token }: { token: string }) {
     }
   }, [signedIn])
 
+  function retry() {
+    setLoadError(null)
+    setAttempt((n) => n + 1)
+  }
+
   if (loadError) {
     return (
-      <Screen header={<BrandHeader />} footer={<Button onClick={() => navigate('/')}>Ir para o início</Button>}>
-        <Heading>Esse convite não vale mais</Heading>
-        <HelpText>{loadError}</HelpText>
+      <Screen
+        header={<BrandHeader />}
+        footer={
+          <>
+            {!loadError.gone && <Button onClick={retry}>Tentar de novo</Button>}
+            <Button variant={loadError.gone ? 'primary' : 'light'} onClick={() => navigate('/')}>
+              Ir para o início
+            </Button>
+          </>
+        }
+      >
+        <Heading>{loadError.gone ? 'Esse convite não vale mais' : 'Não deu pra abrir o convite'}</Heading>
+        <HelpText>{loadError.message}</HelpText>
       </Screen>
     )
   }
