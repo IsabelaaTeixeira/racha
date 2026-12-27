@@ -49,6 +49,8 @@ Rode `make` sem argumentos para ver todos os comandos.
 
 ## Documentação
 
-- [`docs/adr/`](docs/adr/): registro das decisões de arquitetura
+- [`docs/visao.md`](docs/visao.md): o que o Racha é, para quem e o que fica de fora
+- [`docs/adr/`](docs/adr/README.md): registro das decisões de arquitetura
+- [`docs/seguranca.md`](docs/seguranca.md): o que o app protege, como, e o que ainda pode dar errado
 - [`deploy/README.md`](deploy/README.md): como preparar o servidor
 - [`SECURITY.md`](SECURITY.md): como relatar uma vulnerabilidade
