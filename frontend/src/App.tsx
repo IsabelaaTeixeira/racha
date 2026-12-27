@@ -42,6 +42,7 @@ import { pendingPix } from './session/pendingPix.ts'
 import { forgetPendingLogin, pendingLoginEmail } from './session/pendingLogin.ts'
 import { SessionProvider } from './session/SessionProvider.tsx'
 import { useTheme } from './theme/useTheme.ts'
+import { EntryLoading } from './screens/EntryScreen.tsx'
 
 // O que ficou no meio quando a pessoa foi entrar. Cada tela apaga o seu ao abrir:
 // - excluir a conta e trocar a chave Pix, que pedem um login recente (a chave volta digitada);
@@ -96,7 +97,7 @@ function Routes() {
   // Abrem até enquanto a sessão carrega ou com a API fora do ar: são só texto
   if (path === '/privacidade') return <PrivacyScreen />
   if (path === '/termos') return <TermsScreen />
-  if (session.status === 'loading' || target) return null
+  if (session.status === 'loading' || target) return <EntryLoading />
   if (session.status === 'unavailable') return <UnavailableScreen onRetry={retry} />
 
   const inviteToken = parseInvitePath(path)

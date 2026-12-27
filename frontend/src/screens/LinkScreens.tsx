@@ -19,7 +19,7 @@ import { formatMoney } from '../money.ts'
 import { navigate } from '../router/router.ts'
 import { linkChoice, rememberLinkChoice } from '../session/linkChoice.ts'
 import { CopyPaste, PixChangedNotice } from './PixScreens.tsx'
-import { BrandHeader, Screen } from './Screen.tsx'
+import { BrandHeader, Screen, ScreenLoading } from './Screen.tsx'
 
 function messageOf(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Algo deu errado. Tente de novo.'
@@ -253,6 +253,7 @@ export function ViewScreen({ token }: { token: string }) {
   if (error) {
     return (
       <Screen
+        art="empty"
         header={<BrandHeader />}
         footer={
           <>
@@ -266,14 +267,14 @@ export function ViewScreen({ token }: { token: string }) {
       </Screen>
     )
   }
-  if (!view) return null
+  if (!view) return <ScreenLoading />
 
   const names = new Map(view.people.map((p) => [p.id, p.name]))
   const name = (id: string) => names.get(id) ?? 'Alguém'
   const mine = chosen ? view.debts.filter((d) => d.from === chosen) : []
 
   return (
-    <Screen header={<BrandHeader />} footer={footer}>
+    <Screen art={view.kind} header={<BrandHeader />} footer={footer}>
       <div className="flex flex-col gap-0.5">
         <Heading>{view.name}</Heading>
         <HelpText>{subtitle(view, names)}</HelpText>

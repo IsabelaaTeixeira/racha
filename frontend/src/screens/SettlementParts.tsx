@@ -7,6 +7,7 @@ import { displayName, inlineName, joinNames } from '../groups/members.ts'
 import { formatMoney } from '../money.ts'
 import { navigate } from '../router/router.ts'
 import { memberPixPath, paymentPath, paymentsPath, payPath, receivePath } from '../routes.ts'
+import { CheersArt } from './Art.tsx'
 
 // O Resumo de um racha com contas (telas 24 a 27 do protótipo): o destaque, "Quem tá devendo" e
 // "Já pagaram". Sem "Pagar" e sem "Mandar no zap" até o M5, que traz o Pix e o link de consulta.
@@ -67,10 +68,16 @@ function SettlementHero({ group, settlement, openTab }: { group: Group; settleme
     value = settlement.pending
   }
   return (
-    <Hero>
-      <p className="m-0 font-display text-[21px] font-semibold">{title}</p>
-      <p className="m-0 text-[15px]">{text}</p>
-      {value !== null && <p className="m-0 font-display text-4xl font-extrabold tabular-nums">{formatMoney(value)}</p>}
+    <Hero className={cx(value === null && 'flex-row items-center justify-between gap-3')}>
+      <div className="flex flex-col gap-1">
+        <p className="m-0 font-display text-[21px] font-semibold">{title}</p>
+        <p className="m-0 text-[15px]">{text}</p>
+      </div>
+      {value === null ? (
+        <CheersArt className="cheers" />
+      ) : (
+        <p className="m-0 font-display text-4xl font-extrabold tabular-nums">{formatMoney(value)}</p>
+      )}
     </Hero>
   )
 }
@@ -114,8 +121,9 @@ function DebtRow({ group, debt, canChangeSimplify }: { group: Group; debt: Debt;
 
   return (
     <li className="flex flex-col gap-1.5 border-t-2 border-dashed border-line py-2.5">
-      <div className="flex items-center gap-2">
-        <span className="flex flex-grow flex-col gap-1">
+      {/* Com os dois botões ("Pagar" e "Marcar como pago") num celular, eles passam para baixo do nome */}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <span className="flex min-w-0 flex-[1_1_9rem] flex-col gap-1">
           <span className="text-[15px] font-bold">
             {displayName(group, debt.from)} <span className="tabular-nums">{amount}</span>
           </span>

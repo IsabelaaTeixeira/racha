@@ -26,7 +26,7 @@ import { navigate } from '../router/router.ts'
 import { groupPath, settleHelpPath } from '../routes.ts'
 import { LinkCard } from './LinkScreens.tsx'
 import { MemberPixCard } from './PixScreens.tsx'
-import { BackHeader, Screen } from './Screen.tsx'
+import { BackHeader, Screen, ScreenLoading } from './Screen.tsx'
 
 function messageOf(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Algo deu errado. Tente de novo.'
@@ -36,6 +36,7 @@ function messageOf(error: unknown): string {
 function Unavailable({ message }: { message: string }) {
   return (
     <Screen
+      art="empty"
       header={<BackHeader title="Racha" backTo="/" />}
       footer={<Button onClick={() => navigate('/')}>Voltar ao início</Button>}
     >
@@ -56,12 +57,13 @@ export function PersonScreen({ id, memberId }: { id: string; memberId: string })
   const backTo = groupPath(id, 'pessoas')
 
   if (error) return <Unavailable message={error} />
-  if (!group) return null
+  if (!group) return <ScreenLoading />
 
   const member = group.members.find((m) => m.id === memberId)
   if (!member) {
     return (
       <Screen
+        art={group.kind}
         header={<BackHeader title={group.name} backTo={backTo} />}
         footer={<Button onClick={() => navigate(backTo, { replace: true })}>Ver quem tá no racha</Button>}
       >
@@ -74,7 +76,7 @@ export function PersonScreen({ id, memberId }: { id: string; memberId: string })
   const youAreAdmin = group.members.some((m) => m.id === group.you && m.isAdmin)
 
   return (
-    <Screen header={<BackHeader title={group.name} backTo={backTo} />}>
+    <Screen art={group.kind} header={<BackHeader title={group.name} backTo={backTo} />}>
       <div className="flex flex-col gap-1.5">
         <Heading>{member.name}</Heading>
         <span className="flex flex-wrap gap-1.5">
@@ -322,7 +324,7 @@ export function SettingsScreen({ id }: { id: string }) {
 
   const loadError = error ?? settlementError
   if (loadError) return <Unavailable message={loadError} />
-  if (!group || !settlement) return null
+  if (!group || !settlement) return <ScreenLoading />
   const current = group
   const isAdmin = current.members.some((m) => m.id === current.you && m.isAdmin)
   // Apagar o racha só vale quando ninguém deve nada (decisão do M2)
@@ -353,7 +355,7 @@ export function SettingsScreen({ id }: { id: string }) {
   }
 
   return (
-    <Screen header={<BackHeader title={current.name} backTo={groupPath(current.id)} />}>
+    <Screen art={current.kind} header={<BackHeader title={current.name} backTo={groupPath(current.id)} />}>
       <Heading>Configurações</Heading>
       <SimplifyCard id={current.id} settlement={settlement} onChanged={reload} />
       <LinkCard id={current.id} />

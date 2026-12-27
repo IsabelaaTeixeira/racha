@@ -1,6 +1,5 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react'
 import { cx } from './cx.ts'
-import { ReceiptIcon } from './icons.tsx'
 
 // Cartão (.cartao): superfície clara com borda
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -75,13 +74,15 @@ export function ConfirmBox({ className, ...props }: HTMLAttributes<HTMLDivElemen
   )
 }
 
-// Estado vazio (.vazio): "Nenhuma conta ainda."
+// Estado vazio (.vazio): "Nenhuma conta ainda.", com um desenho numa medalha de azulejo
 export function EmptyState({
   title,
+  art,
   children,
   className,
 }: {
   title: string
+  art: ReactNode
   children?: ReactNode
   className?: string
 }) {
@@ -92,7 +93,9 @@ export function EmptyState({
         className,
       )}
     >
-      <ReceiptIcon size={40} className="text-ink-2" />
+      <span aria-hidden="true" className="azulejo medallion">
+        {art}
+      </span>
       <p className="m-0 font-display text-xl font-semibold">{title}</p>
       {children}
     </div>

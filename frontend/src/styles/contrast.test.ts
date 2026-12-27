@@ -66,6 +66,7 @@ const TEXT_PAIRS: Array<[string, string]> = [
   ['ink', 'scene-4'],
   ['ink', 'paid-bg'],
   ['on-brick', 'brick'],
+  ['on-tab', 'tab'],
 ]
 
 // [cor do contorno, cor ao redor]

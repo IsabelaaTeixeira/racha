@@ -24,7 +24,7 @@ import { formatMoney, moneyInput, parseMoney } from '../money.ts'
 import { navigate, useLocation } from '../router/router.ts'
 import { groupPath, paymentsPath, settingsPath } from '../routes.ts'
 import { PaymentsCard } from './SettlementParts.tsx'
-import { BackHeader, Screen } from './Screen.tsx'
+import { BackHeader, Screen, ScreenLoading } from './Screen.tsx'
 
 function messageOf(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Algo deu errado. Tente de novo.'
@@ -32,7 +32,7 @@ function messageOf(error: unknown): string {
 
 function Unavailable({ title = 'Não deu pra abrir', message, backTo }: { title?: string; message: string; backTo: string }) {
   return (
-    <Screen header={<BackHeader title="Racha" backTo={backTo} />} footer={<Button onClick={() => navigate(backTo)}>Voltar</Button>}>
+    <Screen art="empty" header={<BackHeader title="Racha" backTo={backTo} />} footer={<Button onClick={() => navigate(backTo)}>Voltar</Button>}>
       <Heading>{title}</Heading>
       <HelpText>{message}</HelpText>
     </Screen>
@@ -56,7 +56,7 @@ export function ReceiveScreen({ id, from, to }: { id: string; from: string; to: 
   const [failure, setFailure] = useState<string | null>(null)
 
   if (error) return <Unavailable message={error} backTo={groupPath(id)} />
-  if (!group || !settlement) return null
+  if (!group || !settlement) return <ScreenLoading />
   const debt = settlement.debts.find((d) => d.from === from && d.to === to)
   if (!debt) {
     return (
@@ -179,7 +179,7 @@ export function PaymentScreen({ id, paymentId }: { id: string; paymentId: string
   const [failure, setFailure] = useState<string | null>(null)
 
   if (error) return <Unavailable message={error} backTo={groupPath(id)} />
-  if (!group || !settlement) return null
+  if (!group || !settlement) return <ScreenLoading />
   const payment = settlement.payments.find((p) => p.id === paymentId)
   if (!payment) {
     return <Unavailable title="Esse pagamento não existe mais" message="Alguém pode ter apagado." backTo={back} />
@@ -254,7 +254,7 @@ export function PaymentsScreen({ id }: { id: string }) {
   const { group, settlement, error } = useSettlementScreen(id)
 
   if (error) return <Unavailable message={error} backTo={groupPath(id)} />
-  if (!group || !settlement) return null
+  if (!group || !settlement) return <ScreenLoading />
   return (
     <Screen header={<BackHeader title={group.name} backTo={groupPath(id)} />}>
       <Heading>Já pagaram</Heading>

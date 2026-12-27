@@ -29,7 +29,7 @@ import { navigate } from '../router/router.ts'
 import { groupPath, memberPixPath, personPath } from '../routes.ts'
 import { useSession } from '../session/context.ts'
 import { forgetPendingPix, pendingPix, rememberPendingPix } from '../session/pendingPix.ts'
-import { BackHeader, Screen } from './Screen.tsx'
+import { BackHeader, Screen, ScreenLoading } from './Screen.tsx'
 
 function messageOf(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Algo deu errado. Tente de novo.'
@@ -37,7 +37,7 @@ function messageOf(error: unknown): string {
 
 function Unavailable({ title = 'Não deu pra abrir', message, backTo }: { title?: string; message: string; backTo: string }) {
   return (
-    <Screen header={<BackHeader title="Racha" backTo={backTo} />} footer={<Button onClick={() => navigate(backTo)}>Voltar</Button>}>
+    <Screen art="empty" header={<BackHeader title="Racha" backTo={backTo} />} footer={<Button onClick={() => navigate(backTo)}>Voltar</Button>}>
       <Heading>{title}</Heading>
       <HelpText>{message}</HelpText>
     </Screen>
@@ -118,7 +118,7 @@ export function PayScreen({ id, from, to }: { id: string; from: string; to: stri
 
   const error = groupError ?? settlementError
   if (error) return <Unavailable message={error} backTo={groupPath(id)} />
-  if (!group || !settlement) return null
+  if (!group || !settlement) return <ScreenLoading />
   const debt = settlement.debts.find((d) => d.from === from && d.to === to)
   const paying = from === group.you
   if (!debt || (!paying && to !== group.you)) {
@@ -323,10 +323,10 @@ export function OwnPixScreen() {
     }
   }
 
-  if (key === undefined && !failure) return null
+  if (key === undefined && !failure) return <ScreenLoading />
   const showForm = editing || key === null || resumed !== null
   return (
-    <Screen header={<BackHeader title="Perfil" backTo="/perfil" />}>
+    <Screen art="key" header={<BackHeader title="Perfil" backTo="/perfil" />}>
       <Heading>Sua chave Pix</Heading>
       <HelpText>Quem te deve paga pelo QR code com o valor certo. A chave aparece sempre escondida em parte.</HelpText>
       {key && !showForm && (
@@ -390,7 +390,7 @@ export function MemberPixScreen({ id, memberId }: { id: string; memberId: string
   }, [id, memberId])
 
   if (error) return <Unavailable message={error} backTo={groupPath(id)} />
-  if (!group || (key === undefined && !failure)) return null
+  if (!group || (key === undefined && !failure)) return <ScreenLoading />
   const member = group.members.find((m) => m.id === memberId)
   if (!member) return <Unavailable message="Essa pessoa não está no racha." backTo={groupPath(id, 'pessoas')} />
   const back = personPath(id, memberId)
@@ -422,7 +422,7 @@ export function MemberPixScreen({ id, memberId }: { id: string; memberId: string
   }
 
   return (
-    <Screen header={<BackHeader title={member.name} backTo={back} />}>
+    <Screen art="key" header={<BackHeader title={member.name} backTo={back} />}>
       <Heading>Chave Pix de {member.name}</Heading>
       <HelpText>{member.name} não tem conta no app. Quem deve pra {member.name} paga por essa chave.</HelpText>
       {key && (

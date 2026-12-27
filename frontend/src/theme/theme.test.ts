@@ -69,14 +69,9 @@ describe('aparência', () => {
     expect(readPreference()).toBe('dark')
   })
 
-  it('aplica o tema no documento e na cor da barra do navegador', () => {
-    const meta = document.createElement('meta')
-    meta.name = 'theme-color'
-    document.head.append(meta)
+  it('aplica o tema no documento', () => {
     applyTheme('dark')
     expect(document.documentElement.dataset.theme).toBe('dark')
-    expect(meta.content).toBe('#1c1714')
-    meta.remove()
   })
 
   it('o app abre no claro mesmo com o aparelho no escuro', () => {

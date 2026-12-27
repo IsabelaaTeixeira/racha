@@ -81,7 +81,7 @@ import {
 } from '../money.ts'
 import { navigate, useLocation } from '../router/router.ts'
 import { expensePath, groupPath, newExpensePath, tabClosePath } from '../routes.ts'
-import { BackHeader, Screen } from './Screen.tsx'
+import { BackHeader, Screen, ScreenLoading } from './Screen.tsx'
 
 function messageOf(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Algo deu errado. Tente de novo.'
@@ -139,6 +139,7 @@ function paidByText(group: Group, payment: PaymentInput): string {
 function Unavailable({ message, backTo }: { message: string; backTo: string }) {
   return (
     <Screen
+      art="empty"
       header={<BackHeader title="Racha" backTo={backTo} />}
       footer={<Button onClick={() => navigate(backTo)}>Voltar</Button>}
     >
@@ -233,7 +234,7 @@ export function ExpenseFlowScreen({ id, expenseId, fromTab = false }: { id: stri
 
   const error = groupError ?? loadError
   if (error) return <Unavailable message={error} backTo={expenseId ? groupPath(id, 'contas') : groupPath(id)} />
-  if (!group || !draft) return null
+  if (!group || !draft) return <ScreenLoading />
 
   const words = WORDS[group.kind]
   const flow: Flow = {
@@ -280,7 +281,7 @@ function FlowHeader({ title, step, onBack }: { title: string; step: Step; onBack
         </IconButton>
         <span className="flex-grow text-[15px] font-semibold">{title}</span>
       </div>
-      <StepProgress current={STEP_NUMBER[step]} total={TOTAL_STEPS} label={step === 'resumo' ? 'RESUMO' : undefined} />
+      <StepProgress current={STEP_NUMBER[step]} total={TOTAL_STEPS} label={step === 'resumo' ? 'RESUMO' : undefined} className="beside-art" />
     </div>
   )
 }
@@ -349,7 +350,7 @@ function ValueStep({ flow }: { flow: Flow }) {
             : words.valueHelp}
         </HelpText>
         <Card className="px-3.5">
-          <div className="flex min-h-14 items-center gap-2">
+          <div className="flex min-h-14 items-center gap-2 py-2.5">
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="flex flex-wrap items-baseline gap-x-1.5">
                 <span id={`${id}-taxa`} className="text-[15px] font-semibold">
@@ -1236,7 +1237,7 @@ export function ExpenseScreen({ id, expenseId }: { id: string; expenseId: string
 
   const failure = groupError ?? loadError
   if (failure) return <Unavailable message={failure} backTo={groupPath(id, 'contas')} />
-  if (!group || !expense) return null
+  if (!group || !expense) return <ScreenLoading />
   const words = WORDS[group.kind]
 
   async function remove() {

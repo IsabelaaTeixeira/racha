@@ -25,7 +25,7 @@ import type { ThemePreference } from '../theme/theme.ts'
 import { useTheme } from '../theme/useTheme.ts'
 import { OwnPixCard } from './PixScreens.tsx'
 import { EntryScreen } from './EntryScreen.tsx'
-import { BackHeader, Screen } from './Screen.tsx'
+import { BackHeader, Screen, ScreenLoading } from './Screen.tsx'
 import { TermsNotice } from './SiteParts.tsx'
 
 function messageOf(error: unknown): string {
@@ -108,7 +108,7 @@ export function NameScreen() {
           {question}
         </EntryScreen>
       ) : (
-        <Screen header={<BackHeader title="Perfil" backTo="/perfil" />} bodyClassName="pt-8" footer={button}>
+        <Screen art="profile" header={<BackHeader title="Perfil" backTo="/perfil" />} bodyClassName="pt-8" footer={button}>
           {question}
         </Screen>
       )}
@@ -176,6 +176,7 @@ export function ProfileScreen() {
 
   return (
     <Screen
+      art="profile"
       header={<BackHeader title="Perfil" backTo="/" />}
       footer={
         <>
@@ -339,17 +340,18 @@ export function DeleteAccountScreen() {
   const header = <BackHeader title="Perfil" backTo="/perfil" />
   if (loadError) {
     return (
-      <Screen header={header}>
+      <Screen art="profile" header={header}>
         <Heading>Excluir a sua conta</Heading>
         <ErrorText role="alert">{loadError}</ErrorText>
       </Screen>
     )
   }
-  if (!preview) return null
+  if (!preview) return <ScreenLoading />
   const owed = preview.groups.some((g) => g.owedToYou.length > 0)
 
   return (
     <Screen
+      art="profile"
       header={header}
       footer={
         reauth ? (

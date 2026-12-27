@@ -1,0 +1,191 @@
+/*
+ * As telas de dentro do app (screens/Screen.tsx): o topo sobre o azulejo, com o desenho em pé na
+ * borda da folha, e a folha com o conteúdo. No celular, a folha ocupa a largura toda.
+ */
+@layer components {
+  .screen {
+    min-height: 100dvh;
+  }
+
+  .screen-column {
+    display: flex;
+    width: 100%;
+    min-height: 100dvh;
+    margin-inline: auto;
+    flex-direction: column;
+  }
+
+  /* O texto do topo fica creme nos dois temas, e o azul (o selo "RACHA FIXO") se inverte para não
+     sumir no azulejo. O passo a passo e o contorno de foco usam a mostarda. */
+  .screen-top {
+    --art: 96px;
+    --art-right: 14px;
+    --c-ink-2: var(--c-on-azulejo);
+    --c-blue: var(--c-on-azulejo);
+    --c-on-blue: var(--c-azulejo);
+    --c-blue-stroke: var(--c-mustard);
+
+    position: relative;
+    padding: 20px 16px;
+    color: var(--c-on-azulejo);
+  }
+
+  .screen-top h1 {
+    text-wrap: balance;
+  }
+
+  .screen-top-tabs {
+    --art: 80px;
+    --art-right: 19px;
+
+    padding-bottom: 0;
+  }
+
+  .screen-top-tabs [role='tablist'] {
+    margin-top: 12px;
+  }
+
+  /* Num topo baixo (só o voltar e o nome da tela), o desenho encolhe para caber */
+  .screen-art {
+    position: absolute;
+    top: 10px;
+    right: var(--art-right);
+    bottom: 1px;
+    display: flex;
+    align-items: flex-end;
+    color: var(--c-azulejo-ink);
+  }
+
+  /* As abas têm 44 px, e a borda de cima da folha cobre 3 */
+  .screen-top-tabs .screen-art {
+    bottom: 42px;
+  }
+
+  .screen-art > .art {
+    width: auto;
+    height: min(100%, var(--art));
+    filter: drop-shadow(3px 3px 0 var(--c-azulejo-ink));
+  }
+
+  .screen-top .beside-art {
+    padding-right: calc(var(--art) + 12px);
+  }
+
+  .screen-sheet {
+    position: relative;
+    border-top: 3px solid var(--c-border);
+  }
+
+  /* Nos desenhos pequenos, a alça fina some: fica da grossura das outras partes escuras */
+  :is(.screen-art, .medallion, .start-art, .cheers) .art-handle {
+    stroke-width: 7;
+  }
+
+  /* O desenho das telas vazias, igual nos dois temas: o contorno escuro sumiria no fundo escuro */
+  .medallion {
+    display: grid;
+    width: 136px;
+    height: 136px;
+    margin-bottom: 8px;
+    place-items: center;
+    border: 3px solid var(--c-border);
+    border-radius: 50%;
+    background-position: center;
+    background-size: 80px;
+    box-shadow: 4px 4px 0 var(--c-shadow);
+    color: var(--c-azulejo-ink);
+  }
+
+  .medallion > .art {
+    filter: none;
+  }
+
+  .start-art {
+    position: absolute;
+    right: 8px;
+    bottom: 7px;
+    width: 52px;
+    height: 52px;
+    color: var(--c-azulejo-ink);
+    filter: none;
+  }
+
+  @media (max-width: 359px) {
+    .start-art {
+      width: 40px;
+      height: 40px;
+    }
+  }
+
+  .cheers {
+    width: 118px;
+    height: 76px;
+    flex: none;
+    filter: none;
+  }
+
+  /* Quando a pergunta do início cabe numa linha, o topo fica baixo: o desenho vai para o lado do
+     botão do perfil, para não ficar atrás dele */
+  @media (min-width: 460px) {
+    .screen-top:has(.home-bar) {
+      --art-right: 78px;
+    }
+
+    .screen-top:has(.home-bar) .beside-art {
+      padding-right: calc(var(--art) + var(--art-right));
+    }
+  }
+
+  @media (min-width: 640px) {
+    .screen {
+      padding: 28px 20px 56px;
+    }
+
+    .screen-column {
+      max-width: 600px;
+      min-height: calc(100dvh - 84px);
+    }
+
+    .screen-top {
+      --art: 112px;
+      --art-right: 26px;
+
+      padding-inline: 18px;
+    }
+
+    /* Cabe entre o botão das configurações e a última aba, no meio dela */
+    .screen-top-tabs {
+      --art: 74px;
+      --art-right: 48px;
+    }
+
+    .screen-top .beside-art {
+      padding-right: calc(var(--art) + var(--art-right));
+    }
+
+    .screen-top h1 {
+      font-size: 36px;
+    }
+
+    .screen-sheet {
+      border: 3px solid var(--c-border);
+      border-radius: 6px;
+      box-shadow: 8px 8px 0 var(--c-shadow);
+    }
+  }
+
+  /* Num monitor grande, a folha cresce junto */
+  @media (min-width: 1600px) and (min-height: 860px) {
+    .screen-column {
+      min-height: calc((100dvh - 84px) / 1.12);
+      zoom: 1.12;
+    }
+  }
+
+  @media (min-width: 2200px) and (min-height: 1150px) {
+    .screen-column {
+      min-height: calc((100dvh - 84px) / 1.4);
+      zoom: 1.4;
+    }
+  }
+}

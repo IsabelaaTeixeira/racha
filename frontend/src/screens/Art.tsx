@@ -10,14 +10,14 @@ const MUSTARD = '#e3a92b'
 const YELLOW = '#f2c14e'
 const BRICK = '#b8432a'
 
-export type ArtProps = { className?: string }
+export type ArtProps = { className?: string; viewBox?: string }
 
-function Art({ className, children }: ArtProps & { children: ReactNode }) {
+function Art({ className, viewBox = '0 0 100 100', children }: ArtProps & { children: ReactNode }) {
   return (
     <svg
       aria-hidden="true"
       focusable="false"
-      viewBox="0 0 100 100"
+      viewBox={viewBox}
       stroke={INK}
       strokeWidth="4"
       strokeLinejoin="round"
@@ -30,16 +30,38 @@ function Art({ className, children }: ArtProps & { children: ReactNode }) {
   )
 }
 
-export function BeerArt(props: ArtProps) {
+function Beer() {
   return (
-    <Art {...props}>
-      <path d="M66 42h12q8 0 8 9v12q0 9-8 9H66" />
+    <>
+      <path className="art-handle" d="M66 42h12q8 0 8 9v12q0 9-8 9H66" />
       <path d="M24 34h42v52q0 6-6 6H30q-6 0-6-6z" fill={MUSTARD} />
       <path d="M35 46v34M46 46v34M56 46v34" stroke={PAPER} />
       <path
         d="M22 36q-9-6-2-15 7-6 13-2 3-12 17-9 12-6 17 5 11 1 7 14-3 9-12 6-7 7-15 1-9 6-15-1-5 4-10 1z"
         fill={PAPER}
       />
+    </>
+  )
+}
+
+export function BeerArt(props: ArtProps) {
+  return (
+    <Art {...props}>
+      <Beer />
+    </Art>
+  )
+}
+
+// O brinde de quando todo mundo acertou: dois chopes inclinados, um virado para o outro
+export function CheersArt(props: ArtProps) {
+  return (
+    <Art viewBox="0 0 170 110" {...props}>
+      <g transform="translate(8 8) rotate(20 45 60) translate(90 0) scale(-1 1)">
+        <Beer />
+      </g>
+      <g transform="translate(72 8) rotate(-20 45 60)">
+        <Beer />
+      </g>
     </Art>
   )
 }
@@ -83,7 +105,7 @@ export function CoinArt(props: ArtProps) {
 export function SuitcaseArt(props: ArtProps) {
   return (
     <Art {...props}>
-      <path d="M36 28V16h28v12" stroke="currentColor" />
+      <path className="art-handle" d="M36 28V16h28v12" stroke="currentColor" />
       <rect x="12" y="28" width="76" height="60" rx="8" fill="#2f7a4a" />
       <path d="M32 30v56M68 30v56" stroke={PAPER} />
     </Art>
@@ -179,7 +201,7 @@ export function BadgeArt(props: ArtProps) {
 export function EmptyBeerArt(props: ArtProps) {
   return (
     <Art {...props}>
-      <path d="M66 42h12q8 0 8 9v12q0 9-8 9H66" />
+      <path className="art-handle" d="M66 42h12q8 0 8 9v12q0 9-8 9H66" />
       <path d="M24 24h42v62q0 6-6 6H30q-6 0-6-6z" fill="#dbe5f0" />
       <path d="M24 78h42v8q0 6-6 6H30q-6 0-6-6z" fill={MUSTARD} />
       <path d="M35 36v32M46 36v32M56 36v32" stroke={PAPER} />
