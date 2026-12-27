@@ -54,3 +54,7 @@ Rode `make` sem argumentos para ver todos os comandos.
 - [`docs/seguranca.md`](docs/seguranca.md): o que o app protege, como, e o que ainda pode dar errado
 - [`deploy/README.md`](deploy/README.md): como preparar o servidor
 - [`SECURITY.md`](SECURITY.md): como relatar uma vulnerabilidade
+
+## Licença
+
+[MIT](LICENSE): você pode usar, copiar e modificar o código, desde que mantenha o aviso de autoria.

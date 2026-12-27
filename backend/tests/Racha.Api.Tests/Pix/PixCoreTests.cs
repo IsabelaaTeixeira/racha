@@ -67,7 +67,7 @@ public sealed class PixCoreTests
     [Fact]
     public void Um_nome_comprido_ou_sem_letras_vira_um_nome_aceito()
     {
-        Assert.Contains("5925ISABELA TEIXEIRA E CERQU", BrCode.Payload("lia@exemplo.com", 100, "Isabela Teixeira e Cerqueira"));
+        Assert.Contains("5925BEATRIZ FIGUEIREDO E ALBU", BrCode.Payload("lia@exemplo.com", 100, "Beatriz Figueiredo e Albuquerque"));
         Assert.Contains("5905RACHA", BrCode.Payload("lia@exemplo.com", 100, "😀"));
     }
 
