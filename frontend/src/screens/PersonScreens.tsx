@@ -7,6 +7,7 @@ import {
   Badge,
   Button,
   Card,
+  CheckCard,
   ConfirmBox,
   ErrorText,
   Heading,
@@ -163,6 +164,8 @@ function RenameCard({ group, member, onRenamed }: { group: Group; member: Member
 // outro admin (decisão de 20/11/2026)
 function AdminActions({ group, member, onChanged }: { group: Group; member: Member; onChanged: (member: Member) => void }) {
   const [confirming, setConfirming] = useState(false)
+  // Quem sai ainda conhece o convite e o link de consulta: o admin decide se troca os dois
+  const [replaceLinks, setReplaceLinks] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState('')
@@ -199,7 +202,7 @@ function AdminActions({ group, member, onChanged }: { group: Group; member: Memb
     setBusy(true)
     setError(null)
     try {
-      await groupsApi.removeMember(group.id, member.id)
+      await groupsApi.removeMember(group.id, member.id, replaceLinks)
       navigate(groupPath(group.id, 'pessoas'), { replace: true })
     } catch (failure) {
       setError(messageOf(failure))
@@ -219,13 +222,32 @@ function AdminActions({ group, member, onChanged }: { group: Group; member: Memb
           <p className="m-0 text-[15px] font-bold">Tirar {member.name} do racha?</p>
           <p className="m-0 text-sm">
             {member.hasAccount
-              ? `${member.name} perde o acesso ao racha. O nome continua aqui, sem conta, e dá pra entrar de novo pelo convite.`
+              ? `${member.name} perde o acesso ao racha. O nome continua aqui, sem conta.`
               : 'O nome sai da lista do racha.'}
           </p>
+          {member.hasAccount && (
+            <>
+              <CheckCard checked={replaceLinks} onChange={setReplaceLinks}>
+                Trocar o convite e o link de consulta
+              </CheckCard>
+              <HelpText className="text-[13px]">
+                {replaceLinks
+                  ? 'Os antigos param de funcionar pra todo mundo. Mande os novos pra quem não tem conta.'
+                  : `Sem trocar, ${member.name} ainda pode voltar pelo convite e ver as contas pelo link de consulta.`}
+              </HelpText>
+            </>
+          )}
           <Button variant="danger" disabled={busy} onClick={remove}>
             Sim, tirar
           </Button>
-          <LinkButton size="sm" className="self-center" onClick={() => setConfirming(false)}>
+          <LinkButton
+            size="sm"
+            className="self-center"
+            onClick={() => {
+              setConfirming(false)
+              setReplaceLinks(false)
+            }}
+          >
             Cancelar
           </LinkButton>
         </ConfirmBox>

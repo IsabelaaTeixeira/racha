@@ -60,6 +60,20 @@ public sealed class InviteLinks(IOptions<GroupsOptions> options, IOptions<Accoun
     /// <summary>O hash que o banco guarda para achar o racha de um link.</summary>
     public byte[] Hash(Guid groupId, int version) => SHA256.HashData(WebEncoders.Base64UrlDecode(Token(groupId, version)));
 
+    /// <summary>Troca o convite do racha: o antigo para de valer quando a mudança for salva.</summary>
+    public void ReplaceInvite(Group group)
+    {
+        group.InviteVersion++;
+        group.InviteTokenHash = Hash(group.Id, group.InviteVersion);
+    }
+
+    /// <summary>Troca o link de consulta do racha, do mesmo jeito.</summary>
+    public void ReplaceView(Group group)
+    {
+        group.LinkVersion++;
+        group.LinkTokenHash = ViewHash(group.Id, group.LinkVersion);
+    }
+
     /// <summary>O hash de um código que chegou num link, ou null se não tiver o formato de um código.</summary>
     public static byte[]? HashOf(string? token)
     {

@@ -91,6 +91,57 @@ public sealed class LinkTests(TestDatabase database) : IClassFixture<TestDatabas
     private static async Task<string> ErrorOf(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<ErrorResponse>(Cancellation))!.Error;
 
+    [Theory]
+    [InlineData("quick")]
+    [InlineData("ongoing")]
+    public async Task Trocar_o_link_faz_o_antigo_parar_de_funcionar(string kind)
+    {
+        await using var racha = await RachaAsync($"troca-{kind}", kind);
+        var old = await TokenAsync(racha);
+        Assert.Equal(HttpStatusCode.OK, (await OpenAsync(racha, old)).StatusCode);
+
+        var byBia = await racha.Bia.PostAsync(racha.Path("/link/replace"), null, Cancellation);
+        Assert.Equal(HttpStatusCode.Forbidden, byBia.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await OpenAsync(racha, old)).StatusCode);
+
+        var replaced = await racha.Lia.PostAsync(racha.Path("/link/replace"), null, Cancellation);
+
+        Assert.Equal(HttpStatusCode.OK, replaced.StatusCode);
+        var token = (await replaced.Content.ReadFromJsonAsync<LinkResponse>(Cancellation))!.Url.Split("/r/")[1];
+        Assert.NotEqual(old, token);
+        Assert.Equal(token, await TokenAsync(racha));
+        Assert.Equal(HttpStatusCode.NotFound, (await OpenAsync(racha, old)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await OpenAsync(racha, token)).StatusCode);
+        var history = (await racha.Bia.GetFromJsonAsync<List<HistoryEntryResponse>>(racha.Path("/history"), Cancellation))!;
+        Assert.Equal(GroupEventTypes.LinkReplaced, history[0].Type);
+        // O convite é outro link: continua o mesmo
+        Assert.Equal(racha.Invite, (await racha.Lia.GetFromJsonAsync<InviteResponse>(racha.Path("/invite"), Cancellation))!.Url.Split("/c/")[1]);
+    }
+
+    [Fact]
+    public async Task Trocar_um_link_desligado_nao_liga_ele()
+    {
+        await using var racha = await RachaAsync("troca-desligado");
+        await racha.Lia.PatchAsJsonAsync(racha.Path("/link"), new { enabled = false }, Cancellation);
+
+        var replaced = await racha.Lia.PostAsync(racha.Path("/link/replace"), null, Cancellation);
+
+        var link = (await replaced.Content.ReadFromJsonAsync<LinkResponse>(Cancellation))!;
+        Assert.False(link.Enabled);
+        Assert.Equal(HttpStatusCode.NotFound, (await OpenAsync(racha, link.Url.Split("/r/")[1])).StatusCode);
+    }
+
+    [Fact]
+    public async Task Quem_nao_esta_no_racha_nao_troca_o_link()
+    {
+        await using var racha = await RachaAsync("troca-fora");
+        await racha.App.LoginAsync(racha.Anonymous, "troca-fora-estranho@exemplo.com");
+
+        var response = await racha.Anonymous.PostAsync(racha.Path("/link/replace"), null, Cancellation);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     [Fact]
     public async Task O_link_abre_sem_login_e_mostra_quem_deve_quanto()
     {

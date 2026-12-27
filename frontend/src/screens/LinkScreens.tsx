@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   Chip,
+  ConfirmBox,
   ErrorText,
   Heading,
   HelpText,
@@ -38,12 +39,14 @@ function validity(link: GroupLink): string {
 }
 
 // O link de consulta na engrenagem (protótipo): ligar e desligar (só admin), copiar, ver como a
-// pessoa convidada vê e, no Racha fixo, renovar por mais 30 dias
+// pessoa convidada vê, gerar outro (se o link vazou) e, no Racha fixo, renovar por mais 30 dias
 export function LinkCard({ id }: { id: string }) {
   const labelId = useId()
   const [link, setLink] = useState<GroupLink | null>(null)
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [replacing, setReplacing] = useState(false)
+  const [status, setStatus] = useState('')
   const [failure, setFailure] = useState<string | null>(null)
 
   useEffect(() => {
@@ -76,6 +79,21 @@ export function LinkCard({ id }: { id: string }) {
     setFailure(null)
     try {
       setLink(await linksApi.renew(id))
+    } catch (caught) {
+      setFailure(messageOf(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function replace() {
+    setBusy(true)
+    setFailure(null)
+    try {
+      setLink(await linksApi.replace(id))
+      setCopied(false)
+      setReplacing(false)
+      setStatus('Link novo gerado. O antigo parou de funcionar.')
     } catch (caught) {
       setFailure(messageOf(caught))
     } finally {
@@ -123,7 +141,38 @@ export function LinkCard({ id }: { id: string }) {
           Renovar o link por mais 30 dias
         </LinkButton>
       )}
+      {link.canChange &&
+        (replacing ? (
+          <ConfirmBox>
+            <p className="m-0 text-[15px] font-bold">Gerar um link de consulta novo?</p>
+            <p className="m-0 text-sm">
+              O antigo para de funcionar pra todo mundo. É o que fazer se ele foi parar com quem não devia. Depois, mande o novo pra
+              quem precisa.
+            </p>
+            <Button variant="danger" disabled={busy} onClick={replace}>
+              Sim, gerar outro
+            </Button>
+            <LinkButton size="sm" className="self-center" onClick={() => setReplacing(false)}>
+              Cancelar
+            </LinkButton>
+          </ConfirmBox>
+        ) : (
+          <LinkButton
+            size="sm"
+            className="self-start"
+            disabled={busy}
+            onClick={() => {
+              setStatus('')
+              setReplacing(true)
+            }}
+          >
+            Gerar link de consulta novo
+          </LinkButton>
+        ))}
       {failure && <ErrorText role="alert">{failure}</ErrorText>}
+      <p role="status" className="m-0 text-sm font-semibold empty:hidden">
+        {status}
+      </p>
     </Card>
   )
 }

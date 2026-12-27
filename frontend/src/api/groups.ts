@@ -45,8 +45,9 @@ export const groupsApi = {
   // Só a própria pessoa deixa de ser admin (ninguém tira a função de outra)
   leaveAdmin: (id: string, memberId: string) =>
     api<void>(`${base(id)}/members/${encodeURIComponent(memberId)}/admin`, { method: 'DELETE' }),
-  removeMember: (id: string, memberId: string) =>
-    api<void>(`${base(id)}/members/${encodeURIComponent(memberId)}`, { method: 'DELETE' }),
+  // replaceLinks: o convite e o link de consulta que a pessoa conhece param de funcionar junto
+  removeMember: (id: string, memberId: string, replaceLinks = false) =>
+    api<void>(`${base(id)}/members/${encodeURIComponent(memberId)}${replaceLinks ? '?replaceLinks=true' : ''}`, { method: 'DELETE' }),
   leave: (id: string) => api<void>(`${base(id)}/leave`, { method: 'POST' }),
   remove: (id: string) => api<void>(base(id), { method: 'DELETE' }),
 }

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Racha.Api.Accounts;
 using Racha.Api.Groups;
 using Racha.Api.Security;
+using Racha.Api.Sharing;
 using Racha.Api.Tests.Support;
 
 namespace Racha.Api.Tests;
@@ -136,6 +137,44 @@ public sealed class AdminTests(TestDatabase database) : IClassFixture<TestDataba
         var back = await bar.Caio.PostAsJsonAsync(Invite(bar.Token, "/join"), new { memberId = caio }, Cancellation);
         Assert.Equal(HttpStatusCode.OK, back.StatusCode);
     }
+
+    [Fact]
+    public async Task Tirar_alguem_trocando_os_links_faz_os_antigos_pararem_de_funcionar()
+    {
+        await using var bar = await BarAsync("tira-troca");
+        var caio = bar.IdOf("Caio");
+        var view = await ViewTokenAsync(bar);
+
+        var removed = await bar.Lia.DeleteAsync(Group(bar.Group.Id, $"/members/{caio}?replaceLinks=true"), Cancellation);
+
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        var back = await bar.Caio.PostAsJsonAsync(Invite(bar.Token, "/join"), new { memberId = caio }, Cancellation);
+        Assert.Equal(HttpStatusCode.NotFound, back.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await bar.Caio.GetAsync(new Uri($"/api/links/{view}", UriKind.Relative), Cancellation)).StatusCode);
+        // Quem ficou no racha vê os links novos, e eles funcionam
+        var invite = (await bar.Bia.GetFromJsonAsync<InviteResponse>(Group(bar.Group.Id, "/invite"), Cancellation))!.Url.Split("/c/")[1];
+        Assert.Equal(HttpStatusCode.OK, (await bar.Caio.GetAsync(Invite(invite), Cancellation)).StatusCode);
+        var newView = await ViewTokenAsync(bar);
+        Assert.Equal(HttpStatusCode.OK, (await bar.Caio.GetAsync(new Uri($"/api/links/{newView}", UriKind.Relative), Cancellation)).StatusCode);
+        var types = (await HistoryAsync(bar, bar.Lia)).Take(3).Select(e => e.Type).ToHashSet();
+        Assert.Equal([GroupEventTypes.MemberRemoved, GroupEventTypes.InviteRenewed, GroupEventTypes.LinkReplaced], types);
+    }
+
+    [Fact]
+    public async Task Sem_poder_tirar_a_pessoa_os_links_nao_mudam()
+    {
+        await using var bar = await BarAsync("tira-nao-troca");
+        var view = await ViewTokenAsync(bar);
+
+        var response = await bar.Caio.DeleteAsync(Group(bar.Group.Id, $"/members/{bar.IdOf("Ana")}?replaceLinks=true"), Cancellation);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(view, await ViewTokenAsync(bar));
+        Assert.Equal(HttpStatusCode.OK, (await bar.Caio.GetAsync(Invite(bar.Token), Cancellation)).StatusCode);
+    }
+
+    private static async Task<string> ViewTokenAsync(Bar bar) =>
+        (await bar.Lia.GetFromJsonAsync<LinkResponse>(Group(bar.Group.Id, "/link"), Cancellation))!.Url.Split("/r/")[1];
 
     [Fact]
     public async Task Tirar_um_nome_sem_conta_tira_o_nome_da_lista()
