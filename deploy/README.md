@@ -8,7 +8,10 @@ Faça as seções 6 e 7 (e-mail e cópia de segurança) antes da 3: o `racha-con
 
 O exemplo é o Azure for Students, mas o script serve para qualquer VPS com Ubuntu 24.04 LTS (1 vCPU e 1 GB de RAM bastam para começar).
 
-1. Em *Virtual machines → Create*, escolha a região *Brazil South*, a imagem *Ubuntu Server 24.04 LTS* (x64) e o tamanho *B2ats v2*. Em *Disks*, escolha *Premium SSD* de *64 GiB (P6)*. Essa máquina (750 horas por mês) e esse disco são grátis por 12 meses; outro tamanho sai do crédito. O IP estático também sai do crédito.
+1. Em *Virtual machines → Create*, escolha a região *Chile Central*, a imagem *Ubuntu Server 24.04 LTS* (x64) e o tamanho *B2ats v2*. Em *Disks*, escolha *Premium SSD* de *64 GiB (P6)*. Essa máquina (750 horas por mês) e esse disco são grátis por 12 meses; outro tamanho sai do crédito. O IP estático também sai do crédito.
+
+   As contas de estudante só criam máquinas em algumas regiões, que variam de conta para conta. A lista está em *Policy → Assignments → Allowed resource deployment regions*. Se a máquina ficar em outro país, mude também a página de privacidade, que diz onde os dados ficam.
+
 2. Em *Administrator account*, use *SSH public key*, com uma chave sua. O usuário é seu, para administrar; o do deploy é outro.
 3. Em *Networking*, libere as portas de entrada 22, 80 e 443 (TCP), e a 443 (UDP) depois, no grupo de segurança da rede. O IP precisa ser estático.
 4. Em *Advanced → Custom data*, cole o arquivo [`server/setup.sh`](server/setup.sh) inteiro. Ele não tem segredo.
@@ -64,7 +67,7 @@ O deploy só termina bem quando o site responde em `https://SEU_DOMINIO/api/heal
 
 O link de login e os avisos (como "Sua chave Pix mudou") saem pelo [Resend](https://resend.com), no plano grátis: 3.000 e-mails por mês, no máximo 100 por dia. Sem a chave, a API não sobe em produção.
 
-1. No Resend, adicione o domínio em *Domains* e crie no seu provedor de DNS os registros que ele mostrar: o DKIM (`TXT` em `resend._domainkey`) e o SPF e o `MX` do subdomínio `send`, que recebe as devoluções. Espere o domínio aparecer como verificado.
+1. No Resend, adicione o domínio em *Domains* e crie no seu provedor de DNS os registros que ele mostrar: o DKIM (`TXT` em `resend._domainkey`) e dois `CNAME`, em `send` e `rsend`, que cuidam do SPF e das devoluções. Na Cloudflare, o botão *Auto configure* cria os três. Deixe desligados o rastreamento de cliques e aberturas e o *Enable receiving*. Espere o domínio aparecer como verificado.
 2. Crie também o registro DMARC, um `TXT` em `_dmarc`, com `v=DMARC1; p=quarantine`. Como só o Resend manda e-mail pelo domínio, assinado com o DKIM dele, um e-mail que se passe pelo Racha vai para o spam.
 3. Em *API Keys*, crie uma chave com a permissão *Sending access*, restrita ao domínio. Ela só aparece uma vez: guarde-a no gerenciador de senhas até o `racha-config` pedir (`RESEND_KEY`).
 4. Os e-mails saem como `Racha <avisos@SEU_DOMINIO>`, e as respostas vão para `contato@SEU_DOMINIO`. Para recebê-las, encaminhe esse endereço para a sua caixa de e-mail (na Cloudflare, *Email Routing*, que é grátis).
