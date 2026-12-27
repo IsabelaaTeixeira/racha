@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { cx } from '../components/ui/cx.ts'
 
-// Os desenhos da página inicial, feitos para o Racha: contorno grosso e sombra "carimbo". As
+// Os desenhos do site (a página inicial e as telas de entrada), feitos para o Racha: contorno grosso e sombra "carimbo". As
 // cores são fixas, como no R do ícone, iguais nos dois temas. Só os traços soltos (a alça, as ondas)
 // seguem a cor do texto, para não sumir no escuro. São decorativos (aria-hidden).
 const INK = '#2b2118'
@@ -10,7 +10,7 @@ const MUSTARD = '#e3a92b'
 const YELLOW = '#f2c14e'
 const BRICK = '#b8432a'
 
-type ArtProps = { className?: string }
+export type ArtProps = { className?: string }
 
 function Art({ className, children }: ArtProps & { children: ReactNode }) {
   return (
@@ -23,7 +23,7 @@ function Art({ className, children }: ArtProps & { children: ReactNode }) {
       strokeLinejoin="round"
       strokeLinecap="round"
       fill="none"
-      className={cx('landing-art', className)}
+      className={cx('art', className)}
     >
       {children}
     </svg>
@@ -118,6 +118,81 @@ export function BoatArt(props: ArtProps) {
       <path d="M56 22l28 40H56z" fill={MUSTARD} />
       <path d="M8 68h84L76 88H24z" fill={BRICK} />
       <path d="M6 95q11-8 22 0t22 0 22 0 22 0" stroke="currentColor" />
+    </Art>
+  )
+}
+
+export function LetterArt(props: ArtProps) {
+  return (
+    <Art {...props}>
+      <rect x="8" y="24" width="84" height="56" rx="5" fill={PAPER} />
+      <path d="M10 28l40 30 40-30" />
+      <path d="M11 77l26-27M89 77L63 50" />
+      <circle cx="50" cy="60" r="11" fill={BRICK} />
+    </Art>
+  )
+}
+
+export function KeyArt(props: ArtProps) {
+  return (
+    <Art {...props}>
+      <path d="M50 45h44v12h-7v11H76V57H50z" fill={MUSTARD} />
+      <circle cx="30" cy="50" r="22" fill={MUSTARD} />
+      <circle cx="30" cy="50" r="8" fill={PAPER} />
+    </Art>
+  )
+}
+
+export function PlaneArt(props: ArtProps) {
+  return (
+    <Art {...props}>
+      <path d="M6 50L94 10 72 88 46 64z" fill={PAPER} />
+      <path d="M94 10L46 64v24l12-13" fill={MUSTARD} />
+    </Art>
+  )
+}
+
+export function PhoneArt(props: ArtProps) {
+  return (
+    <Art {...props}>
+      <rect x="26" y="6" width="48" height="88" rx="9" fill={BRICK} />
+      <rect x="33" y="17" width="34" height="58" fill={PAPER} />
+      <path d="M40 47l8 8 14-17" stroke="#2f7a4a" strokeWidth="6" />
+      <circle cx="50" cy="85" r="2.5" fill={PAPER} />
+    </Art>
+  )
+}
+
+// O crachá de "oi, eu sou...", no primeiro nome
+export function BadgeArt(props: ArtProps) {
+  return (
+    <Art {...props}>
+      <rect x="10" y="20" width="80" height="62" rx="8" fill={BRICK} />
+      <path d="M40 31h20" stroke={PAPER} strokeWidth="5" />
+      <rect x="17" y="41" width="66" height="33" fill={PAPER} />
+      <path d="M28 62q5-15 10-2t9-1 8 1 8-3 9-1" />
+    </Art>
+  )
+}
+
+// O chope que acabou e a tomada solta, para quando o Racha não abre
+export function EmptyBeerArt(props: ArtProps) {
+  return (
+    <Art {...props}>
+      <path d="M66 42h12q8 0 8 9v12q0 9-8 9H66" />
+      <path d="M24 24h42v62q0 6-6 6H30q-6 0-6-6z" fill="#dbe5f0" />
+      <path d="M24 78h42v8q0 6-6 6H30q-6 0-6-6z" fill={MUSTARD} />
+      <path d="M35 36v32M46 36v32M56 36v32" stroke={PAPER} />
+    </Art>
+  )
+}
+
+export function PlugArt(props: ArtProps) {
+  return (
+    <Art {...props}>
+      <path d="M50 64v8q0 18-20 18H6" strokeWidth="6" />
+      <path d="M40 34V14M60 34V14" strokeWidth="7" />
+      <path d="M28 34h44v12q0 20-22 20T28 46z" fill={MUSTARD} />
     </Art>
   )
 }

@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from 'react'
 import { QrCode } from '../components/ui/index.ts'
 import { cx } from '../components/ui/cx.ts'
 import { useScene } from '../landing/scene.ts'
-import { BeerArt, CoinArt, FriesArt, PizzaArt } from './LandingArt.tsx'
+import { BeerArt, CoinArt, FriesArt, PizzaArt } from './Art.tsx'
 
 // A história da página inicial: uma noite no bar, em quatro cenas. O cartão fica parado e muda
 // conforme a pessoa rola; quem anima é o CSS (styles/landing.css), a partir do data-scene.

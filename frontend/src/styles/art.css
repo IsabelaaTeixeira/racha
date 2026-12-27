@@ -1,0 +1,22 @@
+/*
+ * O azulejo e os desenhos (screens/Art.tsx), usados na página inicial e nas telas de entrada.
+ */
+@layer components {
+  .azulejo {
+    background: var(--c-azulejo) url('/azulejo.svg');
+  }
+
+  .art {
+    display: block;
+    width: 90px;
+    height: 90px;
+    overflow: visible;
+    filter: drop-shadow(5px 5px 0 var(--c-azulejo-ink));
+  }
+
+  @keyframes art-float {
+    50% {
+      transform: translateY(-12px);
+    }
+  }
+}

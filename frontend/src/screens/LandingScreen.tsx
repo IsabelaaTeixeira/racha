@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { cx } from '../components/ui/cx.ts'
 import { RachaMark } from '../components/ui/index.ts'
 import { useGoogleSignIn } from '../session/signIn.ts'
-import { BeerArt, BoatArt, CartArt, CoinArt, FriesArt, HouseArt, PizzaArt, SuitcaseArt } from './LandingArt.tsx'
+import { BeerArt, BoatArt, CartArt, CoinArt, FriesArt, HouseArt, PizzaArt, SuitcaseArt } from './Art.tsx'
 import { LandingStory } from './LandingStory.tsx'
 import { SignInButtons, SiteFooter, TermsNotice, TextLink } from './SiteParts.tsx'
 
@@ -49,7 +49,7 @@ export function LandingScreen() {
         Entrar
       </TextLink>
       <main>
-        <section className="landing-azulejo landing-gutter grid min-h-[92svh] items-center gap-8 overflow-hidden py-16 text-on-azulejo lg:grid-cols-[1.1fr_1fr]">
+        <section className="azulejo landing-gutter grid min-h-[92svh] items-center gap-8 overflow-hidden py-16 text-on-azulejo lg:grid-cols-[1.1fr_1fr]">
           <div>
             <p className="m-0 flex items-center gap-2 font-display text-[34px] leading-none font-extrabold">
               <RachaMark className="-ml-3 size-20" />
@@ -99,7 +99,7 @@ export function LandingScreen() {
           </div>
         </section>
 
-        <section className="landing-azulejo landing-gutter flex flex-col items-center gap-6 border-t-3 border-border py-20 text-on-azulejo">
+        <section className="azulejo landing-gutter flex flex-col items-center gap-6 border-t-3 border-border py-20 text-on-azulejo">
           <div aria-hidden="true" className="flex gap-7">
             <BeerArt className="size-24" />
             <PizzaArt className="size-24" />

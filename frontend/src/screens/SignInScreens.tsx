@@ -1,11 +1,23 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { accountsApi, codeDigits, isEmail, LOGIN_CODE_LENGTH } from '../api/accounts.ts'
 import { ApiError } from '../api/client.ts'
-import { Button, ErrorText, Explain, Heading, HelpText, Label, LinkButton, TextField, Toast } from '../components/ui/index.ts'
+import {
+  Button,
+  ErrorText,
+  Explain,
+  Heading,
+  HelpText,
+  Label,
+  LinkButton,
+  RachaMark,
+  TextField,
+  Toast,
+} from '../components/ui/index.ts'
 import { navigate, noticeFrom, useLocation } from '../router/router.ts'
 import { useSession } from '../session/context.ts'
 import { forgetPendingLogin, pendingLoginEmail, rememberPendingLogin } from '../session/pendingLogin.ts'
-import { BackHeader, Screen } from './Screen.tsx'
+import { EntryScreen } from './EntryScreen.tsx'
+import { BackHeader } from './Screen.tsx'
 import { signedOutStart, useGoogleSignIn } from '../session/signIn.ts'
 import { SignInButtons, TermsNotice } from './SiteParts.tsx'
 
@@ -33,8 +45,10 @@ export function SignInScreen() {
   }, [])
 
   return (
-    <Screen
-      bodyClassName="items-center justify-center gap-2.5 text-center"
+    <EntryScreen
+      theme="start"
+      seal="É de graça!"
+      bodyClassName="gap-2"
       footer={
         <>
           {notice && (
@@ -52,10 +66,13 @@ export function SignInScreen() {
         </>
       }
     >
-      <h1 className="m-0 font-display text-[56px] font-extrabold">Racha</h1>
+      <h1 className="m-0 flex items-center gap-1 font-display text-[46px] leading-none font-extrabold sm:text-[56px]">
+        <RachaMark className="-my-3 -ml-4 size-[84px] sm:-ml-5 sm:size-[104px]" />
+        Racha
+      </h1>
       <p className="m-0 font-display text-[22px] font-semibold">A conta, sem treta.</p>
       <HelpText>Divide a conta, mostra quem deve quanto e gera o Pix.</HelpText>
-    </Screen>
+    </EntryScreen>
   )
 }
 
@@ -87,9 +104,9 @@ export function EmailSignInScreen() {
 
   return (
     <form onSubmit={submit} noValidate>
-      <Screen
+      <EntryScreen
+        theme="email"
         header={<BackHeader title="Entrar com e-mail" backTo={signedOutStart()} />}
-        bodyClassName="pt-8"
         footer={
           <Button type="submit" disabled={!valid || sending}>
             Mandar o link
@@ -119,7 +136,7 @@ export function EmailSignInScreen() {
           A gente manda um link pra você entrar, sem senha. Se você ainda não tem conta, ela é criada quando você tocar no
           link.
         </HelpText>
-      </Screen>
+      </EntryScreen>
     </form>
   )
 }
@@ -186,7 +203,8 @@ export function EmailSentScreen() {
 
   return (
     <form onSubmit={enter} noValidate>
-      <Screen
+      <EntryScreen
+        theme="code"
         header={<BackHeader title="Entrar com e-mail" backTo="/entrar/email" backState={{ email }} />}
         footer={
           <Button type="submit" disabled={!complete || entering}>
@@ -230,7 +248,7 @@ export function EmailSentScreen() {
           </LinkButton>
         </div>
         {error && <ErrorText role="alert">{error}</ErrorText>}
-      </Screen>
+      </EntryScreen>
     </form>
   )
 }
@@ -266,7 +284,8 @@ export function LinkLandingScreen() {
 
   const usable = token !== null && error === null
   return (
-    <Screen
+    <EntryScreen
+      theme="email"
       footer={
         usable ? (
           <Button onClick={enter} disabled={busy}>
@@ -283,6 +302,6 @@ export function LinkLandingScreen() {
       {usable && (
         <HelpText>Toque no botão pra entrar. Se não foi você que pediu o link, é só fechar esta página.</HelpText>
       )}
-    </Screen>
+    </EntryScreen>
   )
 }

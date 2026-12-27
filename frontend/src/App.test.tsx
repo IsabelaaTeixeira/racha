@@ -928,12 +928,15 @@ describe('página inicial, privacidade e termos', () => {
     start('/perfil/nome')
     expect(await screen.findByText(/Ao continuar, você confirma que tem 18 anos ou mais/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'política de privacidade' })).toHaveAttribute('href', '/privacidade')
+    // É a última tela da entrada, na mesma moldura; mudar o nome depois já é uma tela do perfil
+    expect(document.querySelector('.entry')).not.toBeNull()
     cleanup()
 
     mockApi({ 'GET /api/me': { status: 200, body: LIA } })
     start('/perfil/nome')
     expect(await screen.findByRole('button', { name: 'Salvar' })).toBeInTheDocument()
     expect(screen.queryByText(/18 anos/)).not.toBeInTheDocument()
+    expect(document.querySelector('.entry')).toBeNull()
   })
 })
 
@@ -948,6 +951,9 @@ describe('acessibilidade das telas', () => {
     ['e-mail enviado, com o código', '/entrar/email/enviado', ANONYMOUS],
     ['perfil', '/perfil', { 'GET /api/me': { status: 200, body: LIA } }],
     ['nome', '/perfil/nome', { 'GET /api/me': { status: 200, body: LIA } }],
+    ['primeiro nome', '/perfil/nome', { 'GET /api/me': { status: 200, body: { ...LIA, name: null } } }],
+    ['site fora do ar', '/', { 'GET /api/me': { status: 503 } }],
+    ['convite que não vale mais', `/c/${INVITE_TOKEN}`, { ...ANONYMOUS, [`GET /api/invites/${INVITE_TOKEN}`]: { status: 404 } }],
     ['instalar', '/perfil/instalar', { 'GET /api/me': { status: 200, body: LIA } }],
     ['início', '/', { 'GET /api/me': { status: 200, body: LIA }, 'GET /api/groups': { status: 200, body: SUMMARIES } }],
     ['racha novo', '/novo/rapido', { 'GET /api/me': { status: 200, body: LIA } }],
