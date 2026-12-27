@@ -157,10 +157,11 @@ Feito antes de divulgar o site (27/12/2026):
 - [x] Pedir duas etapas para entrar na conta do GitHub.
 - [x] Avisar por e-mail quando o site sai do ar.
 
-Ao abrir o repositório:
+Feito ao abrir o repositório (27/12/2026):
 
-- [ ] Proteger a `main`: exigir pull request e CI verde.
-- [ ] Ligar o bloqueio de segredos no push, a análise de código (CodeQL) e o relato privado de falhas.
+- [x] Proteger a `main`: exigir pull request e CI verde.
+- [x] Ligar o bloqueio de segredos no push, a análise de código (CodeQL) e o relato privado de falhas.
+- [x] Só rodar o CI em pull requests de fora depois de uma aprovação.
 
 Depois:
 
