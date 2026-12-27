@@ -18,7 +18,7 @@ describe('de onde o service worker responde', () => {
     expect(routeFor(new URL('https://accounts.google.com/x'), 'GET', 'navigate', ORIGIN)).toBe('network')
   })
 
-  it('as telas do app abrem da página guardada', () => {
+  it('as telas do app abrem pela página do app', () => {
     expect(route('/', 'GET', 'navigate')).toBe('shell')
     expect(route('/perfil/nome', 'GET', 'navigate')).toBe('shell')
     expect(route('/entrar/link', 'GET', 'navigate')).toBe('shell')

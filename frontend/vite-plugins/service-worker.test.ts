@@ -29,4 +29,9 @@ describe('a lista e a versão do service worker', () => {
   it('para o build se o service worker sair sem os marcadores', () => {
     expect(() => fillWorker('nada aqui', [], 'abc')).toThrow(/marcadores/)
   })
+
+  it('para o build se o service worker sair com import, que o navegador recusa', () => {
+    const source = 'import{t}from"./assets/shell.js";const c=`racha-${__BUILD_VERSION__}`;add(__PRECACHE_URLS__)'
+    expect(() => fillWorker(source, [], 'abc')).toThrow(/import/)
+  })
 })

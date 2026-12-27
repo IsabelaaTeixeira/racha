@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react'
 
 export type Location = { pathname: string; hash: string; state: unknown }
 
-const CHANGE_EVENT = 'racha:navigate'
+export const CHANGE_EVENT = 'racha:navigate'
 let snapshot: Location | null = null
 
 function read(): Location {

@@ -22,5 +22,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src/pwa/sw.ts", "src/pwa/routing.ts"]
+  "include": ["src/pwa/sw.ts", "src/pwa/routing.ts", "src/pwa/shell.ts"]
 }

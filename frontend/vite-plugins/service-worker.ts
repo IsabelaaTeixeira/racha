@@ -28,6 +28,9 @@ export function fillWorker(source: string, urls: string[], version: string): str
   if (!source.includes('__PRECACHE_URLS__') || !source.includes('__BUILD_VERSION__')) {
     throw new Error(`${OUTPUT} saiu do build sem os marcadores da lista de arquivos e da versão`)
   }
+  // Um arquivo usado pelo service worker e pelo site vira um pedaço à parte, com import, e o
+  // navegador recusa import num service worker comum: ele não seria instalado, sem nenhum aviso
+  if (/^\s*import\b/m.test(source)) throw new Error(`${OUTPUT} saiu do build com import: ele não pode dividir arquivos com o site`)
   return source.replaceAll('__PRECACHE_URLS__', JSON.stringify(urls)).replaceAll('__BUILD_VERSION__', JSON.stringify(version))
 }
 
