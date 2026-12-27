@@ -10,17 +10,17 @@ import { BeerArt, CoinArt, FriesArt, PizzaArt } from './Art.tsx'
 // Os números são de exemplo, mas a conta fecha: os itens somam R$ 170,00, a taxa é 10%, e as
 // três partes (68,20 + 66,00 + 52,80) dão os R$ 187,00.
 const ITEMS = [
-  { name: 'Fritas pra mesa', who: 'Ana · Bia · Caio', value: '36,00' },
+  { name: 'Fritas pra mesa', who: 'Aline · Bia · Caio', value: '36,00' },
   { name: 'Chopes', who: 'Bia', value: '48,00' },
   { name: 'Chopes', who: 'Caio', value: '36,00' },
-  { name: 'Pizza e caipirinha', who: 'Ana', value: '50,00' },
+  { name: 'Pizza e caipirinha', who: 'Aline', value: '50,00' },
   { name: 'Serviço 10%', who: 'na proporção', value: '17,00' },
 ]
 
 const SHARES = [
-  { name: 'Ana', note: 'pagou a conta toda', value: 'R$ 68,20' },
-  { name: 'Bia', note: 'deve pra Ana', value: 'R$ 66,00' },
-  { name: 'Caio', note: 'deve pra Ana', value: 'R$ 52,80' },
+  { name: 'Aline', note: 'pagou a conta toda', value: 'R$ 68,20' },
+  { name: 'Bia', note: 'deve pra Aline', value: 'R$ 66,00' },
+  { name: 'Caio', note: 'deve pra Aline', value: 'R$ 52,80' },
 ]
 
 const SCENES: Array<{ title: string; text: string; card: ReactNode; art: ReactNode }> = [
@@ -50,7 +50,7 @@ const SCENES: Array<{ title: string; text: string; card: ReactNode; art: ReactNo
   },
   {
     title: 'O Pix já sai com o valor.',
-    text: 'Aponta a câmera ou copia o código. O dinheiro vai direto pra Ana, sem passar pelo Racha.',
+    text: 'Aponta a câmera ou copia o código. O dinheiro vai direto pra Aline, sem passar pelo Racha.',
     card: <PixCard />,
     art: (
       <>
@@ -134,7 +134,7 @@ function SharesCard() {
 function PixCard() {
   return (
     <>
-      <CardTitle value="R$ 66,00">Pix pra Ana</CardTitle>
+      <CardTitle value="R$ 66,00">Pix pra Aline</CardTitle>
       <div className="mx-auto mt-1">
         {/* Quem apontar a câmera cai no próprio site: não é um Pix de verdade */}
         <QrCode text="https://racha.dev" label="QR code de exemplo" size={232} />

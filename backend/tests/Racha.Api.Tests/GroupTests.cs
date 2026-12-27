@@ -17,8 +17,8 @@ public sealed class GroupTests(TestDatabase database) : IClassFixture<TestDataba
 
     private static readonly Uri Groups = new("/api/groups", UriKind.Relative);
 
-    private static readonly string[] AnaAndBruno = [" Ana ", "Bruno"];
-    private static readonly string[] JustAna = ["Ana"];
+    private static readonly string[] AlineAndBruno = [" Aline ", "Bruno"];
+    private static readonly string[] JustAline = ["Aline"];
 
     private static Uri Group(Guid id, string rest = "") => new($"/api/groups/{id}{rest}", UriKind.Relative);
 
@@ -32,7 +32,7 @@ public sealed class GroupTests(TestDatabase database) : IClassFixture<TestDataba
 
     private static async Task<GroupResponse> CreateAsync(HttpClient client, string name = "Bar do Zé", string kind = "quick", params string[] people)
     {
-        var response = await client.PostAsJsonAsync(Groups, new { name, kind, people = people.Length > 0 ? people : ["Ana", "Bruno"] }, Cancellation);
+        var response = await client.PostAsJsonAsync(Groups, new { name, kind, people = people.Length > 0 ? people : ["Aline", "Bruno"] }, Cancellation);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<GroupResponse>(Cancellation))!;
     }
@@ -47,14 +47,14 @@ public sealed class GroupTests(TestDatabase database) : IClassFixture<TestDataba
         using var client = app.CreateApiClient();
         await SignUpAsync(app, client, "cria@exemplo.com", "Lia");
 
-        var response = await client.PostAsJsonAsync(Groups, new { name = "  Bar   do Zé ", kind = "quick", people = AnaAndBruno }, Cancellation);
+        var response = await client.PostAsJsonAsync(Groups, new { name = "  Bar   do Zé ", kind = "quick", people = AlineAndBruno }, Cancellation);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var group = (await response.Content.ReadFromJsonAsync<GroupResponse>(Cancellation))!;
         Assert.Equal($"/api/groups/{group.Id}", response.Headers.Location!.ToString());
         Assert.Equal("Bar do Zé", group.Name);
         Assert.Equal("quick", group.Kind);
-        Assert.Equal(["Ana", "Bruno", "Lia"], group.Members.Select(m => m.Name));
+        Assert.Equal(["Aline", "Bruno", "Lia"], group.Members.Select(m => m.Name));
         var you = Assert.Single(group.Members, m => m.Id == group.You);
         Assert.Equal("Lia", you.Name);
         Assert.True(you.IsAdmin);
@@ -75,10 +75,10 @@ public sealed class GroupTests(TestDatabase database) : IClassFixture<TestDataba
     }
 
     [Theory]
-    [InlineData("", "quick", new[] { "Ana" }, "nome do racha")]
-    [InlineData("Bar", "festa", new[] { "Ana" }, "rápido e racha fixo")]
+    [InlineData("", "quick", new[] { "Aline" }, "nome do racha")]
+    [InlineData("Bar", "festa", new[] { "Aline" }, "rápido e racha fixo")]
     [InlineData("Bar", "quick", new string[0], "mais uma pessoa")]
-    [InlineData("Bar", "quick", new[] { "Ana", " ana " }, "Já tem ana no racha")]
+    [InlineData("Bar", "quick", new[] { "Aline", " aline " }, "Já tem aline no racha")]
     [InlineData("Bar", "quick", new[] { "lia" }, "Já tem lia no racha")]
     [InlineData("Bar", "quick", new[] { "" }, "de 1 a 60")]
     public async Task Racha_com_dados_errados_e_recusado_com_o_motivo(string name, string kind, string[] people, string reason)
@@ -100,7 +100,7 @@ public sealed class GroupTests(TestDatabase database) : IClassFixture<TestDataba
         using var client = app.CreateApiClient();
         await app.LoginAsync(client, "sem-nome@exemplo.com");
 
-        var response = await client.PostAsJsonAsync(Groups, new { name = "Bar", kind = "quick", people = JustAna }, Cancellation);
+        var response = await client.PostAsJsonAsync(Groups, new { name = "Bar", kind = "quick", people = JustAline }, Cancellation);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("como você quer aparecer nos rachas", await ErrorOf(response), StringComparison.Ordinal);
@@ -135,7 +135,7 @@ public sealed class GroupTests(TestDatabase database) : IClassFixture<TestDataba
 
         var bar = await CreateAsync(lia, "Bar");
         app.Time.Advance(TimeSpan.FromMinutes(1));
-        var trip = await CreateAsync(lia, "Viagem", "ongoing", "Ana", "Bruno", "Carla");
+        var trip = await CreateAsync(lia, "Viagem", "ongoing", "Aline", "Bruno", "Carla");
         await CreateAsync(bia, "Da Bia");
 
         var list = (await lia.GetFromJsonAsync<List<GroupSummaryResponse>>(Groups, Cancellation))!;
@@ -201,11 +201,11 @@ public sealed class GroupTests(TestDatabase database) : IClassFixture<TestDataba
         await using var app = new RachaApp(database);
         using var client = app.CreateApiClient();
         await SignUpAsync(app, client, "corrige@exemplo.com", "Lia");
-        var group = await CreateAsync(client, "Bar", "quick", "Dieog", "Ana");
+        var group = await CreateAsync(client, "Bar", "quick", "Dieog", "Aline");
         var dieog = group.Members.Single(m => m.Name == "Dieog");
 
         var fixedName = await client.PatchAsJsonAsync(Group(group.Id, $"/members/{dieog.Id}"), new { name = "Diego" }, Cancellation);
-        var taken = await client.PatchAsJsonAsync(Group(group.Id, $"/members/{dieog.Id}"), new { name = "ANA" }, Cancellation);
+        var taken = await client.PatchAsJsonAsync(Group(group.Id, $"/members/{dieog.Id}"), new { name = "ALINE" }, Cancellation);
         var own = await client.PatchAsJsonAsync(Group(group.Id, $"/members/{group.You}"), new { name = "Lia M." }, Cancellation);
 
         Assert.Equal(HttpStatusCode.OK, fixedName.StatusCode);
@@ -248,9 +248,9 @@ public sealed class GroupTests(TestDatabase database) : IClassFixture<TestDataba
         await SignUpAsync(app, client, "outro-racha@exemplo.com", "Lia");
         var first = await CreateAsync(client, "Um");
         var second = await CreateAsync(client, "Dois");
-        var ana = first.Members.Single(m => m.Name == "Ana");
+        var aline = first.Members.Single(m => m.Name == "Aline");
 
-        var response = await client.PatchAsJsonAsync(Group(second.Id, $"/members/{ana.Id}"), new { name = "Ana Paula" }, Cancellation);
+        var response = await client.PatchAsJsonAsync(Group(second.Id, $"/members/{aline.Id}"), new { name = "Aline Paula" }, Cancellation);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -261,7 +261,7 @@ public sealed class GroupTests(TestDatabase database) : IClassFixture<TestDataba
         await using var app = new RachaApp(database);
         using var client = app.CreateApiClient();
         await SignUpAsync(app, client, "historico@exemplo.com", "Lia");
-        var group = await CreateAsync(client, "Bar", "quick", "Ana", "Dieog");
+        var group = await CreateAsync(client, "Bar", "quick", "Aline", "Dieog");
         var dieog = group.Members.Single(m => m.Name == "Dieog");
         app.Time.Advance(TimeSpan.FromMinutes(1));
         await client.PostAsJsonAsync(Group(group.Id, "/members"), new { name = "Carla" }, Cancellation);
@@ -272,7 +272,7 @@ public sealed class GroupTests(TestDatabase database) : IClassFixture<TestDataba
 
         Assert.Equal([GroupEventTypes.MemberRenamed, GroupEventTypes.MemberAdded, GroupEventTypes.Created], history.Select(e => e.Type));
         Assert.All(history, e => Assert.Equal(group.You, e.ActorId));
-        Assert.Equal(["Ana", "Dieog"], history[2].Data.GetProperty("people").EnumerateArray().Select(p => p.GetString()));
+        Assert.Equal(["Aline", "Dieog"], history[2].Data.GetProperty("people").EnumerateArray().Select(p => p.GetString()));
         Assert.Equal("Carla", history[1].Data.GetProperty("name").GetString());
         Assert.Equal("Dieog", history[0].Data.GetProperty("from").GetString());
         Assert.Equal("Diego", history[0].Data.GetProperty("to").GetString());
@@ -282,25 +282,25 @@ public sealed class GroupTests(TestDatabase database) : IClassFixture<TestDataba
     [Fact]
     public void Os_nomes_sao_limpos_e_a_chave_ignora_maiusculas()
     {
-        Assert.Equal("Ana Paula", MemberNames.Normalize("  Ana \t  Paula ", 60));
+        Assert.Equal("Aline Paula", MemberNames.Normalize("  Aline \t  Paula ", 60));
         Assert.Null(MemberNames.Normalize("   ", 60));
         Assert.Null(MemberNames.Normalize(new string('a', 61), 60));
-        Assert.Null(MemberNames.Normalize("Ana\u0001", 60));
-        Assert.Equal(MemberNames.Key("ANA"), MemberNames.Key("ana"));
+        Assert.Null(MemberNames.Normalize("Aline\u0001", 60));
+        Assert.Equal(MemberNames.Key("ALINE"), MemberNames.Key("aline"));
     }
 
     [Theory]
-    [InlineData("An\u200Ba", "Ana")] // espaço de largura zero
-    [InlineData("\u202EanA\u202C", "anA")] // inverte a ordem das letras na tela
-    [InlineData("A\u200Dna", "Ana")] // a emenda dos emojis, fora de um emoji
-    [InlineData("Ana\u200D", "Ana")]
-    [InlineData("Ana\u00AD", "Ana")] // hífen invisível
-    [InlineData("Ana\u3164", "Ana")] // letra coreana em branco
-    [InlineData("Ana\u2800", "Ana")] // braille em branco
-    [InlineData("Ana \u200B Paula", "Ana Paula")]
+    [InlineData("Al\u200Bine", "Aline")] // espaço de largura zero
+    [InlineData("\u202EenilA\u202C", "enilA")] // inverte a ordem das letras na tela
+    [InlineData("A\u200Dline", "Aline")] // a emenda dos emojis, fora de um emoji
+    [InlineData("Aline\u200D", "Aline")]
+    [InlineData("Aline\u00AD", "Aline")] // hífen invisível
+    [InlineData("Aline\u3164", "Aline")] // letra coreana em branco
+    [InlineData("Aline\u2800", "Aline")] // braille em branco
+    [InlineData("Aline \u200B Paula", "Aline Paula")]
     [InlineData("\u200B\u3164", null)]
     [InlineData("Família 👨‍👩‍👧", "Família 👨‍👩‍👧")]
-    [InlineData("Ana 👩🏽‍⚕️", "Ana 👩🏽‍⚕️")]
+    [InlineData("Aline 👩🏽‍⚕️", "Aline 👩🏽‍⚕️")]
     [InlineData("Bia ❤️‍🔥", "Bia ❤️‍🔥")]
     public void Letras_invisiveis_saem_dos_nomes_e_os_emojis_ficam(string name, string? expected) =>
         Assert.Equal(expected, MemberNames.Normalize(name, 60));

@@ -130,7 +130,7 @@ function describe(entry: HistoryEntry, group: Group): string | null {
   }
 }
 
-// O que mudou num pedido: "R$ 45,00 → R$ 50,00; agora se chama Balde grande; agora de Ana e Bia"
+// O que mudou num pedido: "R$ 45,00 → R$ 50,00; agora se chama Balde grande; agora de Aline e Bia"
 function describeOrderChanges(changes: unknown): string {
   if (!Array.isArray(changes)) return ''
   const parts: string[] = []
@@ -144,7 +144,7 @@ function describeOrderChanges(changes: unknown): string {
 }
 
 // "pagamento de Diego", "seu pagamento" ou, quando quem mexeu não é quem recebeu,
-// "pagamento de Diego pra Ana"
+// "pagamento de Diego pra Aline"
 function paymentPhrase(entry: HistoryEntry, group: Group): string {
   const name = (key: string) => (typeof entry.data[key] === 'string' ? (entry.data[key] as string) : '')
   const from = entry.data.fromId === group.you ? 'seu pagamento' : `pagamento de ${name('from')}`

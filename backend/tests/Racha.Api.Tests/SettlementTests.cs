@@ -16,7 +16,7 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private static readonly string[] AnaAndBruno = ["Ana", "Bruno"];
+    private static readonly string[] AlineAndBruno = ["Aline", "Bruno"];
 
     // O relógio dos testes começa em 19/11/2026, ao meio-dia em UTC
     private const string Today = "2026-11-19";
@@ -24,7 +24,7 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
     private static Uri Url(string path) => new(path, UriKind.Relative);
 
     /// <summary>
-    /// Um racha da Lia (admin) com a Ana e o Bruno, só com o nome. A Bia entra pelo convite como
+    /// Um racha da Lia (admin) com a Aline e o Bruno, só com o nome. A Bia entra pelo convite como
     /// pessoa nova (tem conta, não é admin). O Caio tem conta, mas não está no racha.
     /// </summary>
     private sealed class TestRacha : IAsyncDisposable
@@ -57,7 +57,7 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
             await app.LoginAsync(client, $"{prefix}-{name.ToLowerInvariant()}@exemplo.com");
             await client.PatchAsJsonAsync(Routes.Me, new { name }, Cancellation);
         }
-        var created = await lia.PostAsJsonAsync(Url("/api/groups"), new { name = "Bar do Zé", kind, people = AnaAndBruno }, Cancellation);
+        var created = await lia.PostAsJsonAsync(Url("/api/groups"), new { name = "Bar do Zé", kind, people = AlineAndBruno }, Cancellation);
         var group = (await created.Content.ReadFromJsonAsync<GroupResponse>(Cancellation))!;
         var invite = (await lia.GetFromJsonAsync<InviteResponse>(Url($"/api/groups/{group.Id}/invite"), Cancellation))!;
         app.Time.Advance(TimeSpan.FromMinutes(1));
@@ -108,8 +108,8 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
     public async Task Cada_um_deve_a_quem_pagou_a_conta()
     {
         await using var racha = await RachaAsync("dividas");
-        var (lia, ana, bruno, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bruno"), racha.IdOf("Bia"));
-        await ExpenseAsync(racha, 12000, lia, [lia, ana, bruno, bia]);
+        var (lia, aline, bruno, bia) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bruno"), racha.IdOf("Bia"));
+        await ExpenseAsync(racha, 12000, lia, [lia, aline, bruno, bia]);
 
         var settlement = await SettlementAsync(racha);
         var byBia = await SettlementAsync(racha, racha.Bia);
@@ -117,8 +117,8 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
         Assert.Equal(SettlementStatus.Open, settlement.Status);
         Assert.True(settlement.SimplifyDebts);
         Assert.Equal(9000, settlement.Pending);
-        // A ordem da lista: Ana, Bia, Bruno (o valor empata)
-        Assert.Equal([(ana, lia, 3000L), (bia, lia, 3000L), (bruno, lia, 3000L)], settlement.Debts.Select(d => (d.From, d.To, d.Amount)));
+        // A ordem da lista: Aline, Bia, Bruno (o valor empata)
+        Assert.Equal([(aline, lia, 3000L), (bia, lia, 3000L), (bruno, lia, 3000L)], settlement.Debts.Select(d => (d.From, d.To, d.Amount)));
         Assert.All(settlement.Debts, d => Assert.False(d.Merged));
         // Quem recebe é a Lia: só ela marca
         Assert.All(settlement.Debts, d => Assert.True(d.CanMark));
@@ -135,18 +135,18 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
     public async Task Quem_recebe_marca_o_pagamento_inteiro_ou_uma_parte()
     {
         await using var racha = await RachaAsync("marcar");
-        var (lia, ana, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bia"));
-        await ExpenseAsync(racha, 9000, lia, [lia, ana, bia]);
+        var (lia, aline, bia) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bia"));
+        await ExpenseAsync(racha, 9000, lia, [lia, aline, bia]);
 
-        var partial = await PaidAsync(racha, racha.Lia, ana, lia, 1000);
+        var partial = await PaidAsync(racha, racha.Lia, aline, lia, 1000);
         racha.App.Time.Advance(TimeSpan.FromSeconds(1));
         var full = await PaidAsync(racha, racha.Lia, bia, lia, 3000);
         var settlement = await SettlementAsync(racha);
 
-        Assert.Equal((ana, lia, 1000L, (Guid?)lia), (partial.From, partial.To, partial.Amount, partial.RecordedById));
+        Assert.Equal((aline, lia, 1000L, (Guid?)lia), (partial.From, partial.To, partial.Amount, partial.RecordedById));
         Assert.True(partial.CanDelete);
         Assert.NotNull(partial.UndoUntil);
-        Assert.Equal([(ana, lia, 2000L)], settlement.Debts.Select(d => (d.From, d.To, d.Amount)));
+        Assert.Equal([(aline, lia, 2000L)], settlement.Debts.Select(d => (d.From, d.To, d.Amount)));
         Assert.Equal([full.Id, partial.Id], settlement.Payments.Select(p => p.Id));
         var you = settlement.Balances.Single(b => b.MemberId == lia);
         Assert.Equal((4000L, 2000L), (you.Received, you.Balance));
@@ -164,20 +164,20 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
     public async Task So_quem_recebe_marca_e_um_admin_marca_por_quem_nao_tem_conta()
     {
         await using var racha = await RachaAsync("quemmarca");
-        var (lia, ana, bruno, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bruno"), racha.IdOf("Bia"));
-        // A Lia recebe da Bia; a Ana (sem conta) recebe do Bruno
+        var (lia, aline, bruno, bia) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bruno"), racha.IdOf("Bia"));
+        // A Lia recebe da Bia; a Aline (sem conta) recebe do Bruno
         await ExpenseAsync(racha, 2000, lia, [lia, bia]);
-        await ExpenseAsync(racha, 2000, ana, [ana, bruno]);
+        await ExpenseAsync(racha, 2000, aline, [aline, bruno]);
 
         var debtorMarks = await PayAsync(racha, racha.Bia, bia, lia, 1000);
-        var memberMarksForAna = await PayAsync(racha, racha.Bia, bruno, ana, 1000);
-        var adminMarksForAna = await PayAsync(racha, racha.Lia, bruno, ana, 1000);
+        var memberMarksForAline = await PayAsync(racha, racha.Bia, bruno, aline, 1000);
+        var adminMarksForAline = await PayAsync(racha, racha.Lia, bruno, aline, 1000);
         var outsider = await PayAsync(racha, racha.Caio, bia, lia, 1000);
 
         Assert.Equal(HttpStatusCode.Forbidden, debtorMarks.StatusCode);
         Assert.Equal("Só quem recebe marca como pago. Se quem recebe não tem conta, um admin marca.", await ErrorOf(debtorMarks));
-        Assert.Equal(HttpStatusCode.Forbidden, memberMarksForAna.StatusCode);
-        Assert.Equal(HttpStatusCode.Created, adminMarksForAna.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, memberMarksForAline.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, adminMarksForAline.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, outsider.StatusCode);
         var debts = (await SettlementAsync(racha, racha.Bia)).Debts;
         Assert.Equal([(bia, lia, 1000L)], debts.Select(d => (d.From, d.To, d.Amount)));
@@ -187,13 +187,13 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
     public async Task O_pagamento_vai_de_um_centavo_ate_o_que_a_pessoa_deve()
     {
         await using var racha = await RachaAsync("valor");
-        var (lia, ana, bruno) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bruno"));
-        await ExpenseAsync(racha, 6000, lia, [lia, ana]);
+        var (lia, aline, bruno) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bruno"));
+        await ExpenseAsync(racha, 6000, lia, [lia, aline]);
 
-        var tooMuch = await PayAsync(racha, racha.Lia, ana, lia, 3001);
-        var zero = await PayAsync(racha, racha.Lia, ana, lia, 0);
+        var tooMuch = await PayAsync(racha, racha.Lia, aline, lia, 3001);
+        var zero = await PayAsync(racha, racha.Lia, aline, lia, 0);
         var noDebt = await PayAsync(racha, racha.Lia, bruno, lia, 100);
-        var reverse = await PayAsync(racha, racha.Lia, lia, ana, 100);
+        var reverse = await PayAsync(racha, racha.Lia, lia, aline, 100);
         var same = await PayAsync(racha, racha.Lia, lia, lia, 100);
         var stranger = await PayAsync(racha, racha.Lia, Guid.NewGuid(), lia, 100);
         var missing = await racha.Lia.PostAsJsonAsync(racha.Path("/payments"), new { amount = 100 }, Cancellation);
@@ -204,7 +204,7 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
         Assert.Equal("O valor precisa ser maior que zero.", await ErrorOf(zero));
         Assert.Equal(HttpStatusCode.Conflict, noDebt.StatusCode);
         Assert.Equal("Essa dívida não existe mais. Veja como ficou o acerto.", await ErrorOf(noDebt));
-        // A Lia é quem recebe, então não deve nada à Ana (e a Ana não tem conta: a Lia marca como admin)
+        // A Lia é quem recebe, então não deve nada à Aline (e a Aline não tem conta: a Lia marca como admin)
         Assert.Equal(HttpStatusCode.Conflict, reverse.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, same.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, stranger.StatusCode);
@@ -216,10 +216,10 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
     public async Task Duas_marcacoes_da_mesma_divida_ao_mesmo_tempo_nao_pagam_duas_vezes()
     {
         await using var racha = await RachaAsync("aomesmotempo");
-        var (lia, ana) = (racha.IdOf("Lia"), racha.IdOf("Ana"));
-        await ExpenseAsync(racha, 6000, lia, [lia, ana]);
+        var (lia, aline) = (racha.IdOf("Lia"), racha.IdOf("Aline"));
+        await ExpenseAsync(racha, 6000, lia, [lia, aline]);
 
-        var responses = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => PayAsync(racha, racha.Lia, ana, lia, 3000)));
+        var responses = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => PayAsync(racha, racha.Lia, aline, lia, 3000)));
 
         Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Created);
         Assert.Equal(3, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
@@ -232,9 +232,9 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
     public async Task Desfazer_o_pagamento_marcado_traz_a_divida_de_volta()
     {
         await using var racha = await RachaAsync("desfazermarcar");
-        var (lia, ana) = (racha.IdOf("Lia"), racha.IdOf("Ana"));
-        await ExpenseAsync(racha, 6000, lia, [lia, ana]);
-        var payment = await PaidAsync(racha, racha.Lia, ana, lia, 3000);
+        var (lia, aline) = (racha.IdOf("Lia"), racha.IdOf("Aline"));
+        await ExpenseAsync(racha, 6000, lia, [lia, aline]);
+        var payment = await PaidAsync(racha, racha.Lia, aline, lia, 3000);
 
         var byOther = await racha.Bia.PostAsync(racha.Path($"/payments/{payment.Id}/undo"), null, Cancellation);
         var undone = await racha.Lia.PostAsync(racha.Path($"/payments/{payment.Id}/undo"), null, Cancellation);
@@ -255,8 +255,8 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
     public async Task Um_pagamento_marcado_por_engano_se_apaga_e_o_apagar_tambem_se_desfaz()
     {
         await using var racha = await RachaAsync("apagar");
-        var (lia, ana, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bia"));
-        await ExpenseAsync(racha, 9000, lia, [lia, ana, bia]);
+        var (lia, aline, bia) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bia"));
+        await ExpenseAsync(racha, 9000, lia, [lia, aline, bia]);
         var payment = await PaidAsync(racha, racha.Lia, bia, lia, 3000);
         racha.App.Time.Advance(ExpenseService.UndoWindow + TimeSpan.FromSeconds(1));
         Assert.Null((await SettlementAsync(racha)).Payments.Single().UndoUntil);
@@ -284,12 +284,12 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
     public async Task Desfazer_tem_prazo_e_nao_paga_duas_vezes()
     {
         await using var racha = await RachaAsync("prazo");
-        var (lia, ana) = (racha.IdOf("Lia"), racha.IdOf("Ana"));
-        await ExpenseAsync(racha, 6000, lia, [lia, ana]);
-        var first = await PaidAsync(racha, racha.Lia, ana, lia, 3000);
+        var (lia, aline) = (racha.IdOf("Lia"), racha.IdOf("Aline"));
+        await ExpenseAsync(racha, 6000, lia, [lia, aline]);
+        var first = await PaidAsync(racha, racha.Lia, aline, lia, 3000);
         await racha.Lia.DeleteAsync(racha.Path($"/payments/{first.Id}"), Cancellation);
         // A Lia marcou de novo depois de apagar: desfazer o apagar pagaria a dívida duas vezes
-        await PaidAsync(racha, racha.Lia, ana, lia, 3000);
+        await PaidAsync(racha, racha.Lia, aline, lia, 3000);
 
         var twice = await racha.Lia.PostAsync(racha.Path($"/payments/{first.Id}/undo"), null, Cancellation);
         racha.App.Time.Advance(ExpenseService.UndoWindow + TimeSpan.FromSeconds(1));
@@ -306,36 +306,36 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
     public async Task Se_a_conta_muda_depois_do_pagamento_quem_recebeu_a_mais_devolve()
     {
         await using var racha = await RachaAsync("devolve");
-        var (lia, ana) = (racha.IdOf("Lia"), racha.IdOf("Ana"));
-        var expense = await ExpenseAsync(racha, 6000, lia, [lia, ana]);
-        await PaidAsync(racha, racha.Lia, ana, lia, 3000);
+        var (lia, aline) = (racha.IdOf("Lia"), racha.IdOf("Aline"));
+        var expense = await ExpenseAsync(racha, 6000, lia, [lia, aline]);
+        await PaidAsync(racha, racha.Lia, aline, lia, 3000);
 
-        // A conta era de R$ 40,00: a Ana pagou R$ 10,00 a mais
+        // A conta era de R$ 40,00: a Aline pagou R$ 10,00 a mais
         var edited = await racha.Lia.PutAsJsonAsync(racha.Path($"/expenses/{expense.Id}"), new
         {
             description = "Pizza",
             date = Today,
             subtotal = 4000,
             serviceFeeBasisPoints = 0,
-            split = new { method = "equal", participants = new[] { lia, ana } },
+            split = new { method = "equal", participants = new[] { lia, aline } },
             payment = new { method = "single", payer = lia },
             version = expense.Version,
         }, Cancellation);
         var settlement = await SettlementAsync(racha);
 
         Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
-        Assert.Equal([(lia, ana, 1000L)], settlement.Debts.Select(d => (d.From, d.To, d.Amount)));
+        Assert.Equal([(lia, aline, 1000L)], settlement.Debts.Select(d => (d.From, d.To, d.Amount)));
     }
 
     [Fact]
     public async Task So_admin_liga_e_desliga_a_simplificacao()
     {
         await using var racha = await RachaAsync("simplificar");
-        var (lia, ana, bruno) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bruno"));
-        // A Lia pagou por ela, Ana e Bruno; a Ana pagou por ela e Bruno. A Ana fica quite, e, com a
+        var (lia, aline, bruno) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bruno"));
+        // A Lia pagou por ela, Aline e Bruno; a Aline pagou por ela e Bruno. A Aline fica quite, e, com a
         // simplificação, o Bruno paga tudo à Lia numa transferência só
-        await ExpenseAsync(racha, 9000, lia, [lia, ana, bruno]);
-        await ExpenseAsync(racha, 6000, ana, [ana, bruno]);
+        await ExpenseAsync(racha, 9000, lia, [lia, aline, bruno]);
+        await ExpenseAsync(racha, 6000, aline, [aline, bruno]);
 
         var simplified = await SettlementAsync(racha);
         var byMember = await racha.Bia.PatchAsJsonAsync(racha.Path("/settings"), new { simplifyDebts = false }, Cancellation);
@@ -348,8 +348,8 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
         Assert.Equal(HttpStatusCode.Forbidden, byMember.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, turnedOff.StatusCode);
         Assert.False(direct.SimplifyDebts);
-        // Sem simplificar, a ordem da lista desempata: Ana, Bia, Bruno, Lia
-        Assert.Equal([(ana, lia, 3000L), (bruno, ana, 3000L), (bruno, lia, 3000L)], direct.Debts.Select(d => (d.From, d.To, d.Amount)));
+        // Sem simplificar, a ordem da lista desempata: Aline, Bia, Bruno, Lia
+        Assert.Equal([(aline, lia, 3000L), (bruno, aline, 3000L), (bruno, lia, 3000L)], direct.Debts.Select(d => (d.From, d.To, d.Amount)));
         Assert.All(direct.Debts, d => Assert.False(d.Merged));
         Assert.Equal(GroupEventTypes.SimplifyChanged, entry.Type);
         Assert.False(entry.Data.GetProperty("enabled").GetBoolean());
@@ -360,10 +360,10 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
     public async Task O_racha_rapido_se_encerra_sozinho_quando_tudo_e_pago()
     {
         await using var racha = await RachaAsync("fechado");
-        var (lia, ana, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bia"));
+        var (lia, aline, bia) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bia"));
         Assert.Equal(SettlementStatus.Open, (await SettlementAsync(racha)).Status);
-        await ExpenseAsync(racha, 9000, lia, [lia, ana, bia]);
-        await PaidAsync(racha, racha.Lia, ana, lia, 3000);
+        await ExpenseAsync(racha, 9000, lia, [lia, aline, bia]);
+        await PaidAsync(racha, racha.Lia, aline, lia, 3000);
         await PaidAsync(racha, racha.Lia, bia, lia, 3000);
 
         var settlement = await SettlementAsync(racha);
@@ -382,9 +382,9 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
     public async Task Um_admin_encerra_o_racha_rapido_com_pendencia_e_lancar_outra_conta_reabre()
     {
         await using var racha = await RachaAsync("pendencia");
-        var (lia, ana, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bia"));
+        var (lia, aline, bia) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bia"));
         var nothingYet = await racha.Lia.PostAsync(racha.Path("/close"), null, Cancellation);
-        await ExpenseAsync(racha, 9000, lia, [lia, ana, bia]);
+        await ExpenseAsync(racha, 9000, lia, [lia, aline, bia]);
 
         var byMember = await racha.Bia.PostAsync(racha.Path("/close"), null, Cancellation);
         var closed = await racha.Lia.PostAsync(racha.Path("/close"), null, Cancellation);
@@ -392,7 +392,7 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
         var home = await HomeAsync(racha, racha.Lia);
         var entry = (await HistoryAsync(racha))[0];
         // Encerrado, ainda aceita pagamento
-        await PaidAsync(racha, racha.Lia, ana, lia, 3000);
+        await PaidAsync(racha, racha.Lia, aline, lia, 3000);
         await ExpenseAsync(racha, 1000, bia, [lia, bia], racha.Bia);
         var reopened = await SettlementAsync(racha);
 
@@ -415,7 +415,7 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
     {
         await using var fixo = await RachaAsync("fixoencerra", kind: "ongoing");
         var lia = fixo.IdOf("Lia");
-        await ExpenseAsync(fixo, 2000, lia, [lia, fixo.IdOf("Ana")]);
+        await ExpenseAsync(fixo, 2000, lia, [lia, fixo.IdOf("Aline")]);
         await using var pago = await RachaAsync("pagoencerra");
         await ExpenseAsync(pago, 2000, pago.IdOf("Lia"), [pago.IdOf("Lia")]);
 
@@ -434,11 +434,11 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
     public async Task O_racha_so_pode_ser_apagado_quando_ninguem_deve_nada()
     {
         await using var racha = await RachaAsync("apagaracha");
-        var (lia, ana) = (racha.IdOf("Lia"), racha.IdOf("Ana"));
-        await ExpenseAsync(racha, 6000, lia, [lia, ana]);
+        var (lia, aline) = (racha.IdOf("Lia"), racha.IdOf("Aline"));
+        await ExpenseAsync(racha, 6000, lia, [lia, aline]);
 
         var blocked = await racha.Lia.DeleteAsync(racha.Path(), Cancellation);
-        var payment = await PaidAsync(racha, racha.Lia, ana, lia, 3000);
+        var payment = await PaidAsync(racha, racha.Lia, aline, lia, 3000);
         var deleted = await racha.Lia.DeleteAsync(racha.Path(), Cancellation);
 
         Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
@@ -471,9 +471,9 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
     public async Task A_limpeza_apaga_de_vez_os_pagamentos_que_nao_da_mais_para_desfazer()
     {
         await using var racha = await RachaAsync("limpapaga");
-        var (lia, ana, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bia"));
-        await ExpenseAsync(racha, 9000, lia, [lia, ana, bia]);
-        var old = await PaidAsync(racha, racha.Lia, ana, lia, 3000);
+        var (lia, aline, bia) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bia"));
+        await ExpenseAsync(racha, 9000, lia, [lia, aline, bia]);
+        var old = await PaidAsync(racha, racha.Lia, aline, lia, 3000);
         await racha.Lia.DeleteAsync(racha.Path($"/payments/{old.Id}"), Cancellation);
         racha.App.Time.Advance(ExpenseService.UndoWindow + TimeSpan.FromSeconds(1));
         var recent = await PaidAsync(racha, racha.Lia, bia, lia, 3000);
@@ -490,9 +490,9 @@ public sealed class SettlementTests(TestDatabase database) : IClassFixture<TestD
     public async Task Quem_nao_esta_no_racha_nao_ve_nem_mexe_no_acerto()
     {
         await using var racha = await RachaAsync("acertoalheio");
-        var (lia, ana) = (racha.IdOf("Lia"), racha.IdOf("Ana"));
-        await ExpenseAsync(racha, 6000, lia, [lia, ana]);
-        var payment = await PaidAsync(racha, racha.Lia, ana, lia, 1000);
+        var (lia, aline) = (racha.IdOf("Lia"), racha.IdOf("Aline"));
+        await ExpenseAsync(racha, 6000, lia, [lia, aline]);
+        var payment = await PaidAsync(racha, racha.Lia, aline, lia, 1000);
 
         HttpResponseMessage[] responses =
         [

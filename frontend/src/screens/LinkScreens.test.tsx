@@ -6,7 +6,7 @@ import { BAR, BAR_HISTORY, EMPTY_SETTLEMENT, LIA, mockApi } from '../test/api-mo
 import { axeViolations } from '../test/axe.ts'
 
 const YOU = BAR.you
-const ANA = BAR.members[1].id
+const ALINE = BAR.members[1].id
 const DIEGO = BAR.members[2].id
 const GROUP = `/api/groups/${BAR.id}`
 const TOKEN = 'codigo-do-link-1234567'
@@ -15,7 +15,7 @@ const PAYLOAD = '00020126360014BR.GOV.BCB.PIX0114+551198765432152040000530398654
 
 const PEOPLE = BAR.members.map((m) => ({ id: m.id, name: m.name }))
 
-// O Bar do Zé visto pelo link: a Ana deve R$ 30,00 à Lia, e o Diego já pagou R$ 20,00
+// O Bar do Zé visto pelo link: a Aline deve R$ 30,00 à Lia, e o Diego já pagou R$ 20,00
 const VIEW = {
   name: 'Bar do Zé',
   kind: 'quick',
@@ -23,7 +23,7 @@ const VIEW = {
   expiresAt: null,
   pending: 3000,
   people: PEOPLE,
-  debts: [{ from: ANA, to: YOU, amount: 3000, receiverHasPix: true }],
+  debts: [{ from: ALINE, to: YOU, amount: 3000, receiverHasPix: true }],
   payments: [{ from: DIEGO, to: YOU, amount: 2000 }],
   tab: null,
 }
@@ -149,11 +149,11 @@ describe('a página do link, sem login', () => {
     mockApi({
       ...ANONYMOUS,
       [`GET /api/links/${TOKEN}`]: { status: 200, body: VIEW },
-      [`GET /api/links/${TOKEN}/pix/${ANA}`]: { status: 200, body: [{ ...entry, changedAt: new Date(Date.now() - 86_400_000).toISOString() }] },
+      [`GET /api/links/${TOKEN}/pix/${ALINE}`]: { status: 200, body: [{ ...entry, changedAt: new Date(Date.now() - 86_400_000).toISOString() }] },
     })
     start(`/r/${TOKEN}`)
 
-    await user.click(await screen.findByRole('button', { name: 'Ana' }))
+    await user.click(await screen.findByRole('button', { name: 'Aline' }))
 
     expect(await screen.findByRole('note')).toHaveTextContent(
       'A chave Pix de Lia mudou ontem. Confira o nome de quem recebe no app do banco antes de pagar.',
@@ -165,7 +165,7 @@ describe('a página do link, sem login', () => {
     const api = mockApi({
       ...ANONYMOUS,
       [`GET /api/links/${TOKEN}`]: { status: 200, body: VIEW },
-      [`GET /api/links/${TOKEN}/pix/${ANA}`]: { status: 200, body: [{ to: YOU, amount: 3000, type: 'phone', masked: 'Celular · (11) •••••-4321', payload: PAYLOAD }] },
+      [`GET /api/links/${TOKEN}/pix/${ALINE}`]: { status: 200, body: [{ to: YOU, amount: 3000, type: 'phone', masked: 'Celular · (11) •••••-4321', payload: PAYLOAD }] },
     })
     const { unmount } = start(`/r/${TOKEN}`)
 
@@ -175,10 +175,10 @@ describe('a página do link, sem login', () => {
     expect(screen.getByRole('heading', { name: 'Já pagaram' })).toBeInTheDocument()
     // Antes de escolher, nenhum Pix é buscado
     expect(api.calls.some((c) => c.path.includes('/pix/'))).toBe(false)
-    await user.click(screen.getByRole('button', { name: 'Ana' }))
+    await user.click(screen.getByRole('button', { name: 'Aline' }))
 
     expect(await screen.findByRole('img', { name: 'QR code do Pix de R$ 30,00 pra Lia' })).toBeInTheDocument()
-    expect(screen.getByText('Ana', { selector: 'strong' })).toBeInTheDocument()
+    expect(screen.getByText('Aline', { selector: 'strong' })).toBeInTheDocument()
     expect(screen.getByText(PAYLOAD)).toBeInTheDocument()
     expect(screen.getByText('Depois do pagamento, Lia marca como pago no app.')).toBeInTheDocument()
     unmount()
@@ -195,11 +195,11 @@ describe('a página do link, sem login', () => {
     mockApi({
       ...ANONYMOUS,
       [`GET /api/links/${TOKEN}`]: { status: 200, body: VIEW },
-      [`GET /api/links/${TOKEN}/pix/${ANA}`]: { status: 200, body: [] },
+      [`GET /api/links/${TOKEN}/pix/${ALINE}`]: { status: 200, body: [] },
       [`GET /api/links/${TOKEN}/pix/${DIEGO}`]: { status: 200, body: [] },
     })
     start(`/r/${TOKEN}`)
-    await user.click(await screen.findByRole('button', { name: 'Ana' }))
+    await user.click(await screen.findByRole('button', { name: 'Aline' }))
     expect(await screen.findByText('Lia ainda não cadastrou a chave Pix. Combine o pagamento direto.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Não é você? Trocar' }))
     await user.click(screen.getByRole('button', { name: 'Diego' }))
@@ -211,12 +211,12 @@ describe('a página do link, sem login', () => {
       ...ANONYMOUS,
       [`GET /api/links/${TOKEN}`]: {
         status: 200,
-        body: { ...VIEW, pending: 0, debts: [], payments: [], tab: { orders: [{ description: 'Balde', amount: 4500, consumers: [ANA, DIEGO] }], total: 4500, openedById: YOU } },
+        body: { ...VIEW, pending: 0, debts: [], payments: [], tab: { orders: [{ description: 'Balde', amount: 4500, consumers: [ALINE, DIEGO] }], total: 4500, openedById: YOU } },
       },
     })
     start(`/r/${TOKEN}`)
     expect(await screen.findByText('Comanda aberta por Lia.')).toBeInTheDocument()
-    expect(screen.getByText('Ana, Diego')).toBeInTheDocument()
+    expect(screen.getByText('Aline, Diego')).toBeInTheDocument()
     expect(screen.getByText('A conta ainda não fechou. Quando fecharem, aparece aqui quanto cada um deve, com o Pix.')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Quem é você?' })).not.toBeInTheDocument()
   })
@@ -249,14 +249,14 @@ describe('a página do link, sem login', () => {
     const api = mockApi({
       ...ANONYMOUS,
       [`GET /api/links/${TOKEN}`]: { status: 200, body: VIEW },
-      [`GET /api/links/${TOKEN}/pix/${ANA}`]: { status: 429, body: { error: 'Muitas tentativas seguidas.' } },
+      [`GET /api/links/${TOKEN}/pix/${ALINE}`]: { status: 429, body: { error: 'Muitas tentativas seguidas.' } },
     })
     start(`/r/${TOKEN}`)
-    await user.click(await screen.findByRole('button', { name: 'Ana' }))
+    await user.click(await screen.findByRole('button', { name: 'Aline' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Muitas tentativas seguidas.')
     expect(screen.queryByText(/ainda não cadastrou a chave Pix/)).not.toBeInTheDocument()
 
-    api.set(`GET /api/links/${TOKEN}/pix/${ANA}`, {
+    api.set(`GET /api/links/${TOKEN}/pix/${ALINE}`, {
       status: 200,
       body: [{ to: YOU, amount: 3000, type: 'phone', masked: 'Celular · (11) •••••-4321', payload: PAYLOAD }],
     })

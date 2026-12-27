@@ -42,8 +42,8 @@ public sealed partial class LoginLinkService(
     /// <summary>
     /// O e-mail em minúsculas e sem espaços nas pontas, ou null se não tiver cara de e-mail
     /// (um @ e um domínio com ponto). Minúsculas evitam duas contas para o mesmo endereço, e só
-    /// passam os caracteres de um endereço puro: "x&lt;ana@exemplo.com&gt;" ou "ana@exemplo.com,x"
-    /// seriam lidos por um servidor de e-mail como o da Ana, driblando o limite por e-mail.
+    /// passam os caracteres de um endereço puro: "x&lt;aline@exemplo.com&gt;" ou "aline@exemplo.com,x"
+    /// seriam lidos por um servidor de e-mail como o da Aline, driblando o limite por e-mail.
     /// </summary>
     public static string? NormalizeEmail(string? email)
     {

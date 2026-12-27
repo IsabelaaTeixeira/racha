@@ -76,7 +76,7 @@ public sealed class Member
     public required string Name { get; set; }
 
     /// <summary>
-    /// O nome em minúsculas e com espaços simples, só para não haver duas "Ana" no mesmo racha.
+    /// O nome em minúsculas e com espaços simples, só para não haver duas "Aline" no mesmo racha.
     /// </summary>
     public required string NameKey { get; set; }
 

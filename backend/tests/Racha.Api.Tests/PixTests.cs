@@ -15,7 +15,7 @@ public sealed class PixTests(TestDatabase database) : IClassFixture<TestDatabase
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private static readonly string[] AnaAndBruno = ["Ana", "Bruno"];
+    private static readonly string[] AlineAndBruno = ["Aline", "Bruno"];
 
     private const string Today = "2026-11-19";
 
@@ -26,7 +26,7 @@ public sealed class PixTests(TestDatabase database) : IClassFixture<TestDatabase
 
     private static readonly Uri MyPix = Url("/api/me/pix");
 
-    /// <summary>A Lia (admin) com a Ana e o Bruno, só com o nome, e a Bia pelo convite. O Caio tem conta, fora do racha.</summary>
+    /// <summary>A Lia (admin) com a Aline e o Bruno, só com o nome, e a Bia pelo convite. O Caio tem conta, fora do racha.</summary>
     private sealed class TestRacha : IAsyncDisposable
     {
         public required RachaApp App { get; init; }
@@ -59,7 +59,7 @@ public sealed class PixTests(TestDatabase database) : IClassFixture<TestDatabase
             await app.LoginAsync(client, $"{prefix}-{name.ToLowerInvariant()}@exemplo.com");
             await client.PatchAsJsonAsync(Routes.Me, new { name }, Cancellation);
         }
-        var created = await lia.PostAsJsonAsync(Url("/api/groups"), new { name = "Bar do Zé", kind = "quick", people = AnaAndBruno }, Cancellation);
+        var created = await lia.PostAsJsonAsync(Url("/api/groups"), new { name = "Bar do Zé", kind = "quick", people = AlineAndBruno }, Cancellation);
         var group = (await created.Content.ReadFromJsonAsync<GroupResponse>(Cancellation))!;
         var invite = (await lia.GetFromJsonAsync<InviteResponse>(Url($"/api/groups/{group.Id}/invite"), Cancellation))!.Url.Split("/c/")[1];
         app.Time.Advance(TimeSpan.FromMinutes(1));
@@ -132,15 +132,15 @@ public sealed class PixTests(TestDatabase database) : IClassFixture<TestDatabase
     public async Task So_quem_administra_informa_a_chave_de_quem_nao_tem_conta_com_autorizacao()
     {
         await using var racha = await RachaAsync("informar");
-        var (ana, bia) = (racha.IdOf("Ana"), racha.IdOf("Bia"));
+        var (aline, bia) = (racha.IdOf("Aline"), racha.IdOf("Bia"));
 
-        var byBia = await InformAsync(racha, racha.Bia, ana, PixKeyTypes.Phone, "(11) 98765-4321");
-        var unauthorized = await InformAsync(racha, racha.Lia, ana, PixKeyTypes.Phone, "(11) 98765-4321", authorized: false);
+        var byBia = await InformAsync(racha, racha.Bia, aline, PixKeyTypes.Phone, "(11) 98765-4321");
+        var unauthorized = await InformAsync(racha, racha.Lia, aline, PixKeyTypes.Phone, "(11) 98765-4321", authorized: false);
         var withAccount = await InformAsync(racha, racha.Lia, bia, PixKeyTypes.Phone, "(11) 98765-4321");
-        var done = await InformAsync(racha, racha.Lia, ana, PixKeyTypes.Phone, "(11) 98765-4321");
-        var seen = (await racha.Lia.GetFromJsonAsync<PixKeyResponse>(racha.Path($"/members/{ana}/pix"), Cancellation))!;
-        var seenByBia = await racha.Bia.GetAsync(racha.Path($"/members/{ana}/pix"), Cancellation);
-        var outsider = await InformAsync(racha, racha.Caio, ana, PixKeyTypes.Phone, "(11) 98765-4321");
+        var done = await InformAsync(racha, racha.Lia, aline, PixKeyTypes.Phone, "(11) 98765-4321");
+        var seen = (await racha.Lia.GetFromJsonAsync<PixKeyResponse>(racha.Path($"/members/{aline}/pix"), Cancellation))!;
+        var seenByBia = await racha.Bia.GetAsync(racha.Path($"/members/{aline}/pix"), Cancellation);
+        var outsider = await InformAsync(racha, racha.Caio, aline, PixKeyTypes.Phone, "(11) 98765-4321");
 
         Assert.Equal(HttpStatusCode.Forbidden, byBia.StatusCode);
         Assert.Equal("Só quem administra o racha informa a chave Pix de quem não tem conta.", await ErrorOf(byBia));
@@ -153,18 +153,18 @@ public sealed class PixTests(TestDatabase database) : IClassFixture<TestDatabase
         // O histórico diz quem informou, sem a chave
         var history = (await racha.Lia.GetFromJsonAsync<List<HistoryEntryResponse>>(racha.Path("/history"), Cancellation))!;
         var line = Assert.Single(history, e => e.Type == GroupEventTypes.PixInformed);
-        Assert.Equal("Ana", line.Data.GetProperty("name").GetString());
+        Assert.Equal("Aline", line.Data.GetProperty("name").GetString());
         Assert.DoesNotContain("98765", line.Data.ToString());
 
-        Assert.Equal(HttpStatusCode.NoContent, (await racha.Lia.DeleteAsync(racha.Path($"/members/{ana}/pix"), Cancellation)).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await racha.Lia.GetAsync(racha.Path($"/members/{ana}/pix"), Cancellation)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await racha.Lia.DeleteAsync(racha.Path($"/members/{aline}/pix"), Cancellation)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await racha.Lia.GetAsync(racha.Path($"/members/{aline}/pix"), Cancellation)).StatusCode);
     }
 
     [Fact]
     public async Task O_copia_e_cola_so_vai_para_quem_deve_ou_recebe()
     {
         await using var racha = await RachaAsync("copiaecola");
-        var (lia, ana, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bia"));
+        var (lia, aline, bia) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bia"));
         await SetOwnAsync(racha.Lia, PixKeyTypes.Cpf, Cpf);
         var expense = await racha.Lia.PostAsJsonAsync(racha.Path("/expenses"), new
         {
@@ -172,7 +172,7 @@ public sealed class PixTests(TestDatabase database) : IClassFixture<TestDatabase
             date = Today,
             subtotal = 9000,
             serviceFeeBasisPoints = 0,
-            split = new { method = "equal", participants = new[] { lia, ana, bia } },
+            split = new { method = "equal", participants = new[] { lia, aline, bia } },
             payment = new { method = "single", payer = lia },
         }, Cancellation);
         Assert.Equal(HttpStatusCode.Created, expense.StatusCode);
@@ -181,15 +181,15 @@ public sealed class PixTests(TestDatabase database) : IClassFixture<TestDatabase
         var byLia = (await racha.Lia.GetFromJsonAsync<SettlementResponse>(racha.Path("/settlement"), Cancellation))!;
 
         var biaDebt = byBia.Debts.Single(d => d.From == bia);
-        var anaDebtForBia = byBia.Debts.Single(d => d.From == ana);
+        var alineDebtForBia = byBia.Debts.Single(d => d.From == aline);
         Assert.NotNull(biaDebt.Pix);
         Assert.Equal("CPF · •••.982.247-••", biaDebt.Pix!.Masked);
         Assert.Contains(Cpf, biaDebt.Pix.Payload);
         Assert.Contains("540530.00", biaDebt.Pix.Payload);
         Assert.Contains("5903LIA", biaDebt.Pix.Payload);
-        // A dívida da Ana não é da Bia: ela só sabe que a Lia tem chave
-        Assert.Null(anaDebtForBia.Pix);
-        Assert.True(anaDebtForBia.ReceiverHasPix);
+        // A dívida da Aline não é da Bia: ela só sabe que a Lia tem chave
+        Assert.Null(alineDebtForBia.Pix);
+        Assert.True(alineDebtForBia.ReceiverHasPix);
         // Quem recebe vê o próprio Pix em cada dívida (o "Mostrar meu Pix")
         Assert.All(byLia.Debts, d => Assert.NotNull(d.Pix));
     }
@@ -274,17 +274,17 @@ public sealed class PixTests(TestDatabase database) : IClassFixture<TestDatabase
     public async Task Trocar_a_chave_informada_tambem_avisa(bool removeFirst)
     {
         await using var racha = await RachaAsync($"informada{removeFirst}");
-        var ana = racha.IdOf("Ana");
-        await BiaOwesAsync(racha, "Ana");
-        await InformAsync(racha, racha.Lia, ana, PixKeyTypes.Email, "ana@exemplo.com");
+        var aline = racha.IdOf("Aline");
+        await BiaOwesAsync(racha, "Aline");
+        await InformAsync(racha, racha.Lia, aline, PixKeyTypes.Email, "aline@exemplo.com");
         var first = await NoticeForBiaAsync(racha);
         if (removeFirst)
         {
-            await racha.Lia.DeleteAsync(racha.Path($"/members/{ana}/pix"), Cancellation);
+            await racha.Lia.DeleteAsync(racha.Path($"/members/{aline}/pix"), Cancellation);
         }
         racha.App.Time.Advance(TimeSpan.FromMinutes(1));
 
-        await InformAsync(racha, racha.Lia, ana, PixKeyTypes.Email, "outra@exemplo.com");
+        await InformAsync(racha, racha.Lia, aline, PixKeyTypes.Email, "outra@exemplo.com");
 
         Assert.Null(first);
         Assert.Equal(racha.App.Time.Now, await NoticeForBiaAsync(racha));
@@ -295,10 +295,10 @@ public sealed class PixTests(TestDatabase database) : IClassFixture<TestDatabase
     public async Task Cadastrar_a_propria_chave_no_lugar_da_informada_tambem_avisa()
     {
         await using var racha = await RachaAsync("assumirtroca");
-        var ana = racha.IdOf("Ana");
-        await BiaOwesAsync(racha, "Ana");
-        await InformAsync(racha, racha.Lia, ana, PixKeyTypes.Email, "ana@exemplo.com");
-        await racha.Caio.PostAsJsonAsync(Url($"/api/invites/{racha.Invite}/join"), new { memberId = ana }, Cancellation);
+        var aline = racha.IdOf("Aline");
+        await BiaOwesAsync(racha, "Aline");
+        await InformAsync(racha, racha.Lia, aline, PixKeyTypes.Email, "aline@exemplo.com");
+        await racha.Caio.PostAsJsonAsync(Url($"/api/invites/{racha.Invite}/join"), new { memberId = aline }, Cancellation);
 
         await SetOwnAsync(racha.Caio, PixKeyTypes.Email, "caio@exemplo.com");
 
@@ -309,12 +309,12 @@ public sealed class PixTests(TestDatabase database) : IClassFixture<TestDatabase
     public async Task Cadastrar_a_mesma_chave_que_estava_informada_nao_e_troca()
     {
         await using var racha = await RachaAsync("assumirigual");
-        var ana = racha.IdOf("Ana");
-        await BiaOwesAsync(racha, "Ana");
-        await InformAsync(racha, racha.Lia, ana, PixKeyTypes.Email, "ana@exemplo.com");
-        await racha.Caio.PostAsJsonAsync(Url($"/api/invites/{racha.Invite}/join"), new { memberId = ana }, Cancellation);
+        var aline = racha.IdOf("Aline");
+        await BiaOwesAsync(racha, "Aline");
+        await InformAsync(racha, racha.Lia, aline, PixKeyTypes.Email, "aline@exemplo.com");
+        await racha.Caio.PostAsJsonAsync(Url($"/api/invites/{racha.Invite}/join"), new { memberId = aline }, Cancellation);
 
-        await SetOwnAsync(racha.Caio, PixKeyTypes.Email, "ana@exemplo.com");
+        await SetOwnAsync(racha.Caio, PixKeyTypes.Email, "aline@exemplo.com");
 
         Assert.Null(await NoticeForBiaAsync(racha));
     }
@@ -323,13 +323,13 @@ public sealed class PixTests(TestDatabase database) : IClassFixture<TestDatabase
     public async Task Quem_ja_tem_chave_e_assume_um_nome_com_chave_informada_tambem_avisa()
     {
         await using var racha = await RachaAsync("assumircomchave");
-        var ana = racha.IdOf("Ana");
-        await BiaOwesAsync(racha, "Ana");
-        await InformAsync(racha, racha.Lia, ana, PixKeyTypes.Email, "ana@exemplo.com");
+        var aline = racha.IdOf("Aline");
+        await BiaOwesAsync(racha, "Aline");
+        await InformAsync(racha, racha.Lia, aline, PixKeyTypes.Email, "aline@exemplo.com");
         await SetOwnAsync(racha.Caio, PixKeyTypes.Email, "caio@exemplo.com");
         racha.App.Time.Advance(TimeSpan.FromMinutes(1));
 
-        await racha.Caio.PostAsJsonAsync(Url($"/api/invites/{racha.Invite}/join"), new { memberId = ana }, Cancellation);
+        await racha.Caio.PostAsJsonAsync(Url($"/api/invites/{racha.Invite}/join"), new { memberId = aline }, Cancellation);
 
         Assert.Equal(racha.App.Time.Now, await NoticeForBiaAsync(racha));
     }
@@ -341,17 +341,17 @@ public sealed class PixTests(TestDatabase database) : IClassFixture<TestDatabase
     public async Task Informar_uma_chave_depois_que_a_pessoa_saiu_tambem_avisa(bool leftAlone)
     {
         await using var racha = await RachaAsync($"saiu{leftAlone}");
-        var ana = racha.IdOf("Ana");
-        await BiaOwesAsync(racha, "Ana");
+        var aline = racha.IdOf("Aline");
+        await BiaOwesAsync(racha, "Aline");
         await SetOwnAsync(racha.Caio, PixKeyTypes.Email, "caio@exemplo.com");
-        await racha.Caio.PostAsJsonAsync(Url($"/api/invites/{racha.Invite}/join"), new { memberId = ana }, Cancellation);
+        await racha.Caio.PostAsJsonAsync(Url($"/api/invites/{racha.Invite}/join"), new { memberId = aline }, Cancellation);
         var first = await NoticeForBiaAsync(racha);
         var exit = leftAlone
             ? await racha.Caio.PostAsync(racha.Path("/leave"), content: null, Cancellation)
-            : await racha.Lia.DeleteAsync(racha.Path($"/members/{ana}"), Cancellation);
+            : await racha.Lia.DeleteAsync(racha.Path($"/members/{aline}"), Cancellation);
         racha.App.Time.Advance(TimeSpan.FromMinutes(1));
 
-        await InformAsync(racha, racha.Lia, ana, PixKeyTypes.Email, "outra@exemplo.com");
+        await InformAsync(racha, racha.Lia, aline, PixKeyTypes.Email, "outra@exemplo.com");
 
         Assert.Null(first);
         Assert.Equal(HttpStatusCode.NoContent, exit.StatusCode);

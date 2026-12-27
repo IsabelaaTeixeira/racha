@@ -10,7 +10,7 @@ import { axeViolations } from '../test/axe.ts'
 // A conta nova, a tela da conta, a edição, e o que elas mudam na tela do racha
 
 const YOU = BAR.you
-const ANA = BAR.members[1].id
+const ALINE = BAR.members[1].id
 const DIEGO = BAR.members[2].id
 const GROUP = `/api/groups/${BAR.id}`
 const PIZZA_ID = '0193f0b2-0000-7000-8000-0000000000c1'
@@ -20,7 +20,7 @@ function start(path: string) {
   return render(<App />)
 }
 
-// A Pizza: R$ 90,00 por igual entre a Lia (você), a Ana e o Diego, paga pela Lia
+// A Pizza: R$ 90,00 por igual entre a Lia (você), a Aline e o Diego, paga pela Lia
 const PIZZA: Expense = {
   id: PIZZA_ID,
   description: 'Pizza',
@@ -29,11 +29,11 @@ const PIZZA: Expense = {
   serviceFeeBasisPoints: 0,
   fee: 0,
   total: 9000,
-  split: { method: 'equal', participants: [YOU, ANA, DIEGO] },
+  split: { method: 'equal', participants: [YOU, ALINE, DIEGO] },
   payment: { method: 'single', payer: YOU },
   shares: [
     { memberId: YOU, consumption: 3000, fee: 0, total: 3000, paid: 9000, extraCents: 0 },
-    { memberId: ANA, consumption: 3000, fee: 0, total: 3000, paid: 0, extraCents: 0 },
+    { memberId: ALINE, consumption: 3000, fee: 0, total: 3000, paid: 0, extraCents: 0 },
     { memberId: DIEGO, consumption: 3000, fee: 0, total: 3000, paid: 0, extraCents: 0 },
   ],
   createdById: YOU,
@@ -56,17 +56,17 @@ const PIZZA_SUMMARY = {
   version: 1,
 }
 
-// Depois da Pizza: a Ana e o Diego devem R$ 30,00 cada à Lia
+// Depois da Pizza: a Aline e o Diego devem R$ 30,00 cada à Lia
 const PIZZA_SETTLEMENT = {
   ...EMPTY_SETTLEMENT,
   pending: 6000,
   balances: [
     { memberId: YOU, paid: 9000, consumed: 3000, sent: 0, received: 0, balance: 6000 },
-    { memberId: ANA, paid: 0, consumed: 3000, sent: 0, received: 0, balance: -3000 },
+    { memberId: ALINE, paid: 0, consumed: 3000, sent: 0, received: 0, balance: -3000 },
     { memberId: DIEGO, paid: 0, consumed: 3000, sent: 0, received: 0, balance: -3000 },
   ],
   debts: [
-    { from: ANA, to: YOU, amount: 3000, merged: false, canMark: true },
+    { from: ALINE, to: YOU, amount: 3000, merged: false, canMark: true },
     { from: DIEGO, to: YOU, amount: 3000, merged: false, canMark: true },
   ],
 }
@@ -91,14 +91,14 @@ const WITH_PIZZA = {
   [`GET ${GROUP}/expenses/${PIZZA_ID}`]: { status: 200, body: PIZZA },
 }
 
-// A prévia de R$ 150,00 + 10% entre a Lia e a Ana (o Diego foi desmarcado)
+// A prévia de R$ 150,00 + 10% entre a Lia e a Aline (o Diego foi desmarcado)
 const PREVIEW = {
   subtotal: 15000,
   fee: 1500,
   total: 16500,
   shares: [
     { memberId: YOU, consumption: 7500, fee: 750, total: 8250, paid: 16500, extraCents: 0 },
-    { memberId: ANA, consumption: 7500, fee: 750, total: 8250, paid: 0, extraCents: 0 },
+    { memberId: ALINE, consumption: 7500, fee: 750, total: 8250, paid: 0, extraCents: 0 },
   ],
 }
 
@@ -169,7 +169,7 @@ describe('lançar uma conta', () => {
       date: localToday(),
       subtotal: 15000,
       serviceFeeBasisPoints: 1000,
-      split: { method: 'equal', participants: [YOU, ANA] },
+      split: { method: 'equal', participants: [YOU, ALINE] },
       payment: { method: 'single', payer: YOU },
     })
 
@@ -185,13 +185,13 @@ describe('lançar uma conta', () => {
     await user.type(await screen.findByLabelText('Quanto deu a comanda?'), '80')
     await user.click(continueButton())
     await screen.findByRole('heading', { name: 'Quem pagou?' })
-    await user.click(screen.getByRole('radio', { name: 'Ana' }))
+    await user.click(screen.getByRole('radio', { name: 'Aline' }))
     await user.click(continueButton())
     await screen.findByRole('heading', { name: 'Como dividir os R$ 80,00?' })
 
     await user.click(screen.getByRole('button', { name: 'Voltar' }))
     expect(await screen.findByRole('heading', { name: 'Quem pagou?' })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'Ana' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Aline' })).toBeChecked()
     await user.click(screen.getByRole('button', { name: 'Voltar' }))
     expect(await screen.findByLabelText('Quanto deu a comanda?')).toHaveValue('80')
     await user.click(screen.getByRole('button', { name: 'Voltar' }))
@@ -255,10 +255,10 @@ describe('lançar uma conta', () => {
     await user.type(screen.getByLabelText('Você'), '60')
     expect(screen.getByText('Falta R$ 50,00 pra fechar o total.')).toBeInTheDocument()
     expect(continueButton()).toBeDisabled()
-    await user.type(screen.getByLabelText('Ana'), '60')
+    await user.type(screen.getByLabelText('Aline'), '60')
     expect(screen.getByText('Passou R$ 10,00 do total.')).toBeInTheDocument()
-    await user.clear(screen.getByLabelText('Ana'))
-    await user.type(screen.getByLabelText('Ana'), '50')
+    await user.clear(screen.getByLabelText('Aline'))
+    await user.type(screen.getByLabelText('Aline'), '50')
     expect(screen.getByText('Somando R$ 110,00 de R$ 110,00.')).toBeInTheDocument()
     expect(continueButton()).toBeEnabled()
   })
@@ -276,10 +276,10 @@ describe('lançar uma conta', () => {
     expect(await screen.findByRole('heading', { name: 'Quanto cada um paga?' })).toBeInTheDocument()
     // R$ 100,00 por três: o centavo que sobra fica com quem lança
     expect(screen.getByLabelText('Você')).toHaveValue('33,34')
-    expect(screen.getByLabelText('Ana')).toHaveValue('33,33')
+    expect(screen.getByLabelText('Aline')).toHaveValue('33,33')
     expect(continueButton()).toBeEnabled()
-    await user.clear(screen.getByLabelText('Ana'))
-    await user.type(screen.getByLabelText('Ana'), '30,33')
+    await user.clear(screen.getByLabelText('Aline'))
+    await user.type(screen.getByLabelText('Aline'), '30,33')
     expect(screen.getByText('Faltam R$ 3,00 pra fechar a conta.')).toBeInTheDocument()
     expect(continueButton()).toBeDisabled()
   })
@@ -325,7 +325,7 @@ describe('lançar uma conta', () => {
   it('o resumo compara com a divisão por igual', async () => {
     const user = userEvent.setup()
     const api = mockApi({ ...EMPTY_RACHA })
-    // A prévia da divisão escolhida (por igual entre a Lia e a Ana) e a de todo mundo por igual
+    // A prévia da divisão escolhida (por igual entre a Lia e a Aline) e a de todo mundo por igual
     api.set(`POST ${GROUP}/expenses/preview`, (body) => {
       const everyone = (body as { split: { participants?: string[] } }).split.participants?.length === 3
       return everyone
@@ -333,7 +333,7 @@ describe('lançar uma conta', () => {
             status: 200,
             body: {
               ...PREVIEW,
-              shares: [YOU, ANA, DIEGO].map((memberId, i) => ({ memberId, consumption: 5000, fee: 500, total: 5500, paid: i === 0 ? 16500 : 0, extraCents: 0 })),
+              shares: [YOU, ALINE, DIEGO].map((memberId, i) => ({ memberId, consumption: 5000, fee: 500, total: 5500, paid: i === 0 ? 16500 : 0, extraCents: 0 })),
             },
           }
         : { status: 200, body: PREVIEW }
@@ -414,8 +414,8 @@ describe('por itens e misto', () => {
     expect(screen.getByText('Toque em quem consumiu.')).toBeInTheDocument()
     expect(screen.getByText('Falta marcar quem consumiu Porção.')).toBeInTheDocument()
     const porcao = screen.getByRole('group', { name: 'Quem consumiu Porção' })
-    for (const name of ['Você', 'Ana', 'Diego']) await user.click(within(porcao).getByRole('button', { name }))
-    expect(within(porcao).getByRole('button', { name: 'Ana' })).toHaveAttribute('aria-pressed', 'true')
+    for (const name of ['Você', 'Aline', 'Diego']) await user.click(within(porcao).getByRole('button', { name }))
+    expect(within(porcao).getByRole('button', { name: 'Aline' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('R$ 13,33 pra cada um dos 3; você paga 1 centavo a mais.')).toBeInTheDocument()
     expect(screen.getByText('Falta anotar R$ 60,00 pra fechar a conta.')).toBeInTheDocument()
     expect(continueButton()).toBeDisabled()
@@ -439,7 +439,7 @@ describe('por itens e misto', () => {
     expect((preview.body as { split: unknown }).split).toEqual({
       method: 'items',
       items: [
-        { description: 'Porção', cents: 4000, consumers: [YOU, ANA, DIEGO] },
+        { description: 'Porção', cents: 4000, consumers: [YOU, ALINE, DIEGO] },
         { description: 'Balde', cents: 6000, consumers: [DIEGO] },
       ],
     })
@@ -466,10 +466,10 @@ describe('por itens e misto', () => {
 
     expect(await screen.findByRole('heading', { name: 'Alguém vai pagar só o que consumiu?' })).toBeInTheDocument()
     expect(screen.getByText('Resto pra dividir: R$ 196,00 entre 3 pessoas.')).toBeInTheDocument()
-    await user.click(screen.getByRole('checkbox', { name: 'Ana' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Aline' }))
     // Marcar já abre a linha do primeiro item
-    await user.type(screen.getByLabelText('Item 1 de Ana'), '2 refrigerantes')
-    await user.type(screen.getByLabelText('Valor do item 1 de Ana'), '16')
+    await user.type(screen.getByLabelText('Item 1 de Aline'), '2 refrigerantes')
+    await user.type(screen.getByLabelText('Valor do item 1 de Aline'), '16')
     expect(screen.getByText('Total: R$ 16,00')).toBeInTheDocument()
     expect(screen.getByText('Resto pra dividir: R$ 180,00 entre 2 pessoas.')).toBeInTheDocument()
 
@@ -477,7 +477,7 @@ describe('por itens e misto', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Diego' }))
     await user.click(screen.getByRole('button', { name: 'Tirar o item 1 de Diego' }))
     expect(screen.getByRole('checkbox', { name: 'Diego' })).toHaveAccessibleDescription('não consumiu nada')
-    expect(screen.getByRole('checkbox', { name: 'Ana' })).toHaveAccessibleDescription('paga só o que consumiu')
+    expect(screen.getByRole('checkbox', { name: 'Aline' })).toHaveAccessibleDescription('paga só o que consumiu')
     expect(screen.getByText('Resto pra dividir: R$ 180,00 entre 1 pessoa.')).toBeInTheDocument()
     await user.click(continueButton())
 
@@ -485,7 +485,7 @@ describe('por itens e misto', () => {
     const preview = api.calls.find((c) => c.path === `${GROUP}/expenses/preview`)!
     expect((preview.body as { split: unknown }).split).toEqual({
       method: 'mixed',
-      ownItems: { [ANA]: [{ description: '2 refrigerantes', cents: 1600 }], [DIEGO]: [] },
+      ownItems: { [ALINE]: [{ description: '2 refrigerantes', cents: 1600 }], [DIEGO]: [] },
       division: [YOU],
     })
   })
@@ -495,8 +495,8 @@ describe('por itens e misto', () => {
     mockApi({ ...EMPTY_RACHA })
     start(`/rachas/${BAR.id}/contas/nova`)
     await toMethod(user, '50', null)
-    await user.click(await screen.findByRole('checkbox', { name: 'Ana' }))
-    await user.type(screen.getByLabelText('Valor do item 1 de Ana'), '60')
+    await user.click(await screen.findByRole('checkbox', { name: 'Aline' }))
+    await user.type(screen.getByLabelText('Valor do item 1 de Aline'), '60')
     expect(screen.getByText('O que foi consumido passa R$ 10,00 do valor da conta.')).toBeInTheDocument()
     expect(continueButton()).toBeDisabled()
   })
@@ -509,13 +509,13 @@ describe('por itens e misto', () => {
       split: {
         method: 'items',
         items: [
-          { description: 'Porção', cents: 4000, consumers: [YOU, ANA, DIEGO] },
+          { description: 'Porção', cents: 4000, consumers: [YOU, ALINE, DIEGO] },
           { description: 'Balde', cents: 5000, consumers: [DIEGO] },
         ],
       },
       shares: [
         { memberId: YOU, consumption: 1334, fee: 0, total: 1334, paid: 9000, extraCents: 1 },
-        { memberId: ANA, consumption: 1333, fee: 0, total: 1333, paid: 0, extraCents: 0 },
+        { memberId: ALINE, consumption: 1333, fee: 0, total: 1333, paid: 0, extraCents: 0 },
         { memberId: DIEGO, consumption: 6333, fee: 0, total: 6333, paid: 0, extraCents: 0 },
       ],
     }
@@ -527,7 +527,7 @@ describe('por itens e misto', () => {
 
     await user.click(screen.getByRole('button', { name: 'Ver os itens' }))
     expect(screen.getByText('Balde')).toBeInTheDocument()
-    expect(screen.getByText('Você, Ana e Diego')).toBeInTheDocument()
+    expect(screen.getByText('Você, Aline e Diego')).toBeInTheDocument()
     expect(screen.getByText('R$ 50,00')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Editar' }))
@@ -548,10 +548,10 @@ describe('por itens e misto', () => {
     const comanda: Expense = {
       ...PIZZA,
       description: 'Comanda',
-      split: { method: 'mixed', ownItems: { [ANA]: [{ description: '2 refrigerantes', cents: 1600 }] }, division: [YOU] },
+      split: { method: 'mixed', ownItems: { [ALINE]: [{ description: '2 refrigerantes', cents: 1600 }] }, division: [YOU] },
       shares: [
         { memberId: YOU, consumption: 7400, fee: 0, total: 7400, paid: 9000, extraCents: 0 },
-        { memberId: ANA, consumption: 1600, fee: 0, total: 1600, paid: 0, extraCents: 0 },
+        { memberId: ALINE, consumption: 1600, fee: 0, total: 1600, paid: 0, extraCents: 0 },
       ],
     }
     mockApi({ ...WITH_PIZZA, [`GET ${GROUP}/expenses/${PIZZA_ID}`]: { status: 200, body: comanda } })
@@ -566,7 +566,7 @@ describe('por itens e misto', () => {
     await user.click(await screen.findByRole('button', { name: 'Continuar' }))
     await user.click(await screen.findByRole('button', { name: 'Continuar' }))
     await user.click(await screen.findByRole('button', { name: 'Continuar' }))
-    expect(await screen.findByLabelText('Valor do item 1 de Ana')).toHaveValue('16,00')
+    expect(await screen.findByLabelText('Valor do item 1 de Aline')).toHaveValue('16,00')
     expect(screen.getByRole('checkbox', { name: 'Diego' })).toHaveAccessibleDescription('não consumiu nada')
     expect(screen.getByRole('checkbox', { name: 'Você' })).not.toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Você' })).toHaveAccessibleDescription('entra na divisão')
@@ -581,7 +581,7 @@ describe('a tela do racha com contas', () => {
     expect(screen.getByText('Você pagou R$ 90,00. Falta voltar:')).toBeInTheDocument()
     expect(screen.getByText('R$ 60,00')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Quem tá devendo' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Marcar que Ana pagou R$ 30,00' })).toHaveTextContent('Recebi')
+    expect(screen.getByRole('button', { name: 'Marcar que Aline pagou R$ 30,00' })).toHaveTextContent('Recebi')
     expect(screen.getByRole('button', { name: 'Marcar que Diego pagou R$ 30,00' })).toHaveTextContent('Recebi')
     expect(screen.getByRole('button', { name: 'Lançar outra conta' })).toBeInTheDocument()
   })
@@ -668,7 +668,7 @@ describe('editar e apagar', () => {
     expect(await screen.findByText('Conta atualizada: Pizza.')).toBeInTheDocument()
     expect(window.location.pathname).toBe(`/rachas/${BAR.id}/contas`)
     const put = api.calls.find((c) => c.method === 'PUT')!
-    expect(put.body).toMatchObject({ subtotal: 9500, version: 1, date: PIZZA.date, split: { method: 'equal', participants: [YOU, ANA, DIEGO] } })
+    expect(put.body).toMatchObject({ subtotal: 9500, version: 1, date: PIZZA.date, split: { method: 'equal', participants: [YOU, ALINE, DIEGO] } })
   })
 
   it('se a conta mudou no meio da edição, avisa e abre a conta como ela ficou', async () => {
@@ -691,10 +691,10 @@ describe('editar e apagar', () => {
   })
 
   it('quem não lançou e não é admin vê a conta, mas não muda', async () => {
-    mockApi({ ...WITH_PIZZA, [`GET ${GROUP}/expenses/${PIZZA_ID}`]: { status: 200, body: { ...PIZZA, canEdit: false, createdById: ANA } } })
+    mockApi({ ...WITH_PIZZA, [`GET ${GROUP}/expenses/${PIZZA_ID}`]: { status: 200, body: { ...PIZZA, canEdit: false, createdById: ALINE } } })
     start(`/rachas/${BAR.id}/contas/${PIZZA_ID}`)
     expect(await screen.findByText('Só quem lançou ou um admin muda essa conta.')).toBeInTheDocument()
-    expect(screen.getByText('Lançada por Ana · hoje')).toBeInTheDocument()
+    expect(screen.getByText('Lançada por Aline · hoje')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Apagar' })).not.toBeInTheDocument()
   })

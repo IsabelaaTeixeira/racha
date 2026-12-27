@@ -229,7 +229,7 @@ export function consumptionPreview(draft: Draft, group: Group, launcherId: strin
 }
 
 // Como um valor se divide entre algumas pessoas, para mostrar enquanto digita: "R$ 32,00 pra
-// cada um dos 3; Ana paga 1 centavo a mais." (names: como cada pessoa aparece no meio da frase)
+// cada um dos 3; Aline paga 1 centavo a mais." (names: como cada pessoa aparece no meio da frase)
 export function splitHint(
   amount: number,
   ids: string[],

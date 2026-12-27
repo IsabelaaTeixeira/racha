@@ -35,7 +35,7 @@ export function mockApi(routes: Record<string, Route>) {
 
 export const LIA = { id: '0193f0b2-0000-7000-8000-000000000001', email: 'lia@exemplo.com', name: 'Lia' }
 
-// O racha Bar do Zé, da Lia, com a Ana e o Diego (que já teve o nome corrigido)
+// O racha Bar do Zé, da Lia, com a Aline e o Diego (que já teve o nome corrigido)
 export const BAR = {
   id: '0193f0b2-0000-7000-8000-0000000000b1',
   name: 'Bar do Zé',
@@ -44,7 +44,7 @@ export const BAR = {
   you: '0193f0b2-0000-7000-8000-00000000a001',
   members: [
     { id: '0193f0b2-0000-7000-8000-00000000a001', name: 'Lia', hasAccount: true, isAdmin: true },
-    { id: '0193f0b2-0000-7000-8000-00000000a002', name: 'Ana', hasAccount: false, isAdmin: false },
+    { id: '0193f0b2-0000-7000-8000-00000000a002', name: 'Aline', hasAccount: false, isAdmin: false },
     { id: '0193f0b2-0000-7000-8000-00000000a003', name: 'Diego', hasAccount: false, isAdmin: false },
   ],
 }
@@ -57,7 +57,7 @@ export const BAR_HISTORY = [
     type: 'member_renamed',
     data: { memberId: '0193f0b2-0000-7000-8000-00000000a003', from: 'Dieog', to: 'Diego' },
   },
-  { id: 'e1', at: new Date().toISOString(), actorId: '0193f0b2-0000-7000-8000-00000000a001', type: 'created', data: { people: ['Ana', 'Dieog'] } },
+  { id: 'e1', at: new Date().toISOString(), actorId: '0193f0b2-0000-7000-8000-00000000a001', type: 'created', data: { people: ['Aline', 'Dieog'] } },
 ]
 
 export const SUMMARIES = [
@@ -87,7 +87,7 @@ export const INVITE_PREVIEW = {
   name: 'Bar do Zé',
   kind: 'quick',
   people: [
-    { id: '0193f0b2-0000-7000-8000-00000000a002', name: 'Ana' },
+    { id: '0193f0b2-0000-7000-8000-00000000a002', name: 'Aline' },
     { id: '0193f0b2-0000-7000-8000-00000000a003', name: 'Diego' },
   ],
   groupId: null,

@@ -131,7 +131,7 @@ function HeroCollage() {
           <span>R$ 187,00</span>
         </p>
         <p className={line}>
-          <span className={initial}>A</span>Ana pagou <b className="ml-auto">187,00</b>
+          <span className={initial}>A</span>Aline pagou <b className="ml-auto">187,00</b>
         </p>
         <p className={line}>
           <span className={initial}>B</span>Bia deve <b className="ml-auto">66,00</b>

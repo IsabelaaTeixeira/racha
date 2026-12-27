@@ -17,13 +17,13 @@ public sealed class LinkTests(TestDatabase database) : IClassFixture<TestDatabas
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private static readonly string[] AnaAndBruno = ["Ana", "Bruno"];
+    private static readonly string[] AlineAndBruno = ["Aline", "Bruno"];
 
     private const string Today = "2026-11-19";
 
     private static Uri Url(string path) => new(path, UriKind.Relative);
 
-    /// <summary>A Lia (admin) com a Ana e o Bruno, só com o nome, e a Bia pelo convite; o Anônimo não entrou.</summary>
+    /// <summary>A Lia (admin) com a Aline e o Bruno, só com o nome, e a Bia pelo convite; o Anônimo não entrou.</summary>
     private sealed class TestRacha : IAsyncDisposable
     {
         public required RachaApp App { get; init; }
@@ -55,7 +55,7 @@ public sealed class LinkTests(TestDatabase database) : IClassFixture<TestDatabas
             await app.LoginAsync(client, $"{prefix}-{name.ToLowerInvariant()}@exemplo.com");
             await client.PatchAsJsonAsync(Routes.Me, new { name }, Cancellation);
         }
-        var created = await lia.PostAsJsonAsync(Url("/api/groups"), new { name = "Bar do Zé", kind, people = AnaAndBruno }, Cancellation);
+        var created = await lia.PostAsJsonAsync(Url("/api/groups"), new { name = "Bar do Zé", kind, people = AlineAndBruno }, Cancellation);
         var group = (await created.Content.ReadFromJsonAsync<GroupResponse>(Cancellation))!;
         var invite = (await lia.GetFromJsonAsync<InviteResponse>(Url($"/api/groups/{group.Id}/invite"), Cancellation))!.Url.Split("/c/")[1];
         app.Time.Advance(TimeSpan.FromMinutes(1));
@@ -69,17 +69,17 @@ public sealed class LinkTests(TestDatabase database) : IClassFixture<TestDatabas
 
     private static async Task<string> TokenAsync(TestRacha racha) => (await LinkAsync(racha)).Url.Split("/r/")[1];
 
-    /// <summary>Uma conta de R$ 60,00 paga pela Lia, dividida com a Ana: a Ana deve R$ 30,00.</summary>
+    /// <summary>Uma conta de R$ 60,00 paga pela Lia, dividida com a Aline: a Aline deve R$ 30,00.</summary>
     private static async Task ExpenseAsync(TestRacha racha)
     {
-        var (lia, ana) = (racha.IdOf("Lia"), racha.IdOf("Ana"));
+        var (lia, aline) = (racha.IdOf("Lia"), racha.IdOf("Aline"));
         var response = await racha.Lia.PostAsJsonAsync(racha.Path("/expenses"), new
         {
             description = "Pizza",
             date = Today,
             subtotal = 6000,
             serviceFeeBasisPoints = 0,
-            split = new { method = "equal", participants = new[] { lia, ana } },
+            split = new { method = "equal", participants = new[] { lia, aline } },
             payment = new { method = "single", payer = lia },
         }, Cancellation);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -161,9 +161,9 @@ public sealed class LinkTests(TestDatabase database) : IClassFixture<TestDatabas
         Assert.Equal("noindex, nofollow", response.Headers.GetValues("X-Robots-Tag").Single());
         var view = (await response.Content.ReadFromJsonAsync<LinkViewResponse>(Cancellation))!;
         Assert.Equal(("Bar do Zé", "quick", SettlementStatus.Open, 3000L), (view.Name, view.Kind, view.Status, view.Pending));
-        Assert.Contains(view.People, p => p.Name == "Ana");
+        Assert.Contains(view.People, p => p.Name == "Aline");
         var debt = Assert.Single(view.Debts);
-        Assert.Equal((racha.IdOf("Ana"), racha.IdOf("Lia"), 3000L, true), (debt.From, debt.To, debt.Amount, debt.ReceiverHasPix));
+        Assert.Equal((racha.IdOf("Aline"), racha.IdOf("Lia"), 3000L, true), (debt.From, debt.To, debt.Amount, debt.ReceiverHasPix));
         Assert.Null(view.Tab);
     }
 
@@ -175,11 +175,11 @@ public sealed class LinkTests(TestDatabase database) : IClassFixture<TestDatabas
         await racha.Lia.PutAsJsonAsync(Url("/api/me/pix"), new { type = PixKeyTypes.Email, value = "lia@exemplo.com" }, Cancellation);
         var token = await TokenAsync(racha);
 
-        var ana = (await (await OpenAsync(racha, token, $"/pix/{racha.IdOf("Ana")}")).Content.ReadFromJsonAsync<List<LinkPixResponse>>(Cancellation))!;
+        var aline = (await (await OpenAsync(racha, token, $"/pix/{racha.IdOf("Aline")}")).Content.ReadFromJsonAsync<List<LinkPixResponse>>(Cancellation))!;
         var bruno = (await (await OpenAsync(racha, token, $"/pix/{racha.IdOf("Bruno")}")).Content.ReadFromJsonAsync<List<LinkPixResponse>>(Cancellation))!;
         var stranger = await OpenAsync(racha, token, $"/pix/{Guid.NewGuid()}");
 
-        var pix = Assert.Single(ana);
+        var pix = Assert.Single(aline);
         Assert.Equal((racha.IdOf("Lia"), 3000L, "E-mail · l•••@exemplo.com"), (pix.To, pix.Amount, pix.Masked));
         Assert.Contains("lia@exemplo.com", pix.Payload);
         Assert.Contains("540530.00", pix.Payload);
@@ -195,7 +195,7 @@ public sealed class LinkTests(TestDatabase database) : IClassFixture<TestDatabas
         await racha.Lia.PutAsJsonAsync(Url("/api/me/pix"), new { type = PixKeyTypes.Email, value = "lia@exemplo.com" }, Cancellation);
         var token = await TokenAsync(racha);
         async Task<DateTimeOffset?> NoticeAsync() => Assert.Single(
-            (await (await OpenAsync(racha, token, $"/pix/{racha.IdOf("Ana")}")).Content.ReadFromJsonAsync<List<LinkPixResponse>>(Cancellation))!).ChangedAt;
+            (await (await OpenAsync(racha, token, $"/pix/{racha.IdOf("Aline")}")).Content.ReadFromJsonAsync<List<LinkPixResponse>>(Cancellation))!).ChangedAt;
         var first = await NoticeAsync();
 
         await racha.Lia.PutAsJsonAsync(Url("/api/me/pix"), new { type = PixKeyTypes.Email, value = "outra@exemplo.com" }, Cancellation);
@@ -232,7 +232,7 @@ public sealed class LinkTests(TestDatabase database) : IClassFixture<TestDatabas
         await ExpenseAsync(racha);
         var token = await TokenAsync(racha);
         racha.App.Time.Advance(TimeSpan.FromDays(2));
-        await racha.Lia.PostAsJsonAsync(racha.Path("/payments"), new { from = racha.IdOf("Ana"), to = racha.IdOf("Lia"), amount = 3000 }, Cancellation);
+        await racha.Lia.PostAsJsonAsync(racha.Path("/payments"), new { from = racha.IdOf("Aline"), to = racha.IdOf("Lia"), amount = 3000 }, Cancellation);
         var paidAt = racha.App.Time.GetUtcNow();
 
         var link = await LinkAsync(racha);
@@ -308,22 +308,22 @@ public sealed class LinkTests(TestDatabase database) : IClassFixture<TestDatabas
     public async Task A_limpeza_apaga_a_chave_informada_quando_o_link_do_racha_rapido_vence()
     {
         await using var racha = await RachaAsync("limpaChave");
-        var (lia, ana) = (racha.IdOf("Lia"), racha.IdOf("Ana"));
-        await racha.Lia.PutAsJsonAsync(racha.Path($"/members/{ana}/pix"), new { type = PixKeyTypes.Email, value = "ana@exemplo.com", authorized = true }, Cancellation);
+        var (lia, aline) = (racha.IdOf("Lia"), racha.IdOf("Aline"));
+        await racha.Lia.PutAsJsonAsync(racha.Path($"/members/{aline}/pix"), new { type = PixKeyTypes.Email, value = "aline@exemplo.com", authorized = true }, Cancellation);
         await ExpenseAsync(racha);
-        await racha.Lia.PostAsJsonAsync(racha.Path("/payments"), new { from = ana, to = lia, amount = 3000 }, Cancellation);
+        await racha.Lia.PostAsJsonAsync(racha.Path("/payments"), new { from = aline, to = lia, amount = 3000 }, Cancellation);
         var cleanup = racha.App.Services.GetRequiredService<ExpiredRecordsCleanup>();
 
         await cleanup.RunOnceAsync(Cancellation);
         await using (var db = database.CreateContext())
         {
-            Assert.NotNull((await db.Members.SingleAsync(m => m.Id == ana, Cancellation)).PixKey);
+            Assert.NotNull((await db.Members.SingleAsync(m => m.Id == aline, Cancellation)).PixKey);
         }
         racha.App.Time.Advance(ViewLinkService.QuickValidity + TimeSpan.FromHours(1));
         await cleanup.RunOnceAsync(Cancellation);
 
         await using var after = database.CreateContext();
-        var member = await after.Members.SingleAsync(m => m.Id == ana, Cancellation);
+        var member = await after.Members.SingleAsync(m => m.Id == aline, Cancellation);
         Assert.Null(member.PixKey);
         Assert.Null(member.PixInformedByMemberId);
     }

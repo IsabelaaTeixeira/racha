@@ -156,7 +156,7 @@ function ThemeColumn({ theme, title }: { theme: 'light' | 'dark'; title: string 
 
       <Group title="Escolhas">
         <div role="group" aria-label="Quem pediu" className="flex flex-wrap gap-2.5">
-          {['Você', 'Ana', 'Carla', 'Diego'].map((name) => (
+          {['Você', 'Aline', 'Carla', 'Diego'].map((name) => (
             <Pill key={name} pressed={who.includes(name)} onClick={() => toggleWho(name)}>
               {name}
             </Pill>
@@ -203,7 +203,7 @@ function ThemeColumn({ theme, title }: { theme: 'light' | 'dark'; title: string 
         <MoneyField id={`${id}-valor-grande`} size="lg" defaultValue="215,60" />
         <Label htmlFor={`${id}-valor`}>Valor do pedido</Label>
         <MoneyField id={`${id}-valor`} defaultValue="96,00" />
-        <MoneyField aria-label="Valor pago pela Ana" size="sm" defaultValue="16,00" />
+        <MoneyField aria-label="Valor pago pela Aline" size="sm" defaultValue="16,00" />
       </Group>
 
       <Group title="Selos">
@@ -243,7 +243,7 @@ function ThemeColumn({ theme, title }: { theme: 'light' | 'dark'; title: string 
           </Row>
           <Row>
             <span className="flex-grow text-base font-bold">
-              Ana <span className="tabular-nums">R$ 17,60</span>
+              Aline <span className="tabular-nums">R$ 17,60</span>
             </span>
             <Chip variant="paid">pago</Chip>
           </Row>

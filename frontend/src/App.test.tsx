@@ -400,12 +400,12 @@ describe('rachas', () => {
     const criar = screen.getByRole('button', { name: 'Criar racha' })
     expect(criar).toBeDisabled()
     const field = screen.getByRole('textbox', { name: 'Nome de quem vai entrar no racha' })
-    await user.type(field, 'Ana{Enter}')
+    await user.type(field, 'Aline{Enter}')
     await user.type(field, 'Bruno')
     await user.click(screen.getByRole('button', { name: 'Adicionar' }))
     await user.click(screen.getByRole('button', { name: 'Tirar Bruno do racha' }))
-    await user.type(field, ' ana {Enter}')
-    expect(screen.getByRole('alert')).toHaveTextContent('ana já está na lista.')
+    await user.type(field, ' aline {Enter}')
+    expect(screen.getByRole('alert')).toHaveTextContent('aline já está na lista.')
     await user.clear(field)
     await user.type(field, 'lia{Enter}')
     expect(screen.getByRole('alert')).toHaveTextContent('lia é o seu nome no racha.')
@@ -415,7 +415,7 @@ describe('rachas', () => {
     expect(api.calls.find((c) => c.method === 'POST' && c.path === '/api/groups')!.body).toEqual({
       name: 'Bar do Zé',
       kind: 'quick',
-      people: ['Ana'],
+      people: ['Aline'],
     })
     expect(window.location.pathname).toBe(`/rachas/${BAR.id}`)
   })
@@ -452,14 +452,14 @@ describe('rachas', () => {
     const api = mockApi({
       ...SIGNED_IN,
       [`POST /api/groups/${BAR.id}/members`]: { status: 201, body: carla },
-      [`PATCH /api/groups/${BAR.id}/members/0193f0b2-0000-7000-8000-00000000a002`]: { status: 200, body: { ...BAR.members[1], name: 'Ana Paula' } },
+      [`PATCH /api/groups/${BAR.id}/members/0193f0b2-0000-7000-8000-00000000a002`]: { status: 200, body: { ...BAR.members[1], name: 'Aline Paula' } },
     })
     start(`/rachas/${BAR.id}/pessoas`)
 
     const lia = await screen.findByRole('button', { name: /^Lia/ })
     expect(lia).toHaveTextContent('admin')
     expect(lia).toHaveTextContent('você')
-    expect(screen.getByRole('button', { name: /^Ana/ })).toHaveTextContent('sem conta')
+    expect(screen.getByRole('button', { name: /^Aline/ })).toHaveTextContent('sem conta')
 
     await user.type(screen.getByRole('textbox', { name: 'Chegou mais alguém?' }), 'Carla{Enter}')
     expect(await screen.findByRole('button', { name: /^Carla/ })).toBeInTheDocument()
@@ -468,16 +468,16 @@ describe('rachas', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Já tem diego no racha.')
 
     // Corrigir o nome mora na tela da pessoa
-    await user.click(screen.getByRole('button', { name: /^Ana/ }))
-    expect(await screen.findByRole('heading', { name: 'Ana', level: 1 })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Aline/ }))
+    expect(await screen.findByRole('heading', { name: 'Aline', level: 1 })).toBeInTheDocument()
     expect(window.location.pathname).toBe(`/rachas/${BAR.id}/pessoas/0193f0b2-0000-7000-8000-00000000a002`)
     const field = screen.getByRole('textbox', { name: 'Nome no racha' })
     await user.clear(field)
-    await user.type(field, 'Ana Paula')
+    await user.type(field, 'Aline Paula')
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
-    expect(await screen.findByRole('heading', { name: 'Ana Paula', level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Aline Paula', level: 1 })).toBeInTheDocument()
     expect(screen.getByText('Nome salvo.')).toBeInTheDocument()
-    expect(api.calls.find((c) => c.method === 'PATCH')!.body).toEqual({ name: 'Ana Paula' })
+    expect(api.calls.find((c) => c.method === 'PATCH')!.body).toEqual({ name: 'Aline Paula' })
   })
 
   it('um racha que não existe (ou de outra pessoa) mostra o aviso e volta ao início', async () => {
@@ -537,7 +537,7 @@ describe('convite', () => {
     expect(await screen.findByRole('heading', { name: 'Te chamaram pro racha Bar do Zé' })).toBeInTheDocument()
     const email = await screen.findByRole('button', { name: 'Receber link no e-mail' })
     expect(email).toBeDisabled()
-    await user.click(screen.getByRole('radio', { name: 'Ana' }))
+    await user.click(screen.getByRole('radio', { name: 'Aline' }))
     await user.click(email)
     expect(await screen.findByRole('textbox', { name: 'Qual é o seu e-mail?' })).toBeInTheDocument()
     expect(JSON.parse(window.localStorage.getItem('racha.pending-invite')!)).toMatchObject({
@@ -556,7 +556,7 @@ describe('convite', () => {
       [`POST /api/invites/${INVITE_TOKEN}/join`]: { status: 200, body: { groupId: BAR.id } },
     })
     start('/')
-    expect(await screen.findByRole('radio', { name: 'Ana' })).toBeChecked()
+    expect(await screen.findByRole('radio', { name: 'Aline' })).toBeChecked()
     expect(window.location.pathname).toBe(`/c/${INVITE_TOKEN}`)
     // O convite guardado é apagado num efeito da tela, logo depois de ela aparecer
     await waitFor(() => expect(window.localStorage.getItem('racha.pending-invite')).toBeNull())
@@ -579,11 +579,11 @@ describe('convite', () => {
       'POST /api/auth/email/code': { status: 200, body: login },
     })
     start(`/c/${INVITE_TOKEN}`)
-    await user.click(await screen.findByRole('radio', { name: 'Ana' }))
+    await user.click(await screen.findByRole('radio', { name: 'Aline' }))
     await signInWithCode(user)
 
     expect(await screen.findByRole('button', { name: 'Entrar no racha' })).toBeEnabled()
-    expect(screen.getByRole('radio', { name: 'Ana' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Aline' })).toBeChecked()
     expect(window.location.pathname).toBe(`/c/${INVITE_TOKEN}`)
   })
 
@@ -661,7 +661,7 @@ describe('admins e saída', () => {
     const user = userEvent.setup()
     const api = mockApi({ ...SIGNED_IN, [`DELETE /api/groups/${BAR.id}/members/0193f0b2-0000-7000-8000-00000000a002`]: { status: 204 } })
     start(`/rachas/${BAR.id}/pessoas/0193f0b2-0000-7000-8000-00000000a002`)
-    expect(await screen.findByRole('heading', { name: 'Ana', level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Aline', level: 1 })).toBeInTheDocument()
     // Sem conta: não dá para ser admin
     expect(screen.queryByRole('button', { name: 'Tornar admin' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Tirar do racha' }))

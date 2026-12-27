@@ -62,7 +62,7 @@ export const invitesApi = {
 export const GROUP_NAME_MAX_LENGTH = 60
 export const MAX_PEOPLE = 50
 
-// O nome sem espaços nas pontas e com espaços simples, e a chave que não deixa haver duas "Ana"
+// O nome sem espaços nas pontas e com espaços simples, e a chave que não deixa haver duas "Aline"
 export function cleanName(value: string): string {
   return value.trim().replace(/\s+/g, ' ')
 }

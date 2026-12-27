@@ -94,7 +94,7 @@ public sealed class RachaDbContext(DbContextOptions<RachaDbContext> options) : D
         {
             member.Property(m => m.Name).HasMaxLength(User.NameMaxLength);
             member.Property(m => m.NameKey).HasMaxLength(User.NameMaxLength);
-            // Não há duas "Ana" no mesmo racha, nem a mesma conta duas vezes
+            // Não há duas "Aline" no mesmo racha, nem a mesma conta duas vezes
             member.HasIndex(m => new { m.GroupId, m.NameKey }).IsUnique();
             member.HasIndex(m => new { m.GroupId, m.UserId }).IsUnique().HasFilter("user_id IS NOT NULL");
             // Para listar os rachas de uma conta

@@ -29,7 +29,7 @@ function messageOf(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Algo deu errado. Tente de novo.'
 }
 
-// "Você e Ana", na ordem da lista do racha
+// "Você e Aline", na ordem da lista do racha
 function consumersLine(group: Group, consumers: string[]): string {
   return joinNames(sortedMembers(group).filter((m) => consumers.includes(m.id)).map((m) => displayName(group, m.id)))
 }

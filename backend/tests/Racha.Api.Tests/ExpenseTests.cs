@@ -19,12 +19,12 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
     // O relógio dos testes começa em 19/11/2026, ao meio-dia em UTC
     private const string Today = "2026-11-19";
 
-    private static readonly string[] AnaAndBruno = ["Ana", "Bruno"];
+    private static readonly string[] AlineAndBruno = ["Aline", "Bruno"];
 
     private static Uri Url(string path) => new(path, UriKind.Relative);
 
     /// <summary>
-    /// Um racha da Lia (admin) com a Ana e o Bruno, só com o nome. Um minuto depois, a Bia entra
+    /// Um racha da Lia (admin) com a Aline e o Bruno, só com o nome. Um minuto depois, a Bia entra
     /// pelo convite como pessoa nova. O Caio tem conta, mas não está no racha.
     /// </summary>
     private sealed class TestRacha : IAsyncDisposable
@@ -59,7 +59,7 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
             await app.LoginAsync(client, $"{prefix}-{name.ToLowerInvariant()}@exemplo.com");
             await client.PatchAsJsonAsync(Routes.Me, new { name }, Cancellation);
         }
-        var created = await lia.PostAsJsonAsync(Url("/api/groups"), new { name = "Bar do Zé", kind, people = AnaAndBruno }, Cancellation);
+        var created = await lia.PostAsJsonAsync(Url("/api/groups"), new { name = "Bar do Zé", kind, people = AlineAndBruno }, Cancellation);
         var group = (await created.Content.ReadFromJsonAsync<GroupResponse>(Cancellation))!;
         var invite = (await lia.GetFromJsonAsync<InviteResponse>(Url($"/api/groups/{group.Id}/invite"), Cancellation))!;
         app.Time.Advance(TimeSpan.FromMinutes(1));
@@ -106,12 +106,12 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
     public async Task Lancar_guarda_a_parte_de_cada_pessoa_e_entra_no_historico()
     {
         await using var racha = await RachaAsync("lancar");
-        var (lia, ana, bruno) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bruno"));
+        var (lia, aline, bruno) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bruno"));
 
-        var expense = await CreateAsync(racha, racha.Lia, Equal(10000, lia, [bruno, ana, lia]));
+        var expense = await CreateAsync(racha, racha.Lia, Equal(10000, lia, [bruno, aline, lia]));
 
-        // A Lia lançou: o centavo que sobra é dela, e depois vem a lista do racha (Ana, Bruno)
-        Assert.Equal([lia, ana, bruno], expense.Shares.Select(s => s.MemberId));
+        // A Lia lançou: o centavo que sobra é dela, e depois vem a lista do racha (Aline, Bruno)
+        Assert.Equal([lia, aline, bruno], expense.Shares.Select(s => s.MemberId));
         Assert.Equal([3334L, 3333L, 3333L], expense.Shares.Select(s => s.Total));
         Assert.Equal([1, 0, 0], expense.Shares.Select(s => s.ExtraCents));
         Assert.Equal([10000L, 0L, 0L], expense.Shares.Select(s => s.Paid));
@@ -137,15 +137,15 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
     public async Task A_conta_aberta_traz_o_que_foi_digitado_para_editar_ja_preenchido()
     {
         await using var racha = await RachaAsync("preenchido");
-        var (lia, ana, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bia"));
+        var (lia, aline, bia) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bia"));
         var created = await CreateAsync(racha, racha.Lia, new
         {
             description = "  Rodada   de chope ",
             date = Today,
             subtotal = 9000,
             serviceFeeBasisPoints = 1000,
-            split = new { method = "shares", parts = new Dictionary<Guid, int> { [lia] = 2, [ana] = 1, [bia] = 0 } },
-            payment = new { method = "several", amounts = new Dictionary<Guid, long> { [lia] = 5000, [ana] = 4900 } },
+            split = new { method = "shares", parts = new Dictionary<Guid, int> { [lia] = 2, [aline] = 1, [bia] = 0 } },
+            payment = new { method = "several", amounts = new Dictionary<Guid, long> { [lia] = 5000, [aline] = 4900 } },
         });
 
         var expense = (await racha.Bia.GetFromJsonAsync<ExpenseResponse>(racha.Expense(created.Id), Cancellation))!;
@@ -154,7 +154,7 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
         Assert.Equal((9000L, 1000, 900L, 9900L), (expense.Subtotal, expense.ServiceFeeBasisPoints, expense.Fee, expense.Total));
         Assert.Equal(SplitMethods.Shares, expense.Split.Method);
         // Quem tem 0 partes fica de fora, como se não tivesse sido marcado
-        Assert.Equal(new Dictionary<Guid, int> { [lia] = 2, [ana] = 1 }.OrderBy(p => p.Key), expense.Split.Parts!.OrderBy(p => p.Key));
+        Assert.Equal(new Dictionary<Guid, int> { [lia] = 2, [aline] = 1 }.OrderBy(p => p.Key), expense.Split.Parts!.OrderBy(p => p.Key));
         Assert.Equal(PaymentMethods.Several, expense.Payment.Method);
         Assert.Equal(5000, expense.Payment.Amounts![lia]);
         Assert.Equal([6600L, 3300L], expense.Shares.Select(s => s.Total));
@@ -167,9 +167,9 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
     public async Task No_misto_quem_paga_o_que_consumiu_fica_fora_da_divisao()
     {
         await using var racha = await RachaAsync("misto");
-        var (lia, ana, bruno, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bruno"), racha.IdOf("Bia"));
+        var (lia, aline, bruno, bia) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bruno"), racha.IdOf("Bia"));
 
-        // O Bar do Zé do protótipo: a Ana paga só os 2 refrigerantes, e o resto é dividido por três
+        // O Bar do Zé do protótipo: a Aline paga só os 2 refrigerantes, e o resto é dividido por três
         var expense = await CreateAsync(racha, racha.Lia, new
         {
             description = "Comanda",
@@ -179,25 +179,25 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
             split = new
             {
                 method = "mixed",
-                ownItems = new Dictionary<Guid, object[]> { [ana] = [new { description = "2 refrigerantes", cents = 1600 }] },
+                ownItems = new Dictionary<Guid, object[]> { [aline] = [new { description = "2 refrigerantes", cents = 1600 }] },
                 division = new[] { lia, bruno, bia },
             },
             payment = new { method = "single", payer = lia },
         });
 
         Assert.Equal(21560, expense.Total);
-        Assert.Equal(1760, expense.Shares.Single(s => s.MemberId == ana).Total);
-        Assert.All(expense.Shares.Where(s => s.MemberId != ana), s => Assert.Equal(6600, s.Total));
-        Assert.Equal("2 refrigerantes", expense.Split.OwnItems![ana][0].Description);
+        Assert.Equal(1760, expense.Shares.Single(s => s.MemberId == aline).Total);
+        Assert.All(expense.Shares.Where(s => s.MemberId != aline), s => Assert.Equal(6600, s.Total));
+        Assert.Equal("2 refrigerantes", expense.Split.OwnItems![aline][0].Description);
     }
 
     [Fact]
     public async Task A_previa_calcula_sem_salvar()
     {
         await using var racha = await RachaAsync("previa");
-        var (lia, ana) = (racha.IdOf("Lia"), racha.IdOf("Ana"));
+        var (lia, aline) = (racha.IdOf("Lia"), racha.IdOf("Aline"));
 
-        var response = await racha.Bia.PostAsJsonAsync(racha.Expenses("/preview"), Equal(15400, lia, [lia, ana], fee: 1000), Cancellation);
+        var response = await racha.Bia.PostAsJsonAsync(racha.Expenses("/preview"), Equal(15400, lia, [lia, aline], fee: 1000), Cancellation);
         var preview = (await response.Content.ReadFromJsonAsync<PreviewResponse>(Cancellation))!;
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -211,14 +211,14 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
     public async Task Uma_conta_que_nao_fecha_volta_com_a_mensagem_do_motivo_e_nao_e_salva()
     {
         await using var racha = await RachaAsync("naofecha");
-        var (lia, ana) = (racha.IdOf("Lia"), racha.IdOf("Ana"));
+        var (lia, aline) = (racha.IdOf("Lia"), racha.IdOf("Aline"));
         var body = new
         {
             description = "Pizza",
             date = Today,
             subtotal = 10000,
             serviceFeeBasisPoints = 0,
-            split = new { method = "amounts", amounts = new Dictionary<Guid, long> { [lia] = 5000, [ana] = 4700 } },
+            split = new { method = "amounts", amounts = new Dictionary<Guid, long> { [lia] = 5000, [aline] = 4700 } },
             payment = new { method = "single", payer = lia },
         };
 
@@ -289,7 +289,7 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
     public async Task No_racha_rapido_cada_um_pagou_a_sua_parte()
     {
         await using var racha = await RachaAsync("caixa");
-        var (lia, ana) = (racha.IdOf("Lia"), racha.IdOf("Ana"));
+        var (lia, aline) = (racha.IdOf("Lia"), racha.IdOf("Aline"));
 
         var expense = await CreateAsync(racha, racha.Lia, new
         {
@@ -297,7 +297,7 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
             date = Today,
             subtotal = 3000,
             serviceFeeBasisPoints = 1000,
-            split = new { method = "equal", participants = new[] { lia, ana } },
+            split = new { method = "equal", participants = new[] { lia, aline } },
             payment = new { method = "each" },
         });
 
@@ -327,8 +327,8 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
     public async Task Editar_guarda_o_que_mudou_no_historico_e_sobe_a_versao()
     {
         await using var racha = await RachaAsync("editar");
-        var (lia, ana, bruno) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bruno"));
-        var expense = await CreateAsync(racha, racha.Lia, Equal(12000, lia, [lia, ana, bruno], description: "Pousada"));
+        var (lia, aline, bruno) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bruno"));
+        var expense = await CreateAsync(racha, racha.Lia, Equal(12000, lia, [lia, aline, bruno], description: "Pousada"));
 
         var response = await racha.Lia.PutAsJsonAsync(racha.Expense(expense.Id), new
         {
@@ -336,7 +336,7 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
             date = Today,
             subtotal = 12500,
             serviceFeeBasisPoints = 0,
-            split = new { method = "shares", parts = new Dictionary<Guid, int> { [lia] = 2, [ana] = 1, [bruno] = 2 } },
+            split = new { method = "shares", parts = new Dictionary<Guid, int> { [lia] = 2, [aline] = 1, [bruno] = 2 } },
             payment = new { method = "single", payer = bruno },
             version = expense.Version,
         }, Cancellation);
@@ -436,8 +436,8 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
     public async Task Apagar_tira_a_conta_e_o_historico_guarda_a_parte_de_cada_pessoa()
     {
         await using var racha = await RachaAsync("apagar");
-        var (lia, ana) = (racha.IdOf("Lia"), racha.IdOf("Ana"));
-        var expense = await CreateAsync(racha, racha.Lia, Equal(8000, lia, [lia, ana]));
+        var (lia, aline) = (racha.IdOf("Lia"), racha.IdOf("Aline"));
+        var expense = await CreateAsync(racha, racha.Lia, Equal(8000, lia, [lia, aline]));
 
         var response = await DeleteAsync(racha, racha.Lia, expense);
         var undo = (await response.Content.ReadFromJsonAsync<UndoResponse>(Cancellation))!;
@@ -452,7 +452,7 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
         Assert.Equal(GroupEventTypes.ExpenseDeleted, entry.Type);
         Assert.Equal(8000, entry.Data.GetProperty("total").GetInt64());
         var shares = entry.Data.GetProperty("shares").EnumerateArray().ToList();
-        Assert.Equal(["Lia", "Ana"], shares.Select(s => s.GetProperty("name").GetString()));
+        Assert.Equal(["Lia", "Aline"], shares.Select(s => s.GetProperty("name").GetString()));
         Assert.Equal([4000L, 4000L], shares.Select(s => s.GetProperty("total").GetInt64()));
     }
 
@@ -494,9 +494,9 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
     public async Task Desfazer_a_edicao_volta_a_conta_como_estava()
     {
         await using var racha = await RachaAsync("desfazereditar");
-        var (lia, ana) = (racha.IdOf("Lia"), racha.IdOf("Ana"));
-        var expense = await CreateAsync(racha, racha.Lia, Equal(9000, lia, [lia, ana], description: "Pizza"));
-        var edit = await racha.Lia.PutAsJsonAsync(racha.Expense(expense.Id), Equal(12000, ana, [lia], description: "Pizza grande", version: 1), Cancellation);
+        var (lia, aline) = (racha.IdOf("Lia"), racha.IdOf("Aline"));
+        var expense = await CreateAsync(racha, racha.Lia, Equal(9000, lia, [lia, aline], description: "Pizza"));
+        var edit = await racha.Lia.PutAsJsonAsync(racha.Expense(expense.Id), Equal(12000, aline, [lia], description: "Pizza grande", version: 1), Cancellation);
         var edited = (await edit.Content.ReadFromJsonAsync<ExpenseResponse>(Cancellation))!;
 
         var response = await UndoAsync(racha, racha.Lia, expense.Id, edited.Version);
@@ -504,7 +504,7 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(("Pizza", 9000L, 3), (back.Description, back.Total, back.Version));
-        Assert.Equal([lia, ana], back.Shares.Select(s => s.MemberId));
+        Assert.Equal([lia, aline], back.Shares.Select(s => s.MemberId));
         Assert.Equal([4500L, 4500L], back.Shares.Select(s => s.Total));
         Assert.Equal(SplitMethods.Equal, back.Split.Method);
         Assert.Equal(lia, back.Payment.Payer);
@@ -540,8 +540,8 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
     public async Task A_conta_fica_como_foi_lancada_sem_ser_recalculada()
     {
         await using var racha = await RachaAsync("comolancada");
-        var (lia, ana, bruno) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bruno"));
-        var expense = await CreateAsync(racha, racha.Lia, Equal(10000, lia, [lia, ana, bruno]));
+        var (lia, aline, bruno) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bruno"));
+        var expense = await CreateAsync(racha, racha.Lia, Equal(10000, lia, [lia, aline, bruno]));
         // Como se a conta tivesse sido lançada com uma regra antiga, que dava o centavo ao Bruno
         await using (var db = database.CreateContext())
         {
@@ -644,11 +644,11 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
     public async Task O_saldo_de_cada_pessoa_soma_as_contas_e_aparece_no_inicio()
     {
         await using var racha = await RachaAsync("saldos");
-        var (lia, ana, bruno, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bruno"), racha.IdOf("Bia"));
-        await CreateAsync(racha, racha.Lia, Equal(9000, lia, [lia, ana, bruno]));
+        var (lia, aline, bruno, bia) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bruno"), racha.IdOf("Bia"));
+        await CreateAsync(racha, racha.Lia, Equal(9000, lia, [lia, aline, bruno]));
         await CreateAsync(racha, racha.Bia, Equal(3000, bia, [lia, bia], description: "Uber"));
         // A conta apagada não conta
-        var deleted = await CreateAsync(racha, racha.Lia, Equal(50000, lia, [lia, ana]));
+        var deleted = await CreateAsync(racha, racha.Lia, Equal(50000, lia, [lia, aline]));
         await DeleteAsync(racha, racha.Lia, deleted);
 
         var balances = (await racha.Bia.GetFromJsonAsync<SettlementResponse>(Url($"/api/groups/{racha.Group.Id}/settlement"), Cancellation))!.Balances;
@@ -658,7 +658,7 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
 
         // A Lia pagou 90 e consumiu 30 + 15; a Bia pagou 30 e consumiu 15
         Assert.Equal((9000L, 4500L, 4500L), (byId[lia].Paid, byId[lia].Consumed, byId[lia].Balance));
-        Assert.Equal(-3000, byId[ana].Balance);
+        Assert.Equal(-3000, byId[aline].Balance);
         Assert.Equal(-3000, byId[bruno].Balance);
         Assert.Equal(1500, byId[bia].Balance);
         Assert.Equal(0, balances.Sum(b => b.Balance));
@@ -673,8 +673,8 @@ public sealed class ExpenseTests(TestDatabase database) : IClassFixture<TestData
     public async Task O_historico_e_as_respostas_nao_trazem_o_e_mail_de_ninguem()
     {
         await using var racha = await RachaAsync("privacidade");
-        var (lia, ana) = (racha.IdOf("Lia"), racha.IdOf("Ana"));
-        var expense = await CreateAsync(racha, racha.Lia, Equal(1000, lia, [lia, ana]));
+        var (lia, aline) = (racha.IdOf("Lia"), racha.IdOf("Aline"));
+        var expense = await CreateAsync(racha, racha.Lia, Equal(1000, lia, [lia, aline]));
         await DeleteAsync(racha, racha.Lia, expense);
 
         var history = JsonSerializer.Serialize(await HistoryAsync(racha));
