@@ -89,13 +89,14 @@ public static class GroupsEndpoints
             : Outcome(await service.LeaveAdminAsync(you, cancellationToken));
     }
 
+    // Com replaceLinks, o convite e o link de consulta que a pessoa conhecia param de funcionar junto
     private static async Task<Results<NoContent, JsonHttpResult<ErrorResponse>>> RemoveMemberAsync(
-        Guid groupId, Guid memberId, ClaimsPrincipal principal, GroupService service, CancellationToken cancellationToken)
+        Guid groupId, Guid memberId, ClaimsPrincipal principal, GroupService service, CancellationToken cancellationToken, bool replaceLinks = false)
     {
         var you = await service.FindMembershipAsync(groupId, principal.UserId(), cancellationToken);
         return you is null
             ? Error(StatusCodes.Status404NotFound, NotFound)
-            : Outcome(await service.RemoveMemberAsync(you, memberId, cancellationToken));
+            : Outcome(await service.RemoveMemberAsync(you, memberId, replaceLinks, cancellationToken));
     }
 
     private static async Task<Results<NoContent, JsonHttpResult<ErrorResponse>>> LeaveAsync(

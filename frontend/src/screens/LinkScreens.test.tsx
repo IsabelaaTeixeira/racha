@@ -98,6 +98,50 @@ describe('o link de consulta na engrenagem', () => {
   })
 })
 
+describe('trocar o link de consulta', () => {
+  const NEW_URL = LINK.url.replace(TOKEN, 'novo'.padEnd(22, 'x'))
+
+  it('quem administra gera um link novo, depois de confirmar que o antigo para de funcionar', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn(async () => undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    const api = mockApi({ ...settingsRoutes(LINK), [`POST ${GROUP}/link/replace`]: { status: 200, body: { ...LINK, url: NEW_URL } } })
+    start(`/rachas/${BAR.id}/configuracoes`)
+    await user.click(await screen.findByRole('button', { name: 'Copiar link' }))
+    await user.click(screen.getByRole('button', { name: 'Gerar link de consulta novo' }))
+    expect(screen.getByText(/O antigo para de funcionar pra todo mundo/)).toBeInTheDocument()
+    expect(api.calls.some((c) => c.method === 'POST')).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Sim, gerar outro' }))
+
+    expect(await screen.findByText('Link novo gerado. O antigo parou de funcionar.')).toBeInTheDocument()
+    expect(api.calls.some((c) => c.method === 'POST' && c.path.endsWith('/link/replace'))).toBe(true)
+    // O botão volta a "Copiar link", e copia o novo
+    await user.click(screen.getByRole('button', { name: 'Copiar link' }))
+    expect(writeText).toHaveBeenLastCalledWith(NEW_URL)
+  })
+
+  it('dá pra desistir, e uma falha aparece sem perder o link', async () => {
+    const user = userEvent.setup()
+    mockApi({ ...settingsRoutes(LINK), [`POST ${GROUP}/link/replace`]: { status: 500 } })
+    start(`/rachas/${BAR.id}/configuracoes`)
+    await user.click(await screen.findByRole('button', { name: 'Gerar link de consulta novo' }))
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByText(/O antigo para de funcionar pra todo mundo/)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Gerar link de consulta novo' }))
+    await user.click(screen.getByRole('button', { name: 'Sim, gerar outro' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copiar link' })).toBeInTheDocument()
+  })
+
+  it('quem não administra não vê o botão', async () => {
+    mockApi(settingsRoutes({ ...LINK, canChange: false }))
+    start(`/rachas/${BAR.id}/configuracoes`)
+    expect(await screen.findByRole('switch', { name: 'Link de consulta' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Gerar link de consulta novo' })).not.toBeInTheDocument()
+  })
+})
+
 describe('a página do link, sem login', () => {
   it('avisa quem vai pagar que a chave de quem recebe mudou há pouco tempo', async () => {
     const user = userEvent.setup()

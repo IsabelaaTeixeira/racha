@@ -27,6 +27,7 @@ public static class LinkEndpoints
         link.MapGet("/", GetAsync);
         link.MapPatch("/", SetEnabledAsync);
         link.MapPost("/renew", RenewAsync);
+        link.MapPost("/replace", ReplaceAsync);
         var open = api.MapGroup("/links").WithTags("link").RequireRateLimiting(AccountsEndpoints.InviteRateLimit);
         open.MapGet("/{token}", ViewAsync);
         open.MapGet("/{token}/pix/{memberId:guid}", PixAsync);
@@ -78,6 +79,20 @@ public static class LinkEndpoints
             LinkOutcome.NotAdmin => Error(StatusCodes.Status403Forbidden, NotAdmin),
             _ => Error(StatusCodes.Status409Conflict, NotOngoing),
         };
+    }
+
+    private static async Task<Results<Ok<LinkResponse>, JsonHttpResult<ErrorResponse>>> ReplaceAsync(
+        Guid groupId, ClaimsPrincipal principal, GroupService groups, SettlementService settlements, ViewLinkService service,
+        CancellationToken cancellationToken)
+    {
+        var you = await groups.FindMembershipAsync(groupId, principal.UserId(), cancellationToken);
+        if (you is null)
+        {
+            return Error(StatusCodes.Status404NotFound, GroupNotFound);
+        }
+        return await service.ReplaceAsync(you, cancellationToken) == LinkOutcome.Done
+            ? TypedResults.Ok(await ResponseAsync(you, settlements, service, cancellationToken))
+            : Error(StatusCodes.Status403Forbidden, NotAdmin);
     }
 
     private static async Task<LinkResponse> ResponseAsync(Member you, SettlementService settlements, ViewLinkService service, CancellationToken cancellationToken)

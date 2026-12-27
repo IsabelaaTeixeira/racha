@@ -678,6 +678,38 @@ describe('admins e saída', () => {
     expect(screen.getByText(/Bia perde o acesso ao racha. O nome continua aqui, sem conta/)).toBeInTheDocument()
   })
 
+  it('ao tirar quem tem conta, o app pergunta se troca os links que a pessoa conhece', async () => {
+    const user = userEvent.setup()
+    const member = `/api/groups/${BAR.id}/members/${BIA.id}`
+    const removal = (api: ReturnType<typeof mockApi>) => api.calls.find((c) => c.method === 'DELETE')?.path
+
+    // Sem marcar, os links continuam os mesmos
+    const keep = mockApi({ ...SIGNED_IN, ...group(WITH_BIA), [`DELETE ${member}`]: { status: 204 } })
+    start(`/rachas/${BAR.id}/pessoas/${BIA.id}`)
+    await user.click(await screen.findByRole('button', { name: 'Tirar do racha' }))
+    expect(screen.getByRole('checkbox', { name: 'Trocar o convite e o link de consulta' })).not.toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Sim, tirar' }))
+    await waitFor(() => expect(removal(keep)).toBe(member))
+    cleanup()
+
+    const replace = mockApi({ ...SIGNED_IN, ...group(WITH_BIA), [`DELETE ${member}?replaceLinks=true`]: { status: 204 } })
+    start(`/rachas/${BAR.id}/pessoas/${BIA.id}`)
+    await user.click(await screen.findByRole('button', { name: 'Tirar do racha' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Trocar o convite e o link de consulta' }))
+    expect(screen.getByText(/Mande os novos pra quem não tem conta/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sim, tirar' }))
+    await waitFor(() => expect(removal(replace)).toBe(`${member}?replaceLinks=true`))
+    await waitFor(() => expect(window.location.pathname).toBe(`/rachas/${BAR.id}/pessoas`))
+  })
+
+  it('ao tirar um nome sem conta, não pergunta dos links: ninguém entrou com ele', async () => {
+    const user = userEvent.setup()
+    mockApi({ ...SIGNED_IN })
+    start(`/rachas/${BAR.id}/pessoas/0193f0b2-0000-7000-8000-00000000a002`)
+    await user.click(await screen.findByRole('button', { name: 'Tirar do racha' }))
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
   it('quem não é admin só corrige nomes sem conta', async () => {
     mockApi({ ...SIGNED_IN, ...group({ ...WITH_BIA, you: '0193f0b2-0000-7000-8000-00000000a005' }) })
     start(`/rachas/${BAR.id}/pessoas/0193f0b2-0000-7000-8000-00000000a003`)

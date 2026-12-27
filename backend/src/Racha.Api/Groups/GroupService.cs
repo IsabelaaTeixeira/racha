@@ -170,8 +170,7 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
     public async Task<Uri> RenewInviteAsync(Member admin, CancellationToken cancellationToken)
     {
         var group = admin.Group;
-        group.InviteVersion++;
-        group.InviteTokenHash = invites.Hash(group.Id, group.InviteVersion);
+        invites.ReplaceInvite(group);
         Record(group.Id, admin.Id, GroupEventTypes.InviteRenewed, new { }, time.GetUtcNow());
         await db.SaveChangesAsync(cancellationToken);
         return invites.Url(group.Id, group.InviteVersion);
@@ -303,7 +302,7 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
     /// nome (com o que deve ou tem a receber) fica no racha, sem conta: é também o jeito de
     /// desfazer quando alguém assume o nome errado pelo convite. Um nome sem conta sai da lista.
     /// </summary>
-    public async Task<AdminChange> RemoveMemberAsync(Member actor, Guid memberId, CancellationToken cancellationToken)
+    public async Task<AdminChange> RemoveMemberAsync(Member actor, Guid memberId, bool replaceLinks, CancellationToken cancellationToken)
     {
         if (!actor.IsAdmin)
         {
@@ -364,6 +363,13 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
                 .ExecuteDeleteAsync(cancellationToken);
             Record(actor.GroupId, actor.Id, GroupEventTypes.MemberDeleted, new { memberId = member.Id, name = member.Name }, now);
             db.Members.Remove(member);
+        }
+        if (replaceLinks)
+        {
+            invites.ReplaceInvite(actor.Group);
+            Record(actor.GroupId, actor.Id, GroupEventTypes.InviteRenewed, new { }, now);
+            invites.ReplaceView(actor.Group);
+            Record(actor.GroupId, actor.Id, GroupEventTypes.LinkReplaced, new { }, now);
         }
         try
         {

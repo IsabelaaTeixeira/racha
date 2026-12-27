@@ -105,6 +105,23 @@ public sealed class ViewLinkService(
         return LinkOutcome.Done;
     }
 
+    /// <summary>
+    /// Gera um link novo, e o antigo para de funcionar: é o que fazer se ele vazou (só admin). O
+    /// prazo e o ligado ou desligado continuam como estavam.
+    /// </summary>
+    public async Task<LinkOutcome> ReplaceAsync(Member actor, CancellationToken cancellationToken)
+    {
+        if (!actor.IsAdmin)
+        {
+            return LinkOutcome.NotAdmin;
+        }
+        var group = actor.Group;
+        links.ReplaceView(group);
+        db.GroupEvents.Add(GroupEvent.Of(group.Id, actor.Id, GroupEventTypes.LinkReplaced, new { }, Now));
+        await db.SaveChangesAsync(cancellationToken);
+        return LinkOutcome.Done;
+    }
+
     /// <summary>O que o link mostra, ou null se o código não existe, se o link foi desligado ou se venceu.</summary>
     public async Task<LinkView?> ViewAsync(string? token, CancellationToken cancellationToken)
     {

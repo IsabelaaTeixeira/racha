@@ -11,6 +11,8 @@ export const linksApi = {
   get: (id: string) => api<GroupLink>(base(id)),
   setEnabled: (id: string, enabled: boolean) => api<void>(base(id), { method: 'PATCH', body: { enabled } }),
   renew: (id: string) => api<GroupLink>(`${base(id)}/renew`, { method: 'POST' }),
+  // Gera outro link, e o antigo para de funcionar
+  replace: (id: string) => api<GroupLink>(`${base(id)}/replace`, { method: 'POST' }),
 }
 
 // O que o link mostra, sem login (os valores em centavos)

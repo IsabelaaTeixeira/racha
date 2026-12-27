@@ -217,4 +217,7 @@ public static class GroupEventTypes
     public const string LinkToggled = "link_toggled";
 
     public const string LinkRenewed = "link_renewed";
+
+    /// <summary>Um admin gerou um link de consulta novo, e o antigo parou de funcionar.</summary>
+    public const string LinkReplaced = "link_replaced";
 }

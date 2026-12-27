@@ -103,6 +103,7 @@ describe('o texto de cada linha do histórico', () => {
     [entry('lia', 'link_toggled', { enabled: false }), 'Você desligou o link de consulta.'],
     [entry('lia', 'link_toggled', { enabled: true }), 'Você ligou o link de consulta.'],
     [entry('bia', 'link_renewed'), 'Bia renovou o link de consulta por mais 30 dias.'],
+    [entry('lia', 'link_replaced'), 'Você gerou um link de consulta novo. O antigo parou de funcionar.'],
     // A comanda aberta
     [entry('bia', 'tab_opened'), 'Bia abriu a comanda.'],
     [entry('bia', 'order_added', { description: 'Balde', amount: 4500 }), 'Bia anotou Balde (R$ 45,00).'],

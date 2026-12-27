@@ -101,6 +101,8 @@ function describe(entry: HistoryEntry, group: Group): string | null {
       return entry.data.enabled === true ? `${actor} ligou o link de consulta.` : `${actor} desligou o link de consulta.`
     case 'link_renewed':
       return `${actor} renovou o link de consulta por mais 30 dias.`
+    case 'link_replaced':
+      return `${actor} gerou um link de consulta novo. O antigo parou de funcionar.`
     case 'tab_opened':
       return `${actor} abriu a comanda.`
     case 'order_added':
