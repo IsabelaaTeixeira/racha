@@ -10,9 +10,6 @@ export const THEME_STORAGE_KEY = 'racha.theme'
 
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 
-// Cor da barra do navegador no celular, igual ao fundo de cada tema
-const THEME_COLORS: Record<ResolvedTheme, string> = { light: '#f5eedf', dark: '#1c1714' }
-
 const DEFAULT_PREFERENCE: ThemePreference = 'light'
 
 function isPreference(value: unknown): value is ThemePreference {
@@ -53,7 +50,6 @@ export function resolveTheme(preference: ThemePreference, prefersDark: boolean):
 
 export function applyTheme(theme: ResolvedTheme, root: HTMLElement = document.documentElement): void {
   root.dataset.theme = theme
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[theme])
 }
 
 export function watchSystemTheme(onChange: (prefersDark: boolean) => void): () => void {

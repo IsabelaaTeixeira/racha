@@ -377,7 +377,8 @@ describe('rachas', () => {
   it('sem rachas, o início convida a começar um', async () => {
     mockApi({ 'GET /api/me': { status: 200, body: LIA }, 'GET /api/groups': { status: 200, body: [] } })
     start('/')
-    expect(await screen.findByText('Nenhum racha aberto. Bora começar um?')).toBeInTheDocument()
+    expect(await screen.findByText('Nenhum racha aberto.')).toBeInTheDocument()
+    expect(screen.getByText('Bora começar um?')).toBeInTheDocument()
   })
 
   it('cria um racha rápido em dois passos: o nome e quem tá na mesa', async () => {

@@ -68,6 +68,8 @@
   --c-scene-2: #f2d58c;
   --c-scene-3: #cfe3cd;
   --c-scene-4: #f3cdbf;
+  --c-tab: #f2d58c; /* as abas não escolhidas do racha */
+  --c-on-tab: #2b2118;
   --c-brick: #b8432a;
   --c-on-brick: #fffdf8;
 }
@@ -125,6 +127,9 @@
   --c-scene-2: #40331a;
   --c-scene-3: #24382a;
   --c-scene-4: #42231b;
+  /* Marrom sobre marrom não se lê: no escuro, as abas são da mostarda cheia */
+  --c-tab: #e3a92b;
+  --c-on-tab: #1c1714;
 }
 
 /* Superfícies azuis trocam o texto secundário: data-surface="blue-soft" na opção escolhida,
@@ -194,6 +199,8 @@
   --color-azulejo-ink: var(--c-azulejo-ink);
   --color-scene-3: var(--c-scene-3);
   --color-scene-4: var(--c-scene-4);
+  --color-tab: var(--c-tab);
+  --color-on-tab: var(--c-on-tab);
   --color-brick: var(--c-brick);
   --color-on-brick: var(--c-on-brick);
 

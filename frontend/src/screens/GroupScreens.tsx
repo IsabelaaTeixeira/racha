@@ -54,7 +54,8 @@ import { dateLabel, formatMoney } from '../money.ts'
 import { navigate, noticeFrom } from '../router/router.ts'
 import { expensePath, groupPath, newExpensePath, orderPath, payPath, personPath, settingsPath, tabClosePath, type GroupTab } from '../routes.ts'
 import { useSession } from '../session/context.ts'
-import { BackHeader, HomeHeader, Screen } from './Screen.tsx'
+import { BeerArt, EmptyBeerArt, SuitcaseArt } from './Art.tsx'
+import { BackHeader, HomeHeader, Screen, ScreenLoading } from './Screen.tsx'
 import { SettlementSummary } from './SettlementParts.tsx'
 import { TabCard, TabSummaryCard } from './TabScreens.tsx'
 
@@ -77,14 +78,16 @@ function AddButton({ disabled }: { disabled?: boolean }) {
 }
 
 // Início (tela 21 do protótipo): os dois botões grandes e os rachas abertos
-const START: Record<GroupKind, { title: string; hint: string; path: string; className: string }> = {
+const START: Record<GroupKind, { title: string; hint: string; path: string; className: string; Drawing: typeof BeerArt }> = {
   quick: {
+    Drawing: BeerArt,
     title: 'Racha rápido',
     hint: 'A conta na hora',
     path: '/novo/rapido',
     className: 'bg-mustard text-on-mustard shadow-button-primary',
   },
   ongoing: {
+    Drawing: SuitcaseArt,
     title: 'Racha fixo',
     hint: 'Viagem, casa, república',
     path: '/novo/fixo',
@@ -100,12 +103,13 @@ function StartButton({ kind }: { kind: GroupKind }) {
       data-surface={kind === 'ongoing' ? 'blue' : undefined}
       onClick={() => navigate(start.path)}
       className={cx(
-        'flex h-24 cursor-pointer flex-col items-start justify-between rounded-sm border-2 border-border p-3 text-left text-[17px] font-bold',
+        'relative flex h-[108px] cursor-pointer flex-col items-start justify-between rounded-sm border-2 border-border p-3 text-left text-[17px] font-bold',
         start.className,
       )}
     >
       <span>{start.title}</span>
-      <span className="text-[13px] font-medium">{start.hint}</span>
+      <span className="max-w-[calc(100%-50px)] text-[13px] leading-tight font-medium">{start.hint}</span>
+      <start.Drawing className="start-art" />
     </button>
   )
 }
@@ -221,13 +225,20 @@ export function HomeScreen() {
   const closed = groups?.filter((g) => g.status !== 'open') ?? []
 
   return (
-    <Screen header={<HomeHeader />}>
+    <Screen
+      art="quick"
+      header={
+        <>
+          <HomeHeader />
+          <Heading className="beside-art">E aí, quem vai rachar hoje?</Heading>
+        </>
+      }
+    >
       {notice && (
         <Toast actionLabel="Ok" onAction={() => setNotice(null)}>
           {notice}
         </Toast>
       )}
-      <Heading>E aí, quem vai rachar hoje?</Heading>
       <div className="grid grid-cols-2 gap-3.5">
         <StartButton kind="quick" />
         <StartButton kind="ongoing" />
@@ -242,7 +253,13 @@ export function HomeScreen() {
         </>
       ) : groups === null ? null : (
         <>
-          {open.length === 0 ? <HelpText>Nenhum racha aberto. Bora começar um?</HelpText> : <GroupList groups={open} />}
+          {open.length === 0 ? (
+            <EmptyState title="Nenhum racha aberto." art={<EmptyBeerArt />}>
+              <HelpText>Bora começar um?</HelpText>
+            </EmptyState>
+          ) : (
+            <GroupList groups={open} />
+          )}
           {closed.length > 0 && (
             <LinkButton size="sm" className="self-start" onClick={() => navigate('/encerrados')}>
               Ver rachas encerrados ({closed.length})
@@ -259,7 +276,7 @@ export function ClosedGroupsScreen() {
   const { groups, error, retry } = useGroupList()
   const closed = groups?.filter((g) => g.status !== 'open') ?? []
   return (
-    <Screen header={<BackHeader title="Rachas encerrados" backTo="/" />}>
+    <Screen art="empty" header={<BackHeader title="Rachas encerrados" backTo="/" />}>
       <Heading>Encerrados</Heading>
       {error ? (
         <>
@@ -307,7 +324,7 @@ function StepHeader({ title, step, onBack }: { title: string; step: number; onBa
         </IconButton>
         <span className="flex-grow text-[15px] font-semibold">{title}</span>
       </div>
-      <StepProgress current={step} total={2} />
+      <StepProgress current={step} total={2} className="beside-art" />
     </div>
   )
 }
@@ -380,6 +397,7 @@ export function NewGroupScreen({ kind }: { kind: GroupKind }) {
     return (
       <form onSubmit={continueToPeople} noValidate>
         <Screen
+          art={kind}
           header={<StepHeader title={texts.title} step={1} onBack={() => navigate('/')} />}
           bodyClassName="pt-8"
           footer={
@@ -409,6 +427,7 @@ export function NewGroupScreen({ kind }: { kind: GroupKind }) {
 
   return (
     <Screen
+      art={kind}
       header={<StepHeader title={texts.title} step={2} onBack={() => goTo(1)} />}
       footer={
         <>
@@ -582,6 +601,7 @@ export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab
   if (error) {
     return (
       <Screen
+        art="empty"
         header={<BackHeader title="Racha" backTo="/" />}
         footer={<Button onClick={() => navigate('/')}>Voltar ao início</Button>}
       >
@@ -590,10 +610,10 @@ export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab
       </Screen>
     )
   }
-  if (!group) return null
+  if (!group) return <ScreenLoading />
 
   const header = (
-    <div className="flex flex-col gap-2.5">
+    <>
       <div className="flex min-h-11 items-center gap-3">
         <IconButton label="Voltar para o início" onClick={() => navigate('/')}>
           <ChevronLeftIcon />
@@ -604,15 +624,15 @@ export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab
           <SettingsIcon />
         </IconButton>
       </div>
-      <div className="flex flex-col gap-0.5">
+      <div className="beside-art flex flex-col gap-0.5">
         <Heading>{group.name}</Heading>
         <HelpText>
           {dayLabel(group.createdAt)} · {group.members.length} pessoas
         </HelpText>
       </div>
-      <Tabs items={TABS[group.kind]} value={tab} onChange={changeTab} label="Partes do racha" idPrefix={tabsId} />
-    </div>
+    </>
   )
+  const tabs = <Tabs items={TABS[group.kind]} value={tab} onChange={changeTab} label="Partes do racha" idPrefix={tabsId} />
 
   // O rodapé do resumo e da lista de contas (como no protótipo). No Racha rápido: com a comanda
   // aberta, anotar é a ação da noite e fechar a conta fica logo abaixo; sem nada lançado, anotar
@@ -688,7 +708,7 @@ export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab
   }
 
   return (
-    <Screen header={header} footer={footer}>
+    <Screen art={group.kind} header={header} tabs={tabs} footer={footer}>
       {notice && (
         <Toast actionLabel={notice.undo ? 'Desfazer' : 'Ok'} onAction={notice.undo ? undo : () => setNotice(null)}>
           {notice.text}
@@ -716,12 +736,17 @@ export function GroupScreen({ id, tab: initialTab }: { id: string; tab: GroupTab
   )
 }
 
-const EMPTY: Record<GroupKind, { title: string; text: string }> = {
+const EMPTY: Record<GroupKind, { title: string; text: string; art: ReactNode }> = {
   quick: {
+    art: <EmptyBeerArt />,
     title: 'Nenhuma conta ainda.',
     text: 'Ainda no bar? Anote cada pedido quando chegar e feche a conta no fim. Já tem a conta na mão? Lance direto.',
   },
-  ongoing: { title: 'Nenhuma despesa ainda.', text: 'Lança aqui cada gasto do grupo: a pousada, o mercado, a gasolina.' },
+  ongoing: {
+    art: <SuitcaseArt />,
+    title: 'Nenhuma despesa ainda.',
+    text: 'Lança aqui cada gasto do grupo: a pousada, o mercado, a gasolina.',
+  },
 }
 
 // O resumo: o destaque, quem tá devendo e quem já pagou (o acerto, M4)
@@ -732,7 +757,7 @@ function SummaryTab({ group, settlement, tab, count }: { group: Group; settlemen
     return openTab ? (
       <TabCard group={group} tab={tab} />
     ) : (
-      <EmptyState title={EMPTY[group.kind].title}>
+      <EmptyState title={EMPTY[group.kind].title} art={EMPTY[group.kind].art}>
         <HelpText>{EMPTY[group.kind].text}</HelpText>
       </EmptyState>
     )
@@ -774,7 +799,7 @@ function ExpensesTab({
   }
   if (expenses.length === 0) {
     return (
-      <EmptyState title={EMPTY[group.kind].title}>
+      <EmptyState title={EMPTY[group.kind].title} art={EMPTY[group.kind].art}>
         <HelpText>{EMPTY[group.kind].text}</HelpText>
       </EmptyState>
     )

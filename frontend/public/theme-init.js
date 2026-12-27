@@ -16,8 +16,4 @@
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-color-scheme: dark)').matches)
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
-  // A faixa do relógio e da bateria acompanha o fundo do tema desde a abertura (as mesmas
-  // cores de THEME_COLORS em src/theme/theme.ts)
-  var themeColor = document.querySelector('meta[name="theme-color"]')
-  if (themeColor) themeColor.setAttribute('content', dark ? '#1c1714' : '#f5eedf')
 })()

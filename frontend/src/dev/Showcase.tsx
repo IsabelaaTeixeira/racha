@@ -39,6 +39,7 @@ import {
 } from '../components/ui/index.ts'
 import type { ThemePreference } from '../theme/theme.ts'
 import { useTheme } from '../theme/useTheme.ts'
+import { EmptyBeerArt } from '../screens/Art.tsx'
 
 // Vitrine dos componentes, só no desenvolvimento (npm run dev, em /vitrine).
 // Mostra cada componente no claro e no escuro, lado a lado, na largura de um celular.
@@ -274,7 +275,7 @@ function ThemeColumn({ theme, title }: { theme: 'light' | 'dark'; title: string 
             <SmallButton>Cancelar</SmallButton>
           </div>
         </ConfirmBox>
-        <EmptyState title="Nenhuma conta ainda.">
+        <EmptyState title="Nenhuma conta ainda." art={<EmptyBeerArt />}>
           <HelpText>Lança aqui cada gasto do grupo.</HelpText>
         </EmptyState>
         <CodeBlock>00020126580014BR.GOV.BCB.PIX0136exemplo-de-chave-aleatoria520400005303986</CodeBlock>

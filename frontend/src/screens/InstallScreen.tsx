@@ -57,7 +57,7 @@ const GUIDES: Record<InstallPlatform, Guide> = {
 export function InstallScreen() {
   const guide = GUIDES[installPlatform()]
   return (
-    <Screen header={<BackHeader title="Instalar o app" backTo="/perfil" />}>
+    <Screen art="phone" header={<BackHeader title="Instalar o app" backTo="/perfil" />}>
       <Heading>{guide.title}</Heading>
       {guide.steps.length > 0 && (
         <StepList>

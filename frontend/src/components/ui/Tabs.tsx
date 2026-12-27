@@ -3,7 +3,8 @@ import { cx } from './cx.ts'
 
 export type TabItem<T extends string> = { id: T; label: string }
 
-// Abas do racha (Resumo, Contas, Pessoas, Histórico), no padrão de abas da WAI-ARIA:
+// Abas do racha (Resumo, Contas, Pessoas, Histórico), como as de um fichário: a escolhida tem a
+// cor da folha e se junta a ela embaixo (a folha começa logo depois). No padrão da WAI-ARIA:
 // só a aba ativa entra na ordem do Tab; as setas trocam de aba, e Home e End vão
 // para a primeira e a última. Trocar de aba pelo teclado já mostra o conteúdo dela.
 export function Tabs<T extends string>({
@@ -42,7 +43,7 @@ export function Tabs<T extends string>({
   }
 
   return (
-    <div role="tablist" aria-label={label} className={cx('flex border-b-2 border-border-option', className)}>
+    <div role="tablist" aria-label={label} className={cx('relative z-10 -mb-[3px] flex gap-[5px]', className)}>
       {items.map((item, index) => {
         const selected = item.id === value
         return (
@@ -61,8 +62,8 @@ export function Tabs<T extends string>({
             onClick={() => onChange(item.id)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cx(
-              '-mb-0.5 h-11 flex-1 cursor-pointer border-0 border-b-[3px] bg-transparent px-0.5 text-sm',
-              selected ? 'border-blue-stroke font-bold text-ink' : 'border-transparent font-semibold text-ink-2',
+              'h-11 min-w-0 flex-1 cursor-pointer rounded-t-md border-3 border-border px-0 text-[13px] font-bold min-[350px]:text-sm',
+              selected ? 'border-b-background bg-background text-ink' : 'bg-tab text-on-tab',
             )}
           >
             {item.label}

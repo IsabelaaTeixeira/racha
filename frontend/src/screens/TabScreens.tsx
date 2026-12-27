@@ -23,7 +23,7 @@ import { useGroup } from '../groups/useGroup.ts'
 import { formatMoney, moneyInput, parseMoney } from '../money.ts'
 import { navigate } from '../router/router.ts'
 import { groupPath, orderPath } from '../routes.ts'
-import { BackHeader, Screen } from './Screen.tsx'
+import { BackHeader, Screen, ScreenLoading } from './Screen.tsx'
 
 function messageOf(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Algo deu errado. Tente de novo.'
@@ -62,7 +62,7 @@ export function OrderScreen({ id, orderId }: { id: string; orderId: string | nul
 
   const error = groupError ?? loadError
   if (error) return <Unavailable message={error} backTo={groupPath(id)} />
-  if (!group || (orderId && !tab)) return null
+  if (!group || (orderId && !tab)) return <ScreenLoading />
   const position = orderId ? (tab?.orders.findIndex((o) => o.id === orderId) ?? -1) : -1
   const editing = position >= 0 ? tab!.orders[position] : null
   if (orderId && !editing) {
@@ -133,6 +133,7 @@ export function OrderScreen({ id, orderId }: { id: string; orderId: string | nul
   return (
     <form onSubmit={save} noValidate>
       <Screen
+        art="quick"
         header={<BackHeader title={editing ? 'Pedido' : 'Anotar pedido'} backTo={groupPath(id)} />}
         bodyClassName="pt-8"
         footer={
@@ -204,7 +205,7 @@ export function OrderScreen({ id, orderId }: { id: string; orderId: string | nul
 
 function Unavailable({ title = 'Não deu pra abrir', message, backTo }: { title?: string; message: string; backTo: string }) {
   return (
-    <Screen header={<BackHeader title="Racha" backTo={backTo} />} footer={<Button onClick={() => navigate(backTo)}>Voltar</Button>}>
+    <Screen art="empty" header={<BackHeader title="Racha" backTo={backTo} />} footer={<Button onClick={() => navigate(backTo)}>Voltar</Button>}>
       <Heading>{title}</Heading>
       <HelpText>{message}</HelpText>
     </Screen>
