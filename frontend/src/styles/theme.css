@@ -64,6 +64,12 @@
   --c-azulejo: #1e4c96;
   --c-on-azulejo: #f5eedf;
   --c-azulejo-ink: #2b2118; /* a sombra do R */
+  /* O fundo das cenas da página inicial (a primeira usa o fundo de sempre) e o selo vermelho */
+  --c-scene-2: #f2d58c;
+  --c-scene-3: #cfe3cd;
+  --c-scene-4: #f3cdbf;
+  --c-brick: #b8432a;
+  --c-on-brick: #fffdf8;
 }
 
 [data-theme='dark'] {
@@ -116,6 +122,9 @@
   --c-ink-3-on-blue-soft: #b8c3d6;
   --c-ink-2-on-blue: #b8c3d6;
   --c-ink-3-on-blue: #b8c3d6;
+  --c-scene-2: #40331a;
+  --c-scene-3: #24382a;
+  --c-scene-4: #42231b;
 }
 
 /* Superfícies azuis trocam o texto secundário: data-surface="blue-soft" na opção escolhida,
@@ -183,6 +192,10 @@
   --color-azulejo: var(--c-azulejo);
   --color-on-azulejo: var(--c-on-azulejo);
   --color-azulejo-ink: var(--c-azulejo-ink);
+  --color-scene-3: var(--c-scene-3);
+  --color-scene-4: var(--c-scene-4);
+  --color-brick: var(--c-brick);
+  --color-on-brick: var(--c-on-brick);
 
   /* Sombras "carimbo": deslocadas e sem desfoque, sempre na cor do papel */
   --shadow-button: 4px 4px 0 var(--c-shadow);

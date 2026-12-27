@@ -1,0 +1,381 @@
+/*
+ * A página inicial: o que muda com a rolagem, os movimentos e os enfeites posicionados. O resto
+ * (cores, letras, espaços) fica nas classes do Tailwind, nas telas. Tudo usa os papéis do tema.
+ */
+@layer components {
+  /* "clip", e não "hidden": com hidden, o cartão da história não ficaria parado na tela */
+  .landing {
+    overflow-x: clip;
+  }
+
+  .landing-gutter {
+    padding-inline: max(24px, 4vw, calc((100vw - 1900px) / 2));
+  }
+
+  .landing-azulejo {
+    background: var(--c-azulejo) url('/azulejo.svg');
+  }
+
+  .landing-highlight {
+    text-shadow: 0.055em 0.055em 0 var(--c-azulejo-ink);
+  }
+
+  .landing-tile {
+    box-shadow: 8px 8px 0 var(--c-shadow);
+  }
+
+  /* O contorno de foco de sempre some em cima do azul e do mostarda */
+  .landing-azulejo > div:first-child :focus-visible {
+    outline-color: var(--c-on-azulejo);
+  }
+
+  .landing-enter:focus-visible,
+  .landing-pause:focus-visible {
+    outline-color: var(--c-on-mustard);
+    outline-offset: -7px;
+  }
+
+  /* Os desenhos */
+  .landing-art {
+    display: block;
+    width: 90px;
+    height: 90px;
+    overflow: visible;
+    filter: drop-shadow(5px 5px 0 var(--c-azulejo-ink));
+  }
+
+  .landing-collage > .landing-art,
+  .landing-deco > .landing-art {
+    position: absolute;
+    rotate: var(--tilt);
+    animation: landing-float 4s ease-in-out infinite;
+  }
+
+  @keyframes landing-float {
+    50% {
+      transform: translateY(-12px);
+    }
+  }
+
+  /* A colagem do topo */
+  .landing-collage {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    height: 520px;
+    margin-inline: auto;
+  }
+
+  .landing-bill {
+    position: absolute;
+    inset: 150px 60px auto;
+    rotate: 4deg;
+    box-shadow: 12px 12px 0 var(--c-shadow);
+  }
+
+  .landing-collage > .landing-art:nth-of-type(1) {
+    --tilt: -10deg;
+    top: 0;
+    left: -10px;
+    width: 140px;
+    height: 140px;
+  }
+
+  .landing-collage > .landing-art:nth-of-type(2) {
+    --tilt: 12deg;
+    top: 0;
+    right: 0;
+    width: 150px;
+    height: 150px;
+    animation-delay: -1s;
+  }
+
+  .landing-collage > .landing-art:nth-of-type(3) {
+    --tilt: -18deg;
+    bottom: -10px;
+    left: 0;
+    width: 160px;
+    height: 160px;
+    animation-delay: -2s;
+  }
+
+  .landing-collage > .landing-art:nth-of-type(4) {
+    --tilt: 8deg;
+    right: 30px;
+    bottom: 30px;
+    width: 120px;
+    height: 120px;
+    animation-delay: -3s;
+  }
+
+  /* A faixa das ocasiões */
+  .landing-marquee {
+    animation: landing-run 50s linear infinite;
+  }
+
+  @keyframes landing-run {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  /* A história. No celular, o cartão ocupa a parte de cima e o texto passa embaixo */
+  .landing-story {
+    background: var(--c-background);
+    transition: background-color 0.5s;
+  }
+
+  .landing-story[data-scene='2'] {
+    background: var(--c-scene-2);
+  }
+
+  .landing-story[data-scene='3'] {
+    background: var(--c-scene-3);
+  }
+
+  .landing-story[data-scene='4'] {
+    background: var(--c-scene-4);
+  }
+
+  .landing-stage {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    height: 62svh;
+    /* A folga de cima deixa o "Entrar" fora do cartão */
+    padding-top: 44px;
+    border-bottom: 2px dashed var(--c-line-strong);
+    background: inherit;
+  }
+
+  .landing-scene {
+    display: flex;
+    min-height: 70svh;
+    padding: 32px 24px;
+  }
+
+  .landing-card {
+    position: relative;
+    z-index: 1;
+    width: min(370px, 90vw);
+    height: 470px;
+  }
+
+  .landing-layer {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transform: translateY(40px) rotate(3deg);
+    box-shadow: 8px 8px 0 var(--c-shadow);
+    transition:
+      opacity 0.4s,
+      transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+
+  .landing-layer.landing-on {
+    opacity: 1;
+    transform: rotate(-1.2deg);
+  }
+
+  /* As linhas do cartão entram uma depois da outra */
+  .landing-row {
+    opacity: 0;
+    transform: translateX(-24px);
+    transition:
+      opacity 0.35s,
+      transform 0.35s;
+  }
+
+  .landing-on .landing-row {
+    opacity: 1;
+    transform: none;
+  }
+
+  .landing-row:nth-child(2) {
+    transition-delay: 0.14s;
+  }
+
+  .landing-row:nth-child(3) {
+    transition-delay: 0.28s;
+  }
+
+  .landing-row:nth-child(4) {
+    transition-delay: 0.42s;
+  }
+
+  .landing-row:nth-child(5) {
+    transition-delay: 0.56s;
+  }
+
+  .landing-stamp {
+    opacity: 0;
+    transform: rotate(-7deg) scale(2);
+    transition:
+      opacity 0.3s 0.6s,
+      transform 0.3s 0.6s;
+  }
+
+  .landing-on .landing-stamp {
+    opacity: 1;
+    transform: rotate(-7deg);
+  }
+
+  /* Os desenhos ficam em volta do cartão, e não nos cantos da tela */
+  .landing-deco {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    width: min(100%, 590px);
+    height: min(100%, 760px);
+    margin: auto;
+    opacity: 0;
+    transform: scale(0.8);
+    pointer-events: none;
+    transition:
+      opacity 0.5s,
+      transform 0.5s;
+  }
+
+  .landing-deco.landing-on {
+    opacity: 1;
+    transform: none;
+  }
+
+  .landing-deco > .landing-art {
+    width: 70px;
+    height: 70px;
+  }
+
+  .landing-deco > .landing-art:nth-child(1) {
+    --tilt: -12deg;
+    top: 8%;
+    left: 6px;
+  }
+
+  .landing-deco > .landing-art:nth-child(2) {
+    --tilt: 14deg;
+    top: 16%;
+    right: 2px;
+    animation-delay: -1.3s;
+  }
+
+  .landing-deco > .landing-art:nth-child(3) {
+    --tilt: 10deg;
+    bottom: 6%;
+    left: 4%;
+    animation-delay: -2.5s;
+  }
+
+  @media (max-width: 639px) {
+    .landing-collage {
+      zoom: 0.66;
+    }
+
+    .landing-card {
+      zoom: 0.72;
+    }
+  }
+
+  /* Numa tela larga, ou no celular deitado, o cartão fica ao lado do texto */
+  @media (min-width: 1024px), (min-width: 640px) and (orientation: landscape) {
+    .landing-story {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding-inline: max(0px, calc((100vw - 1900px) / 2));
+    }
+
+    .landing-stage {
+      grid-area: 1 / 2 / span 4;
+      height: 100svh;
+      padding-top: 0;
+      border-bottom: 0;
+    }
+
+    .landing-scene {
+      grid-column: 1;
+      align-items: center;
+      justify-content: center;
+      min-height: 100svh;
+      padding-inline: max(24px, 4vw);
+    }
+
+    .landing-deco > .landing-art {
+      width: 120px;
+      height: 120px;
+    }
+  }
+
+  /* Num monitor grande, os cartões crescem junto com as letras */
+  @media (min-width: 1600px) and (min-height: 860px) {
+    .landing-collage {
+      zoom: 1.25;
+    }
+
+    .landing-card,
+    .landing-deco {
+      zoom: 1.2;
+    }
+  }
+
+  @media (min-width: 2200px) and (min-height: 1150px) {
+    .landing-collage {
+      zoom: 1.6;
+    }
+
+    .landing-card,
+    .landing-deco {
+      zoom: 1.6;
+    }
+  }
+
+  /* Celular baixo: o cartão encolhe para caber inteiro, sem encostar no "Entrar" */
+  @media (max-width: 639px) and (max-height: 700px) {
+    .landing-card {
+      zoom: 0.56;
+    }
+
+    .landing-deco > .landing-art {
+      width: 56px;
+      height: 56px;
+    }
+  }
+
+  @media (min-width: 640px) and (max-height: 600px) and (orientation: landscape) {
+    .landing-stage {
+      justify-items: start;
+      padding-left: 48px;
+    }
+
+    .landing-card {
+      zoom: 0.56;
+    }
+
+    .landing-deco {
+      margin-left: 0;
+      width: 330px;
+    }
+
+    .landing-deco > .landing-art {
+      width: 48px;
+      height: 48px;
+    }
+  }
+
+  /* O botão de parar os movimentos, e quem pede menos movimento no aparelho */
+  .landing[data-paused] * {
+    animation-play-state: paused !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .landing * {
+      animation: none !important;
+      transition: none !important;
+    }
+
+    .landing-pause {
+      display: none;
+    }
+  }
+}

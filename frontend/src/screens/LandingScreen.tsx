@@ -1,59 +1,182 @@
+import { useState, type ReactNode } from 'react'
+import { cx } from '../components/ui/cx.ts'
 import { RachaMark } from '../components/ui/index.ts'
 import { useGoogleSignIn } from '../session/signIn.ts'
-import { SignInButtons, SiteFooter, TermsNotice } from './SiteParts.tsx'
+import { BeerArt, BoatArt, CartArt, CoinArt, FriesArt, HouseArt, PizzaArt, SuitcaseArt } from './LandingArt.tsx'
+import { LandingStory } from './LandingStory.tsx'
+import { SignInButtons, SiteFooter, TermsNotice, TextLink } from './SiteParts.tsx'
 
-const STEPS = [
-  { title: 'Lança', text: 'Cada um anota o que pagou: o bar, a viagem, as contas da casa.' },
-  { title: 'Calcula', text: 'O Racha mostra quem deve quanto a quem, com as dívidas já simplificadas.' },
-  { title: 'Acerta', text: 'O Pix sai pronto, com QR code. Quem não tem conta acompanha por um link.' },
+const OCCASIONS = ['Bar', 'Viagem', 'República', 'Mercado', 'Churrasco', 'Passeio de barco', 'Aniversário', 'Uber da volta']
+
+const USES: Array<{ title: string; text: string; art: ReactNode; className: string }> = [
+  {
+    title: 'Mesa de bar',
+    text: 'Anota os pedidos na comanda durante a noite e fecha a conta no fim.',
+    art: <BeerArt />,
+    className: 'bg-mustard text-on-mustard',
+  },
+  { title: 'Viagem', text: 'Várias despesas em vários dias, um acerto só no fim.', art: <SuitcaseArt />, className: 'bg-scene-4' },
+  { title: 'República', text: 'Aluguel, luz, internet. O saldo vai se acumulando.', art: <HouseArt />, className: 'bg-scene-3' },
+  { title: 'Compras', text: 'A feira do mês dividida por igual ou por partes.', art: <CartArt />, className: 'bg-blue-soft' },
+  { title: 'Passeio', text: 'O barco, o gelo e a carne, tudo no mesmo racha.', art: <BoatArt />, className: 'bg-surface' },
 ]
 
-// A página inicial pública: quem abre o site no navegador sem ter entrado (decisões de
-// 23/12/2026). É a opção "faixa azulejo": no celular, a faixa azul fica no topo; no computador,
-// ela ocupa a metade da esquerda. Os botões de entrar já ficam aqui, sem uma tela a mais.
-//
-// No computador (27/12/2026), as metades são iguais e cada uma tem o conteúdo no centro; o R, o
-// nome e a frase ficam centralizados entre si. As medidas são em "em", a partir de uma letra que
-// cresce com a largura e a altura da janela: num monitor grande, nada fica pequeno nem encostado
-// num canto. A margem negativa do R compensa a folga que o desenho tem em volta.
+const SPLITS = ['Por igual', 'Por itens', 'Misto', 'Valor exato', 'Porcentagem', 'Por partes']
+
+const STORY_ID = 'como-funciona'
+const LINK_BUTTON =
+  'flex h-14 items-center justify-center rounded-sm border-2 border-border px-6 text-[17px] font-bold no-underline shadow-button-primary'
+const TITLE = 'm-0 font-display leading-[1.08] font-extrabold text-balance'
+
+function showStory() {
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  document.getElementById(STORY_ID)?.scrollIntoView?.({ behavior: calm ? 'auto' : 'smooth' })
+}
+
+// A página inicial pública: quem abre o site no navegador sem ter entrado. Conta o que o Racha faz
+// com uma história que acompanha a rolagem (escolha de 27/12/2026, no lugar da "faixa azulejo"
+// de 23/12/2026). Quem já conhece não precisa rolar: o "Entrar" fica sempre à vista.
 export function LandingScreen() {
   const google = useGoogleSignIn()
+  const [paused, setPaused] = useState(false)
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-ink lg:grid lg:grid-cols-2">
-      <header className="border-b-2 border-border bg-azulejo px-6 py-7 text-on-azulejo lg:flex lg:items-center lg:justify-center lg:border-r-2 lg:border-b-0">
-        <div className="mx-auto flex w-full max-w-[480px] flex-col gap-1.5 lg:mx-0 lg:w-auto lg:max-w-none lg:items-center lg:gap-[0.1em] lg:text-[clamp(80px,min(9.5vw,18.3vh),240px)]">
-          <RachaMark className="-ml-1.5 size-20 lg:-mt-[0.2em] lg:ml-0 lg:size-[1.2em]" />
-          <h1 className="m-0 font-display text-[56px] leading-none font-extrabold lg:text-[1em]">Racha</h1>
-          <p className="m-0 font-display text-[22px] font-semibold lg:text-[0.26em]">A conta, sem treta.</p>
-        </div>
-      </header>
-      <div className="mx-auto flex w-full max-w-[528px] flex-1 flex-col px-6 lg:grid lg:max-w-none lg:grid-rows-[1fr_auto_1fr] lg:justify-items-center lg:px-12">
-        <main className="flex flex-1 flex-col gap-6 py-6 lg:row-start-2 lg:w-full lg:max-w-[31em] lg:gap-[2.2em] lg:text-[clamp(15px,min(1.08vw,2.08vh),28px)]">
-          <ol className="m-0 flex list-none flex-col gap-4 p-0 lg:gap-[1.5em]">
-            {STEPS.map((step, index) => (
-              <li key={step.title} className="flex items-start gap-3.5 lg:gap-[1.1em]">
-                <span
-                  aria-hidden="true"
-                  className="flex size-9 shrink-0 items-center justify-center rounded-sm border-2 border-border bg-mustard font-display text-lg font-extrabold text-on-mustard shadow-icon lg:size-[2em] lg:text-[1.35em]"
-                >
-                  {index + 1}
-                </span>
-                <div>
-                  <h2 className="m-0 font-display text-lg font-semibold lg:text-[1.4em] lg:leading-[1.2]">{step.title}</h2>
-                  <p className="m-0 mt-1 text-[15px] leading-[1.45] text-ink-2 lg:text-[1em]">{step.text}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-          {/* No celular, os botões descem para perto do polegar */}
-          <div className="flex-1 lg:hidden" />
-          <div className="flex flex-col gap-3 lg:gap-[0.9em] lg:[&>button]:h-[max(52px,3.2em)] lg:[&>button]:text-[max(17px,1em)]">
-            <SignInButtons google={google} />
-            <TermsNotice action="entrar" className="mt-1 text-center lg:text-left lg:text-[max(13px,0.75em)]" />
+    <div data-paused={paused || undefined} className="landing bg-background text-ink">
+      <TextLink
+        to="/entrar"
+        plain
+        className="landing-enter fixed top-3.5 right-4 z-10 flex h-11 items-center rounded-sm border-2 border-border bg-mustard px-5 text-[15px] font-bold text-on-mustard shadow-button-primary"
+      >
+        Entrar
+      </TextLink>
+      <main>
+        <section className="landing-azulejo landing-gutter grid min-h-[92svh] items-center gap-8 overflow-hidden py-16 text-on-azulejo lg:grid-cols-[1.1fr_1fr]">
+          <div>
+            <p className="m-0 flex items-center gap-2 font-display text-[34px] leading-none font-extrabold">
+              <RachaMark className="-ml-3 size-20" />
+              Racha
+            </p>
+            <h1 className={cx(TITLE, 'mt-4 text-[clamp(46px,6vw,130px)]')}>
+              Divida a conta <span className="landing-highlight inline-block text-mustard">sem treta.</span>
+            </h1>
+            <p className="m-0 mt-4 max-w-[30ch] text-[clamp(21px,1.5vw,32px)] leading-normal">
+              Anota quem pediu o quê, o Racha faz a conta e o Pix sai pronto.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3.5">
+              <TextLink to="/entrar" plain className={cx(LINK_BUTTON, 'bg-mustard text-on-mustard')}>
+                Começar de graça
+              </TextLink>
+              <button type="button" onClick={showStory} className={cx(LINK_BUTTON, 'cursor-pointer bg-surface text-ink')}>
+                Ver como funciona
+              </button>
+            </div>
           </div>
-        </main>
-        <SiteFooter className="lg:row-start-3 lg:mb-4 lg:self-end lg:border-t-0" />
+          <HeroCollage />
+        </section>
+
+        <Occasions paused={paused} onToggle={() => setPaused((value) => !value)} />
+        <LandingStory id={STORY_ID} />
+
+        <section className="landing-gutter border-t-3 border-border py-20">
+          <h2 className={cx(TITLE, 'mb-9 text-[clamp(36px,5vw,70px)]')}>Racha pra tudo.</h2>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {USES.map((use) => (
+              <article key={use.title} className={cx('landing-tile border-3 border-border p-6', use.className)}>
+                {use.art}
+                <h3 className="m-0 mt-3 font-display text-[27px] leading-tight font-extrabold">{use.title}</h3>
+                <p className="m-0 mt-1 text-[17px] leading-normal text-pretty">{use.text}</p>
+              </article>
+            ))}
+            <article className="landing-tile border-3 border-border bg-azulejo p-6 text-on-azulejo">
+              <h3 className="m-0 font-display text-[27px] leading-tight font-extrabold">6 jeitos de dividir</h3>
+              <ul className="m-0 mt-4 flex list-none flex-wrap gap-2.5 p-0">
+                {SPLITS.map((split) => (
+                  <li key={split} className="border-2 border-border bg-surface px-3.5 py-2 font-bold text-ink shadow-icon">
+                    {split}
+                  </li>
+                ))}
+              </ul>
+            </article>
+          </div>
+        </section>
+
+        <section className="landing-azulejo landing-gutter flex flex-col items-center gap-6 border-t-3 border-border py-20 text-on-azulejo">
+          <div aria-hidden="true" className="flex gap-7">
+            <BeerArt className="size-24" />
+            <PizzaArt className="size-24" />
+            <FriesArt className="size-24" />
+          </div>
+          <h2 className={cx(TITLE, 'text-center text-[clamp(38px,5vw,64px)]')}>Bora rachar?</h2>
+          <div className="landing-tile flex w-full max-w-[420px] flex-col gap-3.5 rounded-md border-3 border-border bg-surface p-6 text-ink">
+            <SignInButtons google={google} />
+            <TermsNotice action="entrar" className="mt-1 text-center" />
+          </div>
+        </section>
+      </main>
+      <SiteFooter className="py-2 lg:[&>nav]:justify-center" />
+    </div>
+  )
+}
+
+// A colagem ao lado do título: a mesma conta da história, já dividida
+function HeroCollage() {
+  const line = 'm-0 mt-3.5 flex items-center gap-2.5 text-[17px]'
+  const initial =
+    'flex size-8 items-center justify-center rounded-full border-2 border-border bg-mustard font-display text-[15px] font-extrabold text-on-mustard'
+  const seal = 'absolute m-0 border-3 border-border font-display font-extrabold shadow-button'
+  return (
+    <div aria-hidden="true" className="landing-collage text-ink">
+      <div className="landing-bill border-3 border-border bg-surface p-6">
+        <p className="m-0 flex justify-between border-b-2 border-dashed border-line pb-2.5 font-display text-2xl font-extrabold">
+          <span>Bar de sexta</span>
+          <span>R$ 187,00</span>
+        </p>
+        <p className={line}>
+          <span className={initial}>A</span>Ana pagou <b className="ml-auto">187,00</b>
+        </p>
+        <p className={line}>
+          <span className={initial}>B</span>Bia deve <b className="ml-auto">66,00</b>
+        </p>
+        <p className={line}>
+          <span className={initial}>C</span>Caio deve <b className="ml-auto">52,80</b>
+        </p>
       </div>
+      <BeerArt />
+      <FriesArt />
+      <PizzaArt />
+      <CoinArt />
+      <p className={cx(seal, 'top-7 left-[34%] rotate-5 bg-paid-bg px-4 py-2 text-lg text-paid-text')}>Sem anúncio</p>
+      <p className={cx(seal, 'bottom-5 left-[40%] -rotate-8 bg-brick px-4 py-2.5 text-2xl text-on-brick')}>É de graça!</p>
+    </div>
+  )
+}
+
+// A faixa que passa com as ocasiões. O botão para os movimentos da página (WCAG 2.2.2): quem pede
+// menos movimento no aparelho já vê tudo parado, sem precisar dele.
+function Occasions({ paused, onToggle }: { paused: boolean; onToggle: () => void }) {
+  return (
+    <div className="relative border-y-3 border-border bg-mustard text-on-mustard">
+      <div aria-hidden="true" className="overflow-hidden whitespace-nowrap">
+        {/* As mesmas palavras quatro vezes: a faixa anda metade e recomeça sem emenda à vista */}
+        <div className="landing-marquee inline-flex py-3.5 font-display text-[30px] leading-tight font-extrabold">
+          {[0, 1, 2, 3].flatMap((copy) =>
+            OCCASIONS.map((occasion) => (
+              <span key={`${copy}-${occasion}`} className="pr-7">
+                {occasion} <span className="pl-5">✦</span>
+              </span>
+            )),
+          )}
+        </div>
+      </div>
+      <button
+        type="button"
+        aria-label={paused ? 'Voltar os movimentos' : 'Parar os movimentos'}
+        onClick={onToggle}
+        className="landing-pause absolute inset-y-0 right-0 flex w-12 cursor-pointer items-center justify-center border-0 border-l-3 border-border bg-mustard p-0 text-on-mustard"
+      >
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+          <path d={paused ? 'M7 4l13 8-13 8z' : 'M6 4h4v16H6zM14 4h4v16h-4z'} />
+        </svg>
+      </button>
     </div>
   )
 }

@@ -15,6 +15,7 @@ function start(path: string) {
 }
 
 const HOME = 'E aí, quem vai rachar hoje?'
+const LANDING = 'Divida a conta sem treta.'
 
 const ANONYMOUS = { 'GET /api/me': { status: 401 }, 'GET /api/auth/providers': { status: 200, body: { google: false } } }
 
@@ -794,9 +795,15 @@ describe('página inicial, privacidade e termos', () => {
   it('quem abre o site no navegador sem ter entrado vê a página inicial, com os botões de entrar', async () => {
     mockApi({ ...ANONYMOUS })
     start('/')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Racha' })).toBeInTheDocument()
-    expect(screen.getByText('A conta, sem treta.')).toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Lança', 'Calcula', 'Acerta'])
+    expect(await screen.findByRole('heading', { level: 1, name: LANDING })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Sexta, bar, três pessoas.',
+      'Cada um paga o seu.',
+      'O Pix já sai com o valor.',
+      'Seus amigos não precisam de conta.',
+      'Racha pra tudo.',
+      'Bora rachar?',
+    ])
     expect(screen.getByRole('button', { name: 'Receber link no e-mail' })).toBeInTheDocument()
     expect(screen.getByText(/você confirma que tem 18 anos ou mais/)).toHaveTextContent(
       'Primeira vez? Entrar já cria a sua conta. Ao entrar, você confirma que tem 18 anos ou mais, concorda com os termos de uso e leu a política de privacidade.',
@@ -806,6 +813,42 @@ describe('página inicial, privacidade e termos', () => {
     const footer = screen.getByRole('navigation', { name: 'Rodapé' })
     expect(within(footer).getByRole('link', { name: 'contato@racha.dev' })).toHaveAttribute('href', 'mailto:contato@racha.dev')
     expect(window.location.pathname).toBe('/')
+  })
+
+  it.each(['Entrar', 'Começar de graça'])('na página inicial, "%s" leva à tela de entrar, sem rolar até o fim', async (name) => {
+    const user = userEvent.setup()
+    mockApi({ ...ANONYMOUS })
+    start('/')
+    await user.click(await screen.findByRole('link', { name }))
+    expect(window.location.pathname).toBe('/entrar')
+    expect(screen.queryByRole('heading', { name: LANDING })).not.toBeInTheDocument()
+  })
+
+  it('o cartão da página inicial acompanha a cena que está na tela', async () => {
+    mockApi({ ...ANONYMOUS })
+    // Cada cena tem a altura da janela e começa uma janela abaixo do topo
+    let scrolled = 0
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const index = [...document.querySelectorAll('[data-scene-text]')].indexOf(this)
+      return { top: (index + 1) * window.innerHeight - scrolled } as DOMRect
+    })
+    const { container } = start('/')
+    await screen.findByRole('heading', { name: LANDING })
+    const story = container.querySelector('[data-scene]')
+    expect(story).toHaveAttribute('data-scene', '1')
+    scrolled = 2.1 * window.innerHeight
+    act(() => void window.dispatchEvent(new Event('scroll')))
+    expect(story).toHaveAttribute('data-scene', '2')
+  })
+
+  it('dá para parar os movimentos da página inicial e voltar', async () => {
+    const user = userEvent.setup()
+    mockApi({ ...ANONYMOUS })
+    const { container } = start('/')
+    await user.click(await screen.findByRole('button', { name: 'Parar os movimentos' }))
+    expect(container.querySelector('[data-paused]')).not.toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Voltar os movimentos' }))
+    expect(container.querySelector('[data-paused]')).toBeNull()
   })
 
   it('com o Google configurado, a página inicial oferece os dois jeitos de entrar', async () => {
@@ -822,7 +865,7 @@ describe('página inicial, privacidade e termos', () => {
     await user.click(await screen.findByRole('button', { name: 'Receber link no e-mail' }))
     expect(await screen.findByRole('textbox', { name: 'Qual é o seu e-mail?' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Voltar' }))
-    expect(await screen.findByText('A conta, sem treta.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: LANDING })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/')
   })
 
@@ -832,7 +875,7 @@ describe('página inicial, privacidade e termos', () => {
     start('/')
     expect(await screen.findByRole('button', { name: 'Receber link no e-mail' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/entrar')
-    expect(screen.queryByRole('heading', { name: 'Lança' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: LANDING })).not.toBeInTheDocument()
   })
 
   it('a tela de entrar também mostra a frase, com os links', async () => {
