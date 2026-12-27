@@ -1,7 +1,5 @@
 # Visão do produto
 
-> Rascunho em construção. As seções marcadas como *a definir* dependem das próximas rodadas de decisões.
-
 ## O problema
 
 Toda vez que um grupo sai junto, aparece a mesma pergunta: quem paga o quê? Cada um paga o que consumiu, ou junta tudo e divide por igual? Qualquer que seja a escolha, alguém precisa fazer a conta, ou lembrar o que cada pessoa consumiu, ou somar tudo e dividir. Às vezes parte do grupo paga o que consumiu e outra parte divide por igual. São muitas combinações, e o processo cansa.
@@ -35,15 +33,30 @@ Os dois usam a mesma base: um grupo com despesas. A conta na hora é um grupo r�
 
 Na hora de escolher como dividir, o Racha mostra a diferença para cada pessoa (por exemplo, "dividindo por igual, Ana paga R$ 14 a mais do que consumiu") e deixa o grupo decidir.
 
+## Princípios
+
+Quando duas ideias brigam, estes princípios decidem:
+
+1. **A conta sempre fecha.** Nenhum centavo some, e o app mostra de onde veio cada valor.
+2. **Uma pergunta por tela.** Cada tela pede uma coisa só e tem um botão principal.
+3. **O erro aparece onde nasce.** O aviso fica ao lado do campo, na hora, com o motivo.
+4. **O nome diz o que acontece.** Uma opção faz exatamente o que o nome promete.
+5. **Ninguém é obrigado a criar conta para saber quanto deve.**
+6. **O dinheiro não passa pelo Racha.** Quem recebe é quem diz que recebeu.
+7. **Guardar só o necessário.** Sem anúncios, sem venda de dados e sem rastreadores de outras empresas.
+8. **Leve, sem treta.** O texto é de conversa, serve para qualquer pessoa e nunca constrange quem deve.
+
 ## O que entra na primeira versão
 
 ### Acesso
 
 - Um site pensado primeiro para o celular, que se abre direto no navegador e já está pronto para usar, sem instalar nada.
 - O site pode ser instalado na tela inicial do celular, como um app (PWA). A publicação gratuita na Google Play, com o mesmo código, é uma etapa opcional no fim do projeto.
-- Entrar com a conta do Google ou com um link enviado por e-mail, sem senha. Na primeira vez, entrar já cria a conta.
+- Entrar com a conta do Google ou com um link ou código enviado por e-mail, sem senha. Na primeira vez, entrar já cria a conta.
+- Criar conta é só para quem tem 18 anos ou mais. Quem tem menos participa pelo nome, sem conta.
 - Quem não quer criar conta continua no racha pelo nome e vê quanto deve pelo link de consulta.
-- Modo claro e modo escuro. O app segue o celular, e no perfil dá para fixar sempre claro ou sempre escuro.
+- O app abre sempre no modo claro, que é a cara do Racha. No perfil, dá para escolher o escuro ou seguir o celular, e a escolha vale para aquele aparelho.
+- No perfil, cada pessoa baixa os próprios dados ou exclui a conta quando quiser.
 - Valores em reais.
 
 ### Como o Racha funciona
@@ -88,11 +101,11 @@ O Racha nunca movimenta dinheiro. Ele calcula quanto cada pessoa deve e para que
 - No Racha rápido, o atalho "cada um pagou a sua parte" serve para quando cada pessoa pagou a sua parte direto no caixa.
 - A simplificação das dívidas reduz o número de transferências. É uma configuração do grupo, que vem ligada, e o app explica por que alguém paga a uma pessoa que não pagou nada por ela.
 - Uma dívida tem dois estados: devendo ou paga. Só quem recebe marca uma dívida como paga. Se quem recebe não tem conta, um admin marca.
-- Pagamentos parciais valem. A forma de pagamento pode ser registrada, mas é opcional.
+- Pagamentos parciais valem. O app não pergunta como a pessoa pagou.
 - **Pix:**
   - O QR code já vem com o valor preenchido.
   - Quem tem conta cadastra a própria chave Pix, que fica no perfil.
-  - Quem criou o grupo pode informar a chave de um participante que não tem conta. Para isso, precisa confirmar que a pessoa autorizou. A chave aparece como informada por quem a digitou e é apagada quando deixa de ser necessária.
+  - Um admin pode informar a chave de um participante que não tem conta. Para isso, precisa confirmar que a pessoa autorizou. A chave aparece como informada por quem a digitou e é apagada quando deixa de ser necessária.
 - **Link de consulta:**
   - Quem não tem conta vê quanto deve por um link que só permite leitura e pode ser desligado a qualquer momento.
   - Com a comanda aberta, o link mostra os pedidos anotados até ali, com quem pediu e o valor. Quanto cada um deve aparece quando a conta fecha.
