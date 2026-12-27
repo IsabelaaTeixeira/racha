@@ -69,6 +69,10 @@ No GitHub, crie a **variável** (não secret) `DEPLOY_ENABLED` com o valor `true
 
 O deploy só termina bem quando o site responde em `https://SEU_DOMINIO/api/health`. Se ele não responder em 2 minutos, o job falha e o GitHub avisa por e-mail.
 
+### Aviso de site fora do ar
+
+No [UptimeRobot](https://uptimerobot.com) (grátis), crie um monitor do tipo **Keyword** para `https://SEU_DOMINIO/api/health`, com a palavra `"status":"ok"` e o aviso quando ela **não** existir, a cada 5 minutos. O monitor comum (HTTP) pede só o cabeçalho (`HEAD`), que este endereço recusa, e acusaria queda à toa.
+
 ## 6. E-mail (Resend)
 
 O link de login e os avisos (como "Sua chave Pix mudou") saem pelo [Resend](https://resend.com), no plano grátis: 3.000 e-mails por mês, no máximo 100 por dia. Sem a chave, a API não sobe em produção.
