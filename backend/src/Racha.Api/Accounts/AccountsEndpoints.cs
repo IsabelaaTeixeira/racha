@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Racha.Api.Data;
 using Racha.Api.Email;
+using Racha.Api.Groups;
 using Racha.Api.Security;
 
 namespace Racha.Api.Accounts;
@@ -21,6 +22,8 @@ public static class AccountsEndpoints
 
     private const string TooManyLinks =
         "Você já pediu vários links. Espere uns minutos e tente de novo.";
+
+    private const string TooManyLinksToday = "Já saíram muitos links desta rede hoje. Tente de novo amanhã";
 
     private const string InvalidLink =
         "Esse link não vale mais: ele expira em 15 minutos e só funciona uma vez. Peça um novo.";
@@ -58,12 +61,16 @@ public static class AccountsEndpoints
     }
 
     private static async Task<Results<NoContent, JsonHttpResult<ErrorResponse>>> RequestLinkAsync(
-        LinkRequest request, LoginLinkService links, IOptions<GoogleOptions> google, CancellationToken cancellationToken)
+        LinkRequest request, HttpContext context, LoginLinkService links, LoginEmailQuota quota, IOptions<GoogleOptions> google, CancellationToken cancellationToken)
     {
         var email = LoginLinkService.NormalizeEmail(request.Email);
         if (email is null)
         {
             return Error(StatusCodes.Status400BadRequest, InvalidEmail);
+        }
+        if (!quota.TryUse(context))
+        {
+            return Error(StatusCodes.Status429TooManyRequests, OrGoogle(TooManyLinksToday, google.Value.IsConfigured));
         }
         try
         {
@@ -94,8 +101,10 @@ public static class AccountsEndpoints
             EmailFailure.MonthlyLimit => "Não deu para mandar o link agora. Tente de novo mais tarde",
             _ => "Não deu para mandar o link agora. Tente de novo daqui a pouco",
         };
-        return google ? $"{message} ou entre com o Google." : $"{message}.";
+        return OrGoogle(message, google);
     }
+
+    private static string OrGoogle(string message, bool google) => google ? $"{message} ou entre com o Google." : $"{message}.";
 
     private static async Task<Results<Ok<LoginResponse>, JsonHttpResult<ErrorResponse>>> VerifyLinkAsync(
         VerifyRequest request,
@@ -254,15 +263,7 @@ public static class AccountsEndpoints
     }
 
     /// <summary>O nome sem espaços nas pontas, de 1 a 60 caracteres e sem caracteres de controle.</summary>
-    internal static string? NormalizeName(string? name)
-    {
-        var trimmed = name?.Trim();
-        if (string.IsNullOrEmpty(trimmed) || trimmed.Length > User.NameMaxLength || trimmed.Any(char.IsControl))
-        {
-            return null;
-        }
-        return trimmed;
-    }
+    internal static string? NormalizeName(string? name) => MemberNames.Normalize(name, User.NameMaxLength);
 
     private static JsonHttpResult<ErrorResponse> Error(int status, string message) =>
         TypedResults.Json(new ErrorResponse(message), statusCode: status);

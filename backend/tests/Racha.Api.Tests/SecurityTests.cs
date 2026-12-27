@@ -82,6 +82,71 @@ public sealed class SecurityTests(TestDatabase database) : IClassFixture<TestDat
     }
 
     [Fact]
+    public async Task Um_IP_so_nao_gasta_os_e_mails_do_dia()
+    {
+        await using var app = new RachaApp(database, settings: new Dictionary<string, string?> { ["Accounts:LinkRequestsPerIpPerDay"] = "2" }, google: true);
+        using var client = app.CreateApiClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        // Um e-mail recusado não gasta nada: nenhum e-mail sai
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(Routes.Link, new { email = "sem-arroba" }, cancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync(Routes.Link, new { email = "dia1@exemplo.com" }, cancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync(Routes.Link, new { email = "dia2@exemplo.com" }, cancellationToken)).StatusCode);
+        var third = await client.PostAsJsonAsync(Routes.Link, new { email = "dia3@exemplo.com" }, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, third.StatusCode);
+        var error = await third.Content.ReadFromJsonAsync<ErrorResponse>(cancellationToken);
+        Assert.Equal("Já saíram muitos links desta rede hoje. Tente de novo amanhã ou entre com o Google.", error!.Error);
+        Assert.Equal(2, app.Emails.Sent.Count);
+    }
+
+    [Fact]
+    public async Task Um_pedido_gigante_e_recusado_antes_de_ser_lido()
+    {
+        await using var app = new RachaApp(database);
+        // O limite é do servidor de verdade (Kestrel); o servidor de teste não tem
+        app.UseKestrel(0);
+        app.StartServer();
+        using var client = new HttpClient(new CookieJar(app.Time) { InnerHandler = new HttpClientHandler { UseCookies = false } })
+        {
+            BaseAddress = app.ClientOptions.BaseAddress,
+        };
+        client.DefaultRequestHeaders.Add(CsrfProtection.HeaderName, "1");
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var normal = await client.PostAsJsonAsync(Routes.Link, new { email = "tamanho@exemplo.com" }, cancellationToken);
+        var giant = await client.PostAsJsonAsync(Routes.Link, new { email = new string('a', 200_000) }, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, normal.StatusCode);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, giant.StatusCode);
+
+        // As contas podem ter muitos itens, então aceitam mais (1 MB), mas também têm limite
+        await app.LoginAsync(client, "tamanho-conta@exemplo.com");
+        var expenses = new Uri($"/api/groups/{Guid.NewGuid()}/expenses", UriKind.Relative);
+        var big = await client.PostAsJsonAsync(expenses, new { description = new string('a', 200_000) }, cancellationToken);
+        var tooBig = await client.PostAsJsonAsync(expenses, new { description = new string('a', 1_100_000) }, cancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, big.StatusCode); // foi lido: o racha é que não existe
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, tooBig.StatusCode);
+    }
+
+    [Fact]
+    public async Task As_respostas_da_api_nao_ficam_guardadas_no_navegador()
+    {
+        await using var app = new RachaApp(database);
+        using var client = app.CreateApiClient();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var anonymous = await client.GetAsync(Routes.Me, cancellationToken);
+        await app.LoginAsync(client, "sem-cache@exemplo.com");
+        var me = await client.GetAsync(Routes.Me, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.True(anonymous.Headers.CacheControl?.NoStore);
+        Assert.Equal(HttpStatusCode.OK, me.StatusCode);
+        Assert.True(me.Headers.CacheControl?.NoStore);
+    }
+
+    [Fact]
     public async Task Em_producao_o_cookie_e_Host_Secure_HttpOnly_e_Lax()
     {
         await using var app = new RachaApp(database, environment: "Production");

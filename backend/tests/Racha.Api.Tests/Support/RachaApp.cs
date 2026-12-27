@@ -53,6 +53,7 @@ public sealed class RachaApp(
                 ["Accounts:PublicUrl"] = "https://racha.teste",
                 // Os testes fazem muitos pedidos do mesmo "IP"; o limite por IP tem teste próprio
                 ["Accounts:LinkRequestsPerIp"] = "1000",
+                ["Accounts:LinkRequestsPerIpPerDay"] = "1000",
                 ["Accounts:VerifyRequestsPerIp"] = "1000",
                 ["Accounts:InviteRequestsPerIp"] = "1000",
                 ["Groups:InviteKey"] = TestKeys.Invite,

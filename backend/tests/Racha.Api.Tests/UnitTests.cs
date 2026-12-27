@@ -29,6 +29,22 @@ public sealed class UnitTests
     [InlineData("lia@exemplo", null)]
     [InlineData("lia @exemplo.com", null)]
     [InlineData("lia@@exemplo.com", null)]
+    [InlineData("o'brien_99@mail.exemplo.com.br", "o'brien_99@mail.exemplo.com.br")]
+    [InlineData("lia@xn--exmplo-dva.com", "lia@xn--exmplo-dva.com")]
+    // Formatos que um servidor de e-mail poderia ler como outro endereço (ou mais de um)
+    [InlineData("a1<lia@exemplo.com>", null)]
+    [InlineData("\"x\"<lia@exemplo.com>", null)]
+    [InlineData("lia@exemplo.com,ana@exemplo.com", null)]
+    [InlineData("lia@exemplo.com,x", null)]
+    [InlineData("lia@exemplo.com;x", null)]
+    [InlineData("lia(1)@exemplo.com", null)]
+    [InlineData("lia\u200B@exemplo.com", null)]
+    [InlineData(".lia@exemplo.com", null)]
+    [InlineData("lia..silva@exemplo.com", null)]
+    [InlineData("lia@exemplo..com", null)]
+    [InlineData("lia@-exemplo.com", null)]
+    [InlineData("lia@[127.0.0.1]", null)]
+    [InlineData("lia@127.0.0.1", null)]
     public void O_e_mail_e_normalizado_ou_recusado(string email, string? expected) =>
         Assert.Equal(expected, LoginLinkService.NormalizeEmail(email));
 
@@ -38,6 +54,8 @@ public sealed class UnitTests
     [InlineData("", null)]
     [InlineData("Lia\n", "Lia")]
     [InlineData("L\u0000ia", null)]
+    [InlineData("Li\u200Ba", "Lia")]
+    [InlineData("\u200B\u2060", null)]
     public void O_nome_e_normalizado_ou_recusado(string name, string? expected) =>
         Assert.Equal(expected, AccountsEndpoints.NormalizeName(name));
 

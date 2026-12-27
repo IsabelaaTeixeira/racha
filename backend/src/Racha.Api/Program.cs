@@ -29,8 +29,14 @@ if (!environments.Contains(builder.Environment.EnvironmentName, StringComparer.O
         $"Ambiente desconhecido: '{builder.Environment.EnvironmentName}'. Use Development ou Production.");
 }
 
-// A API não se identifica nas respostas: o cabeçalho Server diria qual servidor ela usa.
-builder.WebHost.ConfigureKestrel(kestrel => kestrel.AddServerHeader = false);
+builder.WebHost.ConfigureKestrel(kestrel =>
+{
+    // A API não se identifica nas respostas: o cabeçalho Server diria qual servidor ela usa.
+    kestrel.AddServerHeader = false;
+    // O padrão aceita 30 MB por pedido, e o servidor é pequeno. Os pedidos do site têm poucos KB;
+    // só as contas e a comanda, com muitos itens, passam disso (ver MaxRequestBytes).
+    kestrel.Limits.MaxRequestBodySize = 100_000;
+});
 
 // A conexão com o banco é obrigatória e conferida na inicialização: sem ela a API não sobe,
 // em vez de subir e falhar na primeira requisição.
@@ -97,6 +103,13 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 }
 
 app.UseForwardedHeaders();
+// Nenhuma resposta da API fica guardada no navegador ou num servidor no caminho: elas têm nomes,
+// valores e chaves Pix.
+app.Use((context, next) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    return next(context);
+});
 app.UseCsrfProtection();
 app.UseRateLimiter();
 app.UseAuthentication();
