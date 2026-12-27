@@ -9,5 +9,5 @@ export const CONTROLLER: Controller = { name: 'Isabela T.', url: null }
 export const CONTACT_EMAIL = 'contato@racha.dev'
 
 // A data da última mudança de cada página, no formato AAAA-MM-DD. Mudou o texto, muda a data.
-export const PRIVACY_UPDATED_AT = '2026-12-23'
+export const PRIVACY_UPDATED_AT = '2026-12-26'
 export const TERMS_UPDATED_AT = '2026-12-23'

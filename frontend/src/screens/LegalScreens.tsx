@@ -269,7 +269,10 @@ const PRIVACY_SUMMARY: Array<[string, string]> = [
     'Seu e-mail, o nome que você escolhe, os rachas e as contas que você lança e a chave Pix, se cadastrar uma.',
   ],
   ['Para quê', 'Só para o app funcionar. Sem anúncios, e nenhum dado é vendido.'],
-  ['Com quem', 'Com as pessoas dos seus rachas e com os serviços que mantêm o app no ar, alguns fora do Brasil.'],
+  [
+    'Com quem',
+    'Com as pessoas dos seus rachas, com quem tiver o link de consulta deles e com os serviços que mantêm o app no ar, alguns fora do Brasil.',
+  ],
   [
     'Por quanto tempo',
     'Enquanto você tiver conta. Ao excluir, a conta sai na hora; o seu nome fica nos rachas para as contas fecharem, e as cópias de segurança somem em até 30 dias.',
@@ -352,8 +355,10 @@ const PRIVACY_SECTIONS: Section[] = [
           hora de te pagar.
         </P>
         <P>
-          Com quem tem o link de consulta de um racha: o link mostra os nomes, as contas e os saldos daquele racha sem
-          precisar de conta. Só passe o link para quem está no racha.
+          Com quem tem o link de consulta de um racha: sem precisar de conta, o link mostra os nomes, quem deve quanto a
+          quem, os pagamentos e a comanda aberta. Para a pessoa conseguir pagar, ele também mostra o código do Pix, que
+          contém a chave Pix de quem tem a receber. Só passe o link para quem está no racha. Um admin pode desligar o
+          link quando quiser.
         </P>
         <P>
           E com os serviços que mantêm o app no ar: o servidor, o envio de e-mails, as cópias de segurança e o domínio.

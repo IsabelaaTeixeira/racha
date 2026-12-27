@@ -27,3 +27,13 @@ describe('quem mantém o Racha', () => {
     expect(screen.getByRole('link', { name: 'Isabela T.' })).toHaveAttribute('href', 'https://exemplo.com/isabela')
   })
 })
+
+// O link de consulta entrega o copia e cola, que contém a chave Pix inteira (LinkEndpoints.cs).
+// A página precisa dizer isso no resumo e no texto.
+describe('o que a privacidade diz do link de consulta', () => {
+  it('avisa que quem tem o link vê a chave Pix de quem recebe', () => {
+    render(<SessionContext.Provider value={anonymous}><PrivacyScreen /></SessionContext.Provider>)
+    expect(screen.getByText(/a chave Pix de quem tem a receber/)).toHaveTextContent(/link de consulta/)
+    expect(screen.getByText(/^Com as pessoas dos seus rachas/)).toHaveTextContent(/link de consulta/)
+  })
+})
