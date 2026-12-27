@@ -97,6 +97,12 @@ public sealed class Member
     public Guid? PixInformedByMemberId { get; set; }
 
     public DateTimeOffset? PixInformedAt { get; set; }
+
+    /// <summary>
+    /// Quando a chave em que este nome recebe mudou neste racha: a informada trocou ou foi
+    /// apagada, ou alguém com chave assumiu ou deixou o nome (veja <see cref="User.PixChangedAt"/>).
+    /// </summary>
+    public DateTimeOffset? PixChangedAt { get; set; }
 }
 
 /// <summary>

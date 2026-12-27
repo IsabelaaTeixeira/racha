@@ -195,6 +195,10 @@ namespace Racha.Api.Data.Migrations
                         .HasColumnType("character varying(60)")
                         .HasColumnName("name");
 
+                    b.Property<DateTimeOffset?>("PixChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pix_changed_at");
+
                     b.Property<string>("PixKey")
                         .HasColumnType("text")
                         .HasColumnName("pix_key");
@@ -521,6 +525,10 @@ namespace Racha.Api.Data.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)")
                         .HasColumnName("name_key");
+
+                    b.Property<DateTimeOffset?>("PixChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pix_changed_at");
 
                     b.Property<DateTimeOffset?>("PixInformedAt")
                         .HasColumnType("timestamp with time zone")

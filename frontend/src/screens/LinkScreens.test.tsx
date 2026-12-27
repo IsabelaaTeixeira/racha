@@ -99,6 +99,23 @@ describe('o link de consulta na engrenagem', () => {
 })
 
 describe('a página do link, sem login', () => {
+  it('avisa quem vai pagar que a chave de quem recebe mudou há pouco tempo', async () => {
+    const user = userEvent.setup()
+    const entry = { to: YOU, amount: 3000, type: 'phone', masked: 'Celular · (11) •••••-4321', payload: PAYLOAD }
+    mockApi({
+      ...ANONYMOUS,
+      [`GET /api/links/${TOKEN}`]: { status: 200, body: VIEW },
+      [`GET /api/links/${TOKEN}/pix/${ANA}`]: { status: 200, body: [{ ...entry, changedAt: new Date(Date.now() - 86_400_000).toISOString() }] },
+    })
+    start(`/r/${TOKEN}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Ana' }))
+
+    expect(await screen.findByRole('note')).toHaveTextContent(
+      'A chave Pix de Lia mudou ontem. Confira o nome de quem recebe no app do banco antes de pagar.',
+    )
+  })
+
   it('mostra quem deve quanto e, depois do "Quem é você?", o Pix com o valor certo; o aparelho lembra', async () => {
     const user = userEvent.setup()
     const api = mockApi({

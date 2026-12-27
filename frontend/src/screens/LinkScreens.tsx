@@ -17,7 +17,7 @@ import {
 import { formatMoney } from '../money.ts'
 import { navigate } from '../router/router.ts'
 import { linkChoice, rememberLinkChoice } from '../session/linkChoice.ts'
-import { CopyPaste } from './PixScreens.tsx'
+import { CopyPaste, PixChangedNotice } from './PixScreens.tsx'
 import { BrandHeader, Screen } from './Screen.tsx'
 
 function messageOf(error: unknown): string {
@@ -259,6 +259,7 @@ export function ViewScreen({ token }: { token: string }) {
                     </span>
                     {entry ? (
                       <>
+                        {entry.changedAt && <PixChangedNotice name={name(debt.to)} changedAt={entry.changedAt} />}
                         <div className="flex flex-col items-center gap-2">
                           <QrCode text={entry.payload} label={`QR code do Pix de ${formatMoney(debt.amount)} pra ${name(debt.to)}`} />
                           <span className="text-[13px] text-ink-2">{entry.masked}</span>

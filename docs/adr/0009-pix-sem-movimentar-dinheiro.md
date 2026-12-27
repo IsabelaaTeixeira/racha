@@ -29,3 +29,4 @@ A chave Pix é criptografada no banco com AES-GCM, e a chave que a abre fica for
 - O copia e cola contém a chave inteira, como manda o padrão. No app, ele só vai para quem deve ou recebe aquela dívida. No link de consulta, vai para quem tiver o link.
 - Perder a chave de criptografia torna ilegíveis todas as chaves Pix guardadas. As pessoas teriam de cadastrar de novo.
 - Trocar a própria chave pede login recente e manda um aviso por e-mail.
+- Por 7 dias depois de uma troca, quem vai pagar vê que a chave mudou e é orientado a conferir o nome no app do banco. O Racha não sabe em nome de quem a chave está; o banco sabe.

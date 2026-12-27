@@ -26,8 +26,9 @@ export type LinkView = {
   tab: { orders: { description: string | null; amount: number; consumers: string[] }[]; total: number; openedById: string | null } | null
 }
 
-// O Pix das dívidas de uma pessoa (o "Quem é você?")
-export type LinkPix = { to: string; amount: number; type: string; masked: string; payload: string }
+// O Pix das dívidas de uma pessoa (o "Quem é você?"); changedAt: quando a chave de quem recebe
+// trocou, só nos 7 dias seguintes
+export type LinkPix = { to: string; amount: number; type: string; masked: string; payload: string; changedAt?: string | null }
 
 const open = (token: string) => `/api/links/${encodeURIComponent(token)}`
 

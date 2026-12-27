@@ -68,7 +68,8 @@ Se algo desta lista falhar, a proteção falha junto:
 | Ameaça | O que fazemos |
 | --- | --- |
 | Trocar a chave com uma sessão roubada | Exige login feito nos últimos 10 minutos e avisa por e-mail |
-| Um admin informar a própria chave como se fosse de outra pessoa | O app mostra quem informou a chave, e o histórico registra. Só vale para quem não tem conta |
+| Trocar a chave com o celular desbloqueado da pessoa | Não dá para impedir (veja os riscos que aceitamos). Por 7 dias, quem vai pagar vê que a chave mudou e é orientado a conferir o nome no app do banco. A pessoa recebe um e-mail |
+| Um admin informar a própria chave como se fosse de outra pessoa | O app mostra quem informou a chave, e o histórico registra. Só vale para quem não tem conta. Se já havia outra chave, quem vai pagar vê o mesmo aviso |
 | Alterar a chave direto no banco | A criptografia detecta a mudança. Uma chave copiada para outra pessoa não abre |
 | Ver a chave de alguém sem dever nada a ela | No app, só quem deve ou recebe aquela dívida vê o copia e cola |
 
@@ -129,6 +130,7 @@ O que alguém consegue em cada caso, para saber o tamanho do problema:
 | --- | --- |
 | O link de consulta mostra a chave Pix de quem recebe | Sem isso, quem não tem conta não conseguiria pagar. O link tem prazo e pode ser desligado |
 | O código de login aparece no assunto do e-mail, visível na tela bloqueada | Facilita entrar. O código vale 15 minutos |
+| Quem estiver com o celular desbloqueado de outra pessoa consegue trocar a chave Pix dela | O Google não aceita pedidos para a pessoa se identificar de novo, e o código por e-mail chega no mesmo aparelho. O aviso para quem vai pagar reduz o estrago. Digital ou rosto (passkey) resolveria e pode vir depois |
 | Quem controla o servidor abre as chaves Pix | A API precisa abri-las para montar o QR code. Separar isso pediria um serviço a mais |
 | Contas e dívidas não têm criptografia própria no banco | O banco não é acessível de fora. A criptografia impediria buscas e somas |
 | Uma pessoa do racha age de má-fé | O histórico mostra quem fez o quê. O app não resolve brigas |
@@ -146,7 +148,6 @@ O que alguém consegue em cada caso, para saber o tamanho do problema:
 
 Antes de abrir o site:
 
-- [ ] **Confirmar de verdade pelo Google.** Trocar a chave Pix pede um login recente, mas o Google pode devolver a conta já aberta no aparelho sem pedir nada. Quem estiver com o celular desbloqueado de outra pessoa passaria por essa etapa. O aviso por e-mail continua valendo.
 - [ ] Configurar SPF, DKIM e DMARC no domínio, para ninguém mandar e-mail como se fosse o Racha.
 - [ ] Restaurar a primeira cópia real com a chave guardada.
 

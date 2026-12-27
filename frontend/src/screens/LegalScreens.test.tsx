@@ -34,6 +34,7 @@ describe('o que a privacidade diz do link de consulta', () => {
   it('avisa que quem tem o link vê a chave Pix de quem recebe', () => {
     render(<SessionContext.Provider value={anonymous}><PrivacyScreen /></SessionContext.Provider>)
     expect(screen.getByText(/a chave Pix de quem tem a receber/)).toHaveTextContent(/link de consulta/)
+    expect(screen.getByText(/a chave Pix de quem tem a receber/)).toHaveTextContent(/avisa se ela mudou nos últimos 7 dias/)
     expect(screen.getByText(/^Com as pessoas dos seus rachas/)).toHaveTextContent(/link de consulta/)
   })
 })

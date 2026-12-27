@@ -357,8 +357,8 @@ const PRIVACY_SECTIONS: Section[] = [
         <P>
           Com quem tem o link de consulta de um racha: sem precisar de conta, o link mostra os nomes, quem deve quanto a
           quem, os pagamentos e a comanda aberta. Para a pessoa conseguir pagar, ele também mostra o código do Pix, que
-          contém a chave Pix de quem tem a receber. Só passe o link para quem está no racha. Um admin pode desligar o
-          link quando quiser.
+          contém a chave Pix de quem tem a receber, e avisa se ela mudou nos últimos 7 dias. Só passe o link para quem
+          está no racha. Um admin pode desligar o link quando quiser.
         </P>
         <P>
           E com os serviços que mantêm o app no ar: o servidor, o envio de e-mails, as cópias de segurança e o domínio.

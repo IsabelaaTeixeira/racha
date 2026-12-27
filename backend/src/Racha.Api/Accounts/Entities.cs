@@ -36,6 +36,12 @@ public sealed class User
     public string? PixKey { get; set; }
 
     public DateTimeOffset? PixUpdatedAt { get; set; }
+
+    /// <summary>
+    /// Quando a chave trocou ou foi apagada, ou null se a pessoa só teve uma. Quem vai pagar vê o
+    /// aviso por alguns dias (<see cref="Pix.PixService.ChangeNotice"/>).
+    /// </summary>
+    public DateTimeOffset? PixChangedAt { get; set; }
 }
 
 /// <summary>

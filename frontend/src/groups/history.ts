@@ -184,14 +184,25 @@ function describeChanges(changes: unknown): string {
   return parts.join('; ')
 }
 
+// Quantos dias se passaram, no fuso do aparelho (de ontem à noite para hoje cedo já é 1)
+function daysSince(at: string, now: Date): number {
+  const startOf = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+  return Math.round((startOf(now) - startOf(new Date(at))) / 86_400_000)
+}
+
 // "hoje", "ontem" ou o dia e o mês (20/11), no fuso do aparelho
 export function dayLabel(at: string, now: Date = new Date()): string {
-  const day = new Date(at)
-  const startOf = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
-  const days = Math.round((startOf(now) - startOf(day)) / 86_400_000)
+  const days = daysSince(at, now)
   if (days === 0) return 'hoje'
   if (days === 1) return 'ontem'
-  return day.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+  return new Date(at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+}
+
+// Há quanto tempo algo recente aconteceu, para uma frase: "hoje", "ontem" ou "há 2 dias"
+export function agoLabel(at: string, now: Date = new Date()): string {
+  const days = daysSince(at, now)
+  if (days <= 0) return 'hoje'
+  return days === 1 ? 'ontem' : `há ${days} dias`
 }
 
 // Quando algo aconteceu, para uma frase: "hoje, às 22:10", "ontem, às 09:05" ou "em 20/11, às 22:10"
