@@ -77,8 +77,8 @@ public static class Debts
 
     /// <summary>
     /// Sem simplificação: em cada conta, quem consumiu paga a quem pagou a conta por ela; depois,
-    /// as dívidas entre as mesmas duas pessoas se compensam (se a Ana deve 30 ao Bruno e o Bruno
-    /// deve 10 à Ana, fica a Ana devendo 20). Um pagamento marcado abate a dívida entre as duas;
+    /// as dívidas entre as mesmas duas pessoas se compensam (se a Aline deve 30 ao Bruno e o Bruno
+    /// deve 10 à Aline, fica a Aline devendo 20). Um pagamento marcado abate a dívida entre as duas;
     /// se passar dela (uma conta mudou depois), quem recebeu fica devendo a diferença.
     /// </summary>
     /// <param name="expenses">O saldo de cada pessoa em cada conta (pagou menos consumiu).</param>

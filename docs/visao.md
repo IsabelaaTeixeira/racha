@@ -31,7 +31,7 @@ O Racha organiza as despesas de um grupo e mostra quanto cada pessoa deve pagar,
 
 Os dois usam a mesma base: um grupo com despesas. A conta na hora é um grupo rápido com uma despesa detalhada.
 
-Na hora de escolher como dividir, o Racha mostra a diferença para cada pessoa (por exemplo, "dividindo por igual, Ana paga R$ 14 a mais do que consumiu") e deixa o grupo decidir.
+Na hora de escolher como dividir, o Racha mostra a diferença para cada pessoa (por exemplo, "dividindo por igual, Aline paga R$ 14 a mais do que consumiu") e deixa o grupo decidir.
 
 ## Princípios
 
@@ -119,7 +119,7 @@ O Racha nunca movimenta dinheiro. Ele calcula quanto cada pessoa deve e para que
 
 - Transformar um Racha rápido em Racha fixo.
 - Categorias de despesa e foto do recibo.
-- Proporções diferentes num item compartilhado, como "Ana comeu metade".
+- Proporções diferentes num item compartilhado, como "Aline comeu metade".
 - No modo misto, dividir o resto por partes ou por porcentagem. Por enquanto, só por igual.
 - Gorjeta além da taxa de serviço, como o troco deixado na mesa.
 - Pagamento dentro do app.

@@ -70,10 +70,10 @@ compose up --detach api
 eventually "a API sobe" inside curl --silent --fail http://api:8000/api/health
 
 step "um racha com duas contas"
-sign_in Ana
+sign_in Aline
 sign_in Bia
-group=$(request Ana POST /groups '{"name":"Bar do Zé","kind":"quick","people":["Caio"]}' | grep -oE '"id":"[0-9a-f-]{36}"' | head -n 1 | cut -d '"' -f 4)
-invite=$(request Ana GET "/groups/$group/invite" | grep -oE '/c/[A-Za-z0-9_-]+' | cut -c4-)
+group=$(request Aline POST /groups '{"name":"Bar do Zé","kind":"quick","people":["Caio"]}' | grep -oE '"id":"[0-9a-f-]{36}"' | head -n 1 | cut -d '"' -f 4)
+invite=$(request Aline GET "/groups/$group/invite" | grep -oE '/c/[A-Za-z0-9_-]+' | cut -c4-)
 request Bia POST "/invites/$invite/join" '{"name":"Bia"}' >/dev/null
 bia=$(sql "select id from users where name = 'Bia'")
 check "duas contas" 2 "$(sql 'select count(*) from users')"
@@ -120,9 +120,9 @@ check "a cópia trouxe as duas contas" 2 "$(sql 'select count(*) from users')"
 check "sem as sessões" 0 "$(sql 'select count(*) from sessions')"
 check "o banco de antes ficou guardado" 1 "$(sql "select count(*) from pg_database where datname like 'racha_antes_%'")"
 compose run --rm -T migrate
-check "a conta excluída saiu antes de a API subir" Ana "$(sql 'select name from users')"
+check "a conta excluída saiu antes de a API subir" Aline "$(sql 'select name from users')"
 check "o nome dela ficou no racha, sem conta" 1 "$(sql "select count(*) from members where name = 'Bia' and user_id is null")"
-check "a outra continua no racha dela" 1 "$(sql "select count(*) from members m join users u on u.id = m.user_id where u.name = 'Ana'")"
+check "a outra continua no racha dela" 1 "$(sql "select count(*) from members m join users u on u.id = m.user_id where u.name = 'Aline'")"
 
 step "a cópia de todo dia"
 signals() { compose logs --no-log-prefix ping | grep -c "$1" || true; }

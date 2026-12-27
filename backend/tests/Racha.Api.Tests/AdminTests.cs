@@ -14,7 +14,7 @@ public sealed class AdminTests(TestDatabase database) : IClassFixture<TestDataba
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private static readonly string[] AnaAndBruno = ["Ana", "Bruno"];
+    private static readonly string[] AlineAndBruno = ["Aline", "Bruno"];
 
     private static Uri Group(Guid id, string rest = "") => new($"/api/groups/{id}{rest}", UriKind.Relative);
 
@@ -27,8 +27,8 @@ public sealed class AdminTests(TestDatabase database) : IClassFixture<TestDataba
     }
 
     /// <summary>
-    /// O Bar do Zé: a Lia cria (admin) com a Ana e o Bruno; um minuto depois a Bia entra pelo
-    /// convite e assume a Ana; mais um minuto e o Caio entra como pessoa nova.
+    /// O Bar do Zé: a Lia cria (admin) com a Aline e o Bruno; um minuto depois a Bia entra pelo
+    /// convite e assume a Aline; mais um minuto e o Caio entra como pessoa nova.
     /// </summary>
     private sealed class Bar : IAsyncDisposable
     {
@@ -60,11 +60,11 @@ public sealed class AdminTests(TestDatabase database) : IClassFixture<TestDataba
         await SignUpAsync(app, lia, $"{prefix}-lia@exemplo.com", "Lia");
         await SignUpAsync(app, bia, $"{prefix}-bia@exemplo.com", "Bia");
         await SignUpAsync(app, caio, $"{prefix}-caio@exemplo.com", "Caio");
-        var created = await lia.PostAsJsonAsync(new Uri("/api/groups", UriKind.Relative), new { name = "Bar do Zé", kind = "quick", people = AnaAndBruno }, Cancellation);
+        var created = await lia.PostAsJsonAsync(new Uri("/api/groups", UriKind.Relative), new { name = "Bar do Zé", kind = "quick", people = AlineAndBruno }, Cancellation);
         var group = (await created.Content.ReadFromJsonAsync<GroupResponse>(Cancellation))!;
         var token = (await lia.GetFromJsonAsync<InviteResponse>(Group(group.Id, "/invite"), Cancellation))!.Url.Split("/c/")[1];
         app.Time.Advance(TimeSpan.FromMinutes(1));
-        await bia.PostAsJsonAsync(Invite(token, "/join"), new { memberId = group.Members.Single(m => m.Name == "Ana").Id }, Cancellation);
+        await bia.PostAsJsonAsync(Invite(token, "/join"), new { memberId = group.Members.Single(m => m.Name == "Aline").Id }, Cancellation);
         app.Time.Advance(TimeSpan.FromMinutes(1));
         await caio.PostAsJsonAsync(Invite(token, "/join"), new { name = "Caio" }, Cancellation);
         var full = (await lia.GetFromJsonAsync<GroupResponse>(Group(group.Id), Cancellation))!;
@@ -82,18 +82,18 @@ public sealed class AdminTests(TestDatabase database) : IClassFixture<TestDataba
     {
         await using var bar = await BarAsync("torna");
 
-        var byMember = await bar.Caio.PostAsync(Group(bar.Group.Id, $"/members/{bar.IdOf("Ana")}/admin"), null, Cancellation);
+        var byMember = await bar.Caio.PostAsync(Group(bar.Group.Id, $"/members/{bar.IdOf("Aline")}/admin"), null, Cancellation);
         var noAccount = await bar.Lia.PostAsync(Group(bar.Group.Id, $"/members/{bar.IdOf("Bruno")}/admin"), null, Cancellation);
-        var granted = await bar.Lia.PostAsync(Group(bar.Group.Id, $"/members/{bar.IdOf("Ana")}/admin"), null, Cancellation);
+        var granted = await bar.Lia.PostAsync(Group(bar.Group.Id, $"/members/{bar.IdOf("Aline")}/admin"), null, Cancellation);
 
         Assert.Equal(HttpStatusCode.Forbidden, byMember.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, noAccount.StatusCode);
         Assert.Contains("Só quem tem conta", await ErrorOf(noAccount), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.NoContent, granted.StatusCode);
-        Assert.True((await bar.SeenByAsync(bar.Bia)).Members.Single(m => m.Name == "Ana").IsAdmin);
+        Assert.True((await bar.SeenByAsync(bar.Bia)).Members.Single(m => m.Name == "Aline").IsAdmin);
         var last = (await HistoryAsync(bar, bar.Lia)).First();
         Assert.Equal(GroupEventTypes.AdminGranted, last.Type);
-        Assert.Equal("Ana", last.Data.GetProperty("name").GetString());
+        Assert.Equal("Aline", last.Data.GetProperty("name").GetString());
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public sealed class AdminTests(TestDatabase database) : IClassFixture<TestDataba
         var lia = bar.IdOf("Lia");
 
         var alone = await bar.Lia.DeleteAsync(Group(bar.Group.Id, $"/members/{lia}/admin"), Cancellation);
-        await bar.Lia.PostAsync(Group(bar.Group.Id, $"/members/{bar.IdOf("Ana")}/admin"), null, Cancellation);
+        await bar.Lia.PostAsync(Group(bar.Group.Id, $"/members/{bar.IdOf("Aline")}/admin"), null, Cancellation);
         var byOther = await bar.Bia.DeleteAsync(Group(bar.Group.Id, $"/members/{lia}/admin"), Cancellation);
         var leaves = await bar.Lia.DeleteAsync(Group(bar.Group.Id, $"/members/{lia}/admin"), Cancellation);
 
@@ -166,7 +166,7 @@ public sealed class AdminTests(TestDatabase database) : IClassFixture<TestDataba
         await using var bar = await BarAsync("tira-nao-troca");
         var view = await ViewTokenAsync(bar);
 
-        var response = await bar.Caio.DeleteAsync(Group(bar.Group.Id, $"/members/{bar.IdOf("Ana")}?replaceLinks=true"), Cancellation);
+        var response = await bar.Caio.DeleteAsync(Group(bar.Group.Id, $"/members/{bar.IdOf("Aline")}?replaceLinks=true"), Cancellation);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Equal(view, await ViewTokenAsync(bar));
@@ -194,9 +194,9 @@ public sealed class AdminTests(TestDatabase database) : IClassFixture<TestDataba
     public async Task Ninguem_tira_um_admin_nem_a_si_mesmo_e_quem_nao_e_admin_nao_tira_ninguem()
     {
         await using var bar = await BarAsync("nao-tira");
-        await bar.Lia.PostAsync(Group(bar.Group.Id, $"/members/{bar.IdOf("Ana")}/admin"), null, Cancellation);
+        await bar.Lia.PostAsync(Group(bar.Group.Id, $"/members/{bar.IdOf("Aline")}/admin"), null, Cancellation);
 
-        var otherAdmin = await bar.Lia.DeleteAsync(Group(bar.Group.Id, $"/members/{bar.IdOf("Ana")}"), Cancellation);
+        var otherAdmin = await bar.Lia.DeleteAsync(Group(bar.Group.Id, $"/members/{bar.IdOf("Aline")}"), Cancellation);
         var yourself = await bar.Lia.DeleteAsync(Group(bar.Group.Id, $"/members/{bar.IdOf("Lia")}"), Cancellation);
         var notAdmin = await bar.Caio.DeleteAsync(Group(bar.Group.Id, $"/members/{bar.IdOf("Bruno")}"), Cancellation);
 
@@ -230,8 +230,8 @@ public sealed class AdminTests(TestDatabase database) : IClassFixture<TestDataba
         await bar.Lia.PostAsync(Group(bar.Group.Id, "/leave"), null, Cancellation);
 
         var seen = await bar.SeenByAsync(bar.Bia);
-        // A Bia (como Ana) entrou um minuto antes do Caio
-        Assert.True(seen.Members.Single(m => m.Name == "Ana").IsAdmin);
+        // A Bia (como Aline) entrou um minuto antes do Caio
+        Assert.True(seen.Members.Single(m => m.Name == "Aline").IsAdmin);
         Assert.False(seen.Members.Single(m => m.Name == "Caio").IsAdmin);
         var history = await HistoryAsync(bar, bar.Bia);
         Assert.Equal(GroupEventTypes.AdminGranted, history[0].Type);
@@ -247,7 +247,7 @@ public sealed class AdminTests(TestDatabase database) : IClassFixture<TestDataba
         using var dani = app.CreateApiClient();
         await SignUpAsync(app, lia, "sozinha-lia@exemplo.com", "Lia");
         await SignUpAsync(app, dani, "sozinha-dani@exemplo.com", "Dani");
-        var created = await lia.PostAsJsonAsync(new Uri("/api/groups", UriKind.Relative), new { name = "Viagem", kind = "ongoing", people = AnaAndBruno }, Cancellation);
+        var created = await lia.PostAsJsonAsync(new Uri("/api/groups", UriKind.Relative), new { name = "Viagem", kind = "ongoing", people = AlineAndBruno }, Cancellation);
         var group = (await created.Content.ReadFromJsonAsync<GroupResponse>(Cancellation))!;
         var token = (await lia.GetFromJsonAsync<InviteResponse>(Group(group.Id, "/invite"), Cancellation))!.Url.Split("/c/")[1];
 
@@ -284,19 +284,19 @@ public sealed class AdminTests(TestDatabase database) : IClassFixture<TestDataba
         await using var bar = await BarAsync("fora");
         using var stranger = bar.App.CreateApiClient();
         await SignUpAsync(bar.App, stranger, "fora-ze@exemplo.com", "Zé");
-        var ana = bar.IdOf("Ana");
+        var aline = bar.IdOf("Aline");
 
         var responses = new[]
         {
-            await stranger.PostAsync(Group(bar.Group.Id, $"/members/{ana}/admin"), null, Cancellation),
-            await stranger.DeleteAsync(Group(bar.Group.Id, $"/members/{ana}/admin"), Cancellation),
-            await stranger.DeleteAsync(Group(bar.Group.Id, $"/members/{ana}"), Cancellation),
+            await stranger.PostAsync(Group(bar.Group.Id, $"/members/{aline}/admin"), null, Cancellation),
+            await stranger.DeleteAsync(Group(bar.Group.Id, $"/members/{aline}/admin"), Cancellation),
+            await stranger.DeleteAsync(Group(bar.Group.Id, $"/members/{aline}"), Cancellation),
             await stranger.PostAsync(Group(bar.Group.Id, "/leave"), null, Cancellation),
             await stranger.DeleteAsync(Group(bar.Group.Id), Cancellation),
         };
 
         Assert.All(responses, r => Assert.Equal(HttpStatusCode.NotFound, r.StatusCode));
-        // Lia, Ana (a Bia), Bruno e Caio: nada mudou
+        // Lia, Aline (a Bia), Bruno e Caio: nada mudou
         Assert.Equal(4, (await bar.SeenByAsync(bar.Lia)).Members.Count);
     }
 }

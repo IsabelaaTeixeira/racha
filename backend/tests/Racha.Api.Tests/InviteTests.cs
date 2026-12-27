@@ -15,7 +15,7 @@ public sealed class InviteTests(TestDatabase database) : IClassFixture<TestDatab
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private static readonly string[] AnaAndBruno = ["Ana", "Bruno"];
+    private static readonly string[] AlineAndBruno = ["Aline", "Bruno"];
 
     private static Uri Group(Guid id, string rest = "") => new($"/api/groups/{id}{rest}", UriKind.Relative);
 
@@ -28,11 +28,11 @@ public sealed class InviteTests(TestDatabase database) : IClassFixture<TestDatab
         return (await response.Content.ReadFromJsonAsync<UserResponse>(Cancellation))!;
     }
 
-    // A Lia cria o Bar do Zé com a Ana e o Bruno, e pega o link de convite
+    // A Lia cria o Bar do Zé com a Aline e o Bruno, e pega o link de convite
     private static async Task<(GroupResponse Group, string Token)> BarAsync(RachaApp app, HttpClient lia, string email)
     {
         await SignUpAsync(app, lia, email, "Lia");
-        var created = await lia.PostAsJsonAsync(new Uri("/api/groups", UriKind.Relative), new { name = "Bar do Zé", kind = "quick", people = AnaAndBruno }, Cancellation);
+        var created = await lia.PostAsJsonAsync(new Uri("/api/groups", UriKind.Relative), new { name = "Bar do Zé", kind = "quick", people = AlineAndBruno }, Cancellation);
         var group = (await created.Content.ReadFromJsonAsync<GroupResponse>(Cancellation))!;
         var invite = (await lia.GetFromJsonAsync<InviteResponse>(Group(group.Id, "/invite"), Cancellation))!;
         return (group, invite.Url.Split("/c/")[1]);
@@ -72,7 +72,7 @@ public sealed class InviteTests(TestDatabase database) : IClassFixture<TestDatab
 
         Assert.Equal("Bar do Zé", preview.Name);
         Assert.Equal("quick", preview.Kind);
-        Assert.Equal(["Ana", "Bruno"], preview.People.Select(p => p.Name));
+        Assert.Equal(["Aline", "Bruno"], preview.People.Select(p => p.Name));
         // Quem não está no racha não recebe o identificador dele
         Assert.Null(preview.GroupId);
         Assert.Equal(group.Id, forLia.GroupId);
@@ -101,22 +101,22 @@ public sealed class InviteTests(TestDatabase database) : IClassFixture<TestDatab
         using var bia = app.CreateApiClient();
         var (group, token) = await BarAsync(app, lia, "assume-lia@exemplo.com");
         await SignUpAsync(app, bia, "assume-bia@exemplo.com", "Beatriz");
-        var ana = group.Members.Single(m => m.Name == "Ana");
+        var aline = group.Members.Single(m => m.Name == "Aline");
 
-        var response = await bia.PostAsJsonAsync(Invite(token, "/join"), new { memberId = ana.Id }, Cancellation);
+        var response = await bia.PostAsJsonAsync(Invite(token, "/join"), new { memberId = aline.Id }, Cancellation);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(group.Id, (await response.Content.ReadFromJsonAsync<JoinResponse>(Cancellation))!.GroupId);
         var seenByBia = (await bia.GetFromJsonAsync<GroupResponse>(Group(group.Id), Cancellation))!;
-        Assert.Equal(ana.Id, seenByBia.You);
-        Assert.True(seenByBia.Members.Single(m => m.Id == ana.Id).HasAccount);
+        Assert.Equal(aline.Id, seenByBia.You);
+        Assert.True(seenByBia.Members.Single(m => m.Id == aline.Id).HasAccount);
         // No racha, continua o nome que o grupo já usava
-        Assert.Equal("Ana", seenByBia.Members.Single(m => m.Id == ana.Id).Name);
+        Assert.Equal("Aline", seenByBia.Members.Single(m => m.Id == aline.Id).Name);
 
         var history = (await lia.GetFromJsonAsync<List<HistoryEntryResponse>>(Group(group.Id, "/history"), Cancellation))!;
         var claimed = history.First();
         Assert.Equal(GroupEventTypes.MemberClaimed, claimed.Type);
-        Assert.Equal(ana.Id, claimed.ActorId);
+        Assert.Equal(aline.Id, claimed.ActorId);
         Assert.Equal("Beatriz", claimed.Data.GetProperty("account").GetString());
 
         var preview = (await lia.GetFromJsonAsync<InvitePreviewResponse>(Invite(token), Cancellation))!;
@@ -133,11 +133,11 @@ public sealed class InviteTests(TestDatabase database) : IClassFixture<TestDatab
         var (group, token) = await BarAsync(app, lia, "tomado-lia@exemplo.com");
         await SignUpAsync(app, bia, "tomado-bia@exemplo.com", "Bia");
         await SignUpAsync(app, carla, "tomado-carla@exemplo.com", "Carla");
-        var ana = group.Members.Single(m => m.Name == "Ana");
+        var aline = group.Members.Single(m => m.Name == "Aline");
         var lias = group.Members.Single(m => m.Name == "Lia");
 
-        await bia.PostAsJsonAsync(Invite(token, "/join"), new { memberId = ana.Id }, Cancellation);
-        var taken = await carla.PostAsJsonAsync(Invite(token, "/join"), new { memberId = ana.Id }, Cancellation);
+        await bia.PostAsJsonAsync(Invite(token, "/join"), new { memberId = aline.Id }, Cancellation);
+        var taken = await carla.PostAsJsonAsync(Invite(token, "/join"), new { memberId = aline.Id }, Cancellation);
         var hasAccount = await carla.PostAsJsonAsync(Invite(token, "/join"), new { memberId = lias.Id }, Cancellation);
 
         Assert.Equal(HttpStatusCode.Conflict, taken.StatusCode);
@@ -151,14 +151,14 @@ public sealed class InviteTests(TestDatabase database) : IClassFixture<TestDatab
         await using var app = new RachaApp(database);
         using var lia = app.CreateApiClient();
         var (group, token) = await BarAsync(app, lia, "corrida-lia@exemplo.com");
-        var ana = group.Members.Single(m => m.Name == "Ana");
+        var aline = group.Members.Single(m => m.Name == "Aline");
         var clients = Enumerable.Range(0, 4).Select(_ => app.CreateApiClient()).ToList();
         for (var i = 0; i < clients.Count; i++)
         {
             await SignUpAsync(app, clients[i], $"corrida-{i}@exemplo.com", $"Pessoa {i}");
         }
 
-        var responses = await Task.WhenAll(clients.Select(c => c.PostAsJsonAsync(Invite(token, "/join"), new { memberId = ana.Id }, Cancellation)));
+        var responses = await Task.WhenAll(clients.Select(c => c.PostAsJsonAsync(Invite(token, "/join"), new { memberId = aline.Id }, Cancellation)));
 
         Assert.Single(responses, r => r.StatusCode == HttpStatusCode.OK);
         Assert.Equal(3, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
@@ -174,11 +174,11 @@ public sealed class InviteTests(TestDatabase database) : IClassFixture<TestDatab
         var (group, token) = await BarAsync(app, lia, "nova-lia@exemplo.com");
         await SignUpAsync(app, dani, "nova-dani@exemplo.com", "Dani");
 
-        var repeated = await dani.PostAsJsonAsync(Invite(token, "/join"), new { name = "ana" }, Cancellation);
+        var repeated = await dani.PostAsJsonAsync(Invite(token, "/join"), new { name = "aline" }, Cancellation);
         var joined = await dani.PostAsJsonAsync(Invite(token, "/join"), new { name = " Dani " }, Cancellation);
 
         Assert.Equal(HttpStatusCode.Conflict, repeated.StatusCode);
-        Assert.Contains("Já tem ana no racha", await ErrorOf(repeated), StringComparison.Ordinal);
+        Assert.Contains("Já tem aline no racha", await ErrorOf(repeated), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
         var seen = (await dani.GetFromJsonAsync<GroupResponse>(Group(group.Id), Cancellation))!;
         var you = seen.Members.Single(m => m.Id == seen.You);
@@ -193,13 +193,13 @@ public sealed class InviteTests(TestDatabase database) : IClassFixture<TestDatab
         await using var app = new RachaApp(database);
         using var lia = app.CreateApiClient();
         var (group, token) = await BarAsync(app, lia, "de-novo@exemplo.com");
-        var ana = group.Members.Single(m => m.Name == "Ana");
+        var aline = group.Members.Single(m => m.Name == "Aline");
 
-        var response = await lia.PostAsJsonAsync(Invite(token, "/join"), new { memberId = ana.Id }, Cancellation);
+        var response = await lia.PostAsJsonAsync(Invite(token, "/join"), new { memberId = aline.Id }, Cancellation);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var seen = (await lia.GetFromJsonAsync<GroupResponse>(Group(group.Id), Cancellation))!;
-        Assert.False(seen.Members.Single(m => m.Id == ana.Id).HasAccount);
+        Assert.False(seen.Members.Single(m => m.Id == aline.Id).HasAccount);
     }
 
     [Fact]

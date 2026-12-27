@@ -8,10 +8,10 @@ import { localToday } from '../money.ts'
 import { BAR, BAR_HISTORY, EMPTY_SETTLEMENT, EMPTY_TAB, LIA, mockApi, SUMMARIES } from '../test/api-mock.ts'
 import { axeViolations } from '../test/axe.ts'
 
-// O Bar do Zé: a Lia (você, admin), a Ana e o Diego (sem conta) e, em alguns testes, a Bia (com
+// O Bar do Zé: a Lia (você, admin), a Aline e o Diego (sem conta) e, em alguns testes, a Bia (com
 // conta, sem ser admin)
 const YOU = BAR.you
-const ANA = BAR.members[1].id
+const ALINE = BAR.members[1].id
 const DIEGO = BAR.members[2].id
 const BIA = '0193f0b2-0000-7000-8000-00000000a005'
 const GROUP = `/api/groups/${BAR.id}`
@@ -30,17 +30,17 @@ const PIZZA = {
   version: 1,
 }
 
-// A Pizza de R$ 90,00 paga pela Lia: a Ana e o Diego devem R$ 30,00 cada
+// A Pizza de R$ 90,00 paga pela Lia: a Aline e o Diego devem R$ 30,00 cada
 const OWING: Settlement = {
   ...(EMPTY_SETTLEMENT as Settlement),
   pending: 6000,
   balances: [
     { memberId: YOU, paid: 9000, consumed: 3000, sent: 0, received: 0, balance: 6000 },
-    { memberId: ANA, paid: 0, consumed: 3000, sent: 0, received: 0, balance: -3000 },
+    { memberId: ALINE, paid: 0, consumed: 3000, sent: 0, received: 0, balance: -3000 },
     { memberId: DIEGO, paid: 0, consumed: 3000, sent: 0, received: 0, balance: -3000 },
   ],
   debts: [
-    { from: ANA, to: YOU, amount: 3000, merged: false, canMark: true },
+    { from: ALINE, to: YOU, amount: 3000, merged: false, canMark: true },
     { from: DIEGO, to: YOU, amount: 3000, merged: false, canMark: true },
   ],
   canClose: true,
@@ -49,7 +49,7 @@ const OWING: Settlement = {
 function payment(overrides: Partial<Payment> = {}): Payment {
   return {
     id: PAYMENT_ID,
-    from: ANA,
+    from: ALINE,
     to: YOU,
     amount: 2000,
     recordedById: YOU,
@@ -87,7 +87,7 @@ afterEach(() => {
 
 describe('o Resumo do acerto', () => {
   it('quem recebe vê o "Recebi"; quem deve e os outros veem quem marca, se quem recebe tem conta', async () => {
-    // Vendo como a Bia, que não administra: ela deve à Lia; o Diego deve à Lia e à Ana
+    // Vendo como a Bia, que não administra: ela deve à Lia; o Diego deve à Lia e à Aline
     const asBia = { ...WITH_BIA, you: BIA }
     const settlement: Settlement = {
       ...OWING,
@@ -95,7 +95,7 @@ describe('o Resumo do acerto', () => {
       debts: [
         { from: BIA, to: YOU, amount: 3000, merged: false, canMark: false },
         { from: DIEGO, to: YOU, amount: 3000, merged: false, canMark: false },
-        { from: DIEGO, to: ANA, amount: 1500, merged: false, canMark: false },
+        { from: DIEGO, to: ALINE, amount: 1500, merged: false, canMark: false },
       ],
       canChangeSimplify: false,
       canClose: false,
@@ -111,16 +111,16 @@ describe('o Resumo do acerto', () => {
     // Na própria dívida, sem chave de quem recebe, a linha diz isso (M5)
     expect(rows[0]).toHaveTextContent('Lia ainda não cadastrou a chave Pix.')
     expect(rows[1]).toHaveTextContent('Lia marca como pago quando receber.')
-    // A Ana não tem conta: quem administra marca, e a regra fica nas perguntas da engrenagem
-    expect(rows[2]).toHaveTextContent('Diego R$ 15,00devendopra Ana')
+    // A Aline não tem conta: quem administra marca, e a regra fica nas perguntas da engrenagem
+    expect(rows[2]).toHaveTextContent('Diego R$ 15,00devendopra Aline')
     expect(rows[2]).not.toHaveTextContent('marca como pago')
     expect(screen.queryByRole('button', { name: /^Marcar que/ })).not.toBeInTheDocument()
   })
 
   it('quem administra marca no lugar de quem não tem conta', async () => {
-    mockApi(racha({ ...OWING, debts: [{ from: DIEGO, to: ANA, amount: 1500, merged: false, canMark: true }] }))
+    mockApi(racha({ ...OWING, debts: [{ from: DIEGO, to: ALINE, amount: 1500, merged: false, canMark: true }] }))
     start(`/rachas/${BAR.id}`)
-    expect(await screen.findByRole('button', { name: 'Marcar que Diego pagou R$ 15,00 pra Ana' })).toHaveTextContent(
+    expect(await screen.findByRole('button', { name: 'Marcar que Diego pagou R$ 15,00 pra Aline' })).toHaveTextContent(
       'Marcar como pago',
     )
   })
@@ -150,12 +150,12 @@ describe('o Resumo do acerto', () => {
   it('o que já voltou aparece no destaque, e "Já pagaram" mostra os 5 mais recentes', async () => {
     const user = userEvent.setup()
     const payments = Array.from({ length: 6 }, (_, i) =>
-      payment({ id: `0193f0b2-0000-7000-8000-0000000000e${i}`, from: i % 2 ? DIEGO : ANA, amount: 100 * (i + 1) }),
+      payment({ id: `0193f0b2-0000-7000-8000-0000000000e${i}`, from: i % 2 ? DIEGO : ALINE, amount: 100 * (i + 1) }),
     )
     const settlement = {
       ...OWING,
       balances: [{ memberId: YOU, paid: 9000, consumed: 3000, sent: 0, received: 2100, balance: 3900 }],
-      debts: [{ from: ANA, to: YOU, amount: 3900, merged: false, canMark: true }],
+      debts: [{ from: ALINE, to: YOU, amount: 3900, merged: false, canMark: true }],
       payments,
     }
     mockApi(racha(settlement))
@@ -164,7 +164,7 @@ describe('o Resumo do acerto', () => {
     expect(await screen.findByText('Você pagou R$ 90,00. Já voltou R$ 21,00. Falta voltar:')).toBeInTheDocument()
     const paid = screen.getByRole('heading', { name: 'Já pagaram' }).parentElement!
     expect(within(paid).getAllByRole('listitem')).toHaveLength(5)
-    expect(within(paid).getAllByRole('listitem')[0]).toHaveTextContent('Ana R$ 1,00pago')
+    expect(within(paid).getAllByRole('listitem')[0]).toHaveTextContent('Aline R$ 1,00pago')
 
     await user.click(screen.getByRole('button', { name: 'Ver todos os pagamentos (6)' }))
     expect(await screen.findByRole('heading', { name: 'Já pagaram', level: 1 })).toBeInTheDocument()
@@ -215,12 +215,12 @@ describe('marcar um pagamento', () => {
       [`POST ${GROUP}/payments/${PAYMENT_ID}/undo`]: { status: 204 },
     })
     start(`/rachas/${BAR.id}`)
-    await user.click(await screen.findByRole('button', { name: 'Marcar que Ana pagou R$ 30,00' }))
+    await user.click(await screen.findByRole('button', { name: 'Marcar que Aline pagou R$ 30,00' }))
 
-    const field = await screen.findByLabelText('Quanto Ana te pagou?')
-    expect(window.location.pathname).toBe(`/rachas/${BAR.id}/pagamentos/novo/${ANA}/${YOU}`)
+    const field = await screen.findByLabelText('Quanto Aline te pagou?')
+    expect(window.location.pathname).toBe(`/rachas/${BAR.id}/pagamentos/novo/${ALINE}/${YOU}`)
     expect(field).toHaveValue('30,00')
-    expect(field).toHaveAccessibleDescription('Ana deve R$ 30,00 pra você. Se pagou só uma parte, mude o valor.')
+    expect(field).toHaveAccessibleDescription('Aline deve R$ 30,00 pra você. Se pagou só uma parte, mude o valor.')
     const mark = screen.getByRole('button', { name: 'Marcar como pago' })
 
     await user.clear(field)
@@ -236,9 +236,9 @@ describe('marcar um pagamento', () => {
 
     await user.type(field, '20')
     await user.click(mark)
-    expect(await screen.findByRole('status')).toHaveTextContent('Marcado: Ana pagou R$ 20,00.')
+    expect(await screen.findByRole('status')).toHaveTextContent('Marcado: Aline pagou R$ 20,00.')
     expect(window.location.pathname).toBe(`/rachas/${BAR.id}`)
-    expect(api.calls.find((c) => c.method === 'POST' && c.path === `${GROUP}/payments`)!.body).toEqual({ from: ANA, to: YOU, amount: 2000 })
+    expect(api.calls.find((c) => c.method === 'POST' && c.path === `${GROUP}/payments`)!.body).toEqual({ from: ALINE, to: YOU, amount: 2000 })
 
     await user.click(screen.getByRole('button', { name: 'Desfazer' }))
     expect(await screen.findByText('Pronto, desfeito.')).toBeInTheDocument()
@@ -248,19 +248,19 @@ describe('marcar um pagamento', () => {
   it('quem administra marca no lugar de quem não tem conta, e a API avisa se a dívida mudou', async () => {
     const user = userEvent.setup()
     mockApi({
-      ...racha({ ...OWING, debts: [{ from: DIEGO, to: ANA, amount: 1500, merged: false, canMark: true }] }),
+      ...racha({ ...OWING, debts: [{ from: DIEGO, to: ALINE, amount: 1500, merged: false, canMark: true }] }),
       [`POST ${GROUP}/payments`]: { status: 409, body: { error: 'Essa dívida não existe mais. Veja como ficou o acerto.' } },
     })
-    start(`/rachas/${BAR.id}/pagamentos/novo/${DIEGO}/${ANA}`)
-    const field = await screen.findByLabelText('Quanto Diego pagou pra Ana?')
-    expect(field).toHaveAccessibleDescription('Diego deve R$ 15,00 pra Ana. Se pagou só uma parte, mude o valor.')
+    start(`/rachas/${BAR.id}/pagamentos/novo/${DIEGO}/${ALINE}`)
+    const field = await screen.findByLabelText('Quanto Diego pagou pra Aline?')
+    expect(field).toHaveAccessibleDescription('Diego deve R$ 15,00 pra Aline. Se pagou só uma parte, mude o valor.')
     await user.click(screen.getByRole('button', { name: 'Marcar como pago' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Essa dívida não existe mais. Veja como ficou o acerto.')
   })
 
   it('uma dívida que já não existe não abre o "Recebi"', async () => {
     mockApi(racha({ ...OWING, debts: [] }))
-    start(`/rachas/${BAR.id}/pagamentos/novo/${ANA}/${YOU}`)
+    start(`/rachas/${BAR.id}/pagamentos/novo/${ALINE}/${YOU}`)
     expect(await screen.findByRole('heading', { name: 'Essa dívida não existe mais' })).toBeInTheDocument()
   })
 })
@@ -274,16 +274,16 @@ describe('um pagamento', () => {
       [`POST ${GROUP}/payments/${PAYMENT_ID}/undo`]: { status: 200, body: payment() },
     })
     start(`/rachas/${BAR.id}`)
-    await user.click(await screen.findByRole('button', { name: /^Ana R\$ 20,00/ }))
+    await user.click(await screen.findByRole('button', { name: /^Aline R\$ 20,00/ }))
 
-    expect(await screen.findByRole('heading', { name: 'Ana te pagou R$ 20,00.' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Aline te pagou R$ 20,00.' })).toBeInTheDocument()
     expect(screen.getByText(/^Marcado por você hoje, às \d{2}:\d{2}\.$/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Apagar este pagamento' }))
-    expect(screen.getByText('Apagar o pagamento de Ana (R$ 20,00)?')).toBeInTheDocument()
+    expect(screen.getByText('Apagar o pagamento de Aline (R$ 20,00)?')).toBeInTheDocument()
     expect(screen.getByText('A dívida volta para a lista, e a mudança fica no histórico.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Sim, apagar' }))
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Apagado: o pagamento de Ana (R$ 20,00).')
+    expect(await screen.findByRole('status')).toHaveTextContent('Apagado: o pagamento de Aline (R$ 20,00).')
     expect(api.calls.some((c) => c.method === 'DELETE' && c.path === `${GROUP}/payments/${PAYMENT_ID}`)).toBe(true)
     await user.click(screen.getByRole('button', { name: 'Desfazer' }))
     expect(await screen.findByText('Pronto, desfeito.')).toBeInTheDocument()
@@ -293,13 +293,13 @@ describe('um pagamento', () => {
     const asBia = { ...WITH_BIA, you: BIA }
     mockApi(racha({ ...OWING, payments: [payment({ canDelete: false, recordedById: YOU })] }, asBia))
     const { unmount } = start(`/rachas/${BAR.id}/pagamentos/${PAYMENT_ID}`)
-    expect(await screen.findByRole('heading', { name: 'Ana pagou R$ 20,00 pra Lia.' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Aline pagou R$ 20,00 pra Lia.' })).toBeInTheDocument()
     expect(screen.getByText(/^Marcado por Lia hoje/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Apagar este pagamento' })).not.toBeInTheDocument()
     expect(screen.getByText('Só quem recebeu apaga este pagamento.')).toBeInTheDocument()
     unmount()
 
-    mockApi(racha({ ...OWING, payments: [payment({ to: ANA, from: DIEGO, canDelete: false })] }, asBia))
+    mockApi(racha({ ...OWING, payments: [payment({ to: ALINE, from: DIEGO, canDelete: false })] }, asBia))
     start(`/rachas/${BAR.id}/pagamentos/${PAYMENT_ID}`)
     expect(await screen.findByText('Só quem administra o racha apaga este pagamento.')).toBeInTheDocument()
   })

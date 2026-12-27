@@ -9,9 +9,9 @@ import { BAR, BAR_HISTORY, EMPTY_SETTLEMENT, EMPTY_TAB, LIA, mockApi } from '../
 import { axeViolations } from '../test/axe.ts'
 import { signInWithCode } from '../test/sign-in.ts'
 
-// O Bar do Zé: a Lia (você, admin), a Ana e o Diego (sem conta)
+// O Bar do Zé: a Lia (você, admin), a Aline e o Diego (sem conta)
 const YOU = BAR.you
-const ANA = BAR.members[1].id
+const ALINE = BAR.members[1].id
 const DIEGO = BAR.members[2].id
 const GROUP = `/api/groups/${BAR.id}`
 const PAYLOAD = '00020126360014BR.GOV.BCB.PIX0114+5511987654321520400005303986540530.005802BR5903LIA6006BRASIL62070503***6304ABCD'
@@ -22,20 +22,20 @@ const PIZZA = {
   description: 'Pizza',
   date: localToday(),
   total: 9000,
-  createdById: ANA,
+  createdById: ALINE,
   paymentMethod: 'single',
-  paidBy: [ANA],
+  paidBy: [ALINE],
   yourTotal: 3000,
   version: 1,
 }
 
 const pix = { type: 'phone', masked: 'Celular · (11) •••••-4321', informedById: null, payload: PAYLOAD }
 
-// Você deve R$ 30,00 à Ana, que tem chave (informada por você)
+// Você deve R$ 30,00 à Aline, que tem chave (informada por você)
 const YOU_OWE: Settlement = {
   ...(EMPTY_SETTLEMENT as Settlement),
   pending: 3000,
-  debts: [{ from: YOU, to: ANA, amount: 3000, merged: false, canMark: true, receiverHasPix: true, pix: { ...pix, informedById: YOU } }],
+  debts: [{ from: YOU, to: ALINE, amount: 3000, merged: false, canMark: true, receiverHasPix: true, pix: { ...pix, informedById: YOU } }],
 }
 
 // O Diego te deve R$ 30,00
@@ -86,21 +86,21 @@ describe('pagar pelo Pix', () => {
     mockApi(racha(YOU_OWE))
     start(`/rachas/${BAR.id}`)
 
-    expect(await screen.findByRole('button', { name: 'Pagar R$ 30,00 pra Ana com Pix' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Pagar R$ 30,00 pra Aline com Pix' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Pagar minha parte' }))
 
     expect(await screen.findByRole('heading', { name: 'R$ 30,00' })).toBeInTheDocument()
-    expect(window.location.pathname).toBe(`/rachas/${BAR.id}/pix/${YOU}/${ANA}`)
-    expect(screen.getByText('Pra Ana, do Bar do Zé.')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'QR code do Pix de R$ 30,00 pra Ana' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe(`/rachas/${BAR.id}/pix/${YOU}/${ALINE}`)
+    expect(screen.getByText('Pra Aline, do Bar do Zé.')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'QR code do Pix de R$ 30,00 pra Aline' })).toBeInTheDocument()
     expect(screen.getByText('Celular · (11) •••••-4321 · informada por Você')).toBeInTheDocument()
     expect(screen.getByText(PAYLOAD)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Copiar código' }))
     expect(writeText).toHaveBeenCalledWith(PAYLOAD)
     expect(screen.getByRole('button', { name: 'Código copiado!' })).toBeInTheDocument()
-    expect(screen.getByText('Depois do pagamento, Ana marca como pago no app.')).toBeInTheDocument()
-    const notice = screen.getByRole('link', { name: 'Avisar Ana no zap' })
-    expect(notice).toHaveAttribute('href', `https://wa.me/?text=${encodeURIComponent('Oi, Ana! Paguei R$ 30,00 do Bar do Zé pelo Pix.')}`)
+    expect(screen.getByText('Depois do pagamento, Aline marca como pago no app.')).toBeInTheDocument()
+    const notice = screen.getByRole('link', { name: 'Avisar Aline no zap' })
+    expect(notice).toHaveAttribute('href', `https://wa.me/?text=${encodeURIComponent('Oi, Aline! Paguei R$ 30,00 do Bar do Zé pelo Pix.')}`)
     expect(notice).toHaveAttribute('rel', 'noopener noreferrer')
   })
 
@@ -119,16 +119,16 @@ describe('pagar pelo Pix', () => {
 
   it('avisa quem vai pagar que a chave de quem recebe mudou há pouco tempo', async () => {
     mockApi(racha(withChangedKey(YOU_OWE)))
-    start(`/rachas/${BAR.id}/pix/${YOU}/${ANA}`)
+    start(`/rachas/${BAR.id}/pix/${YOU}/${ALINE}`)
 
     expect(await screen.findByRole('note')).toHaveTextContent(
-      'A chave Pix de Ana mudou há 2 dias. Confira o nome de quem recebe no app do banco antes de pagar.',
+      'A chave Pix de Aline mudou há 2 dias. Confira o nome de quem recebe no app do banco antes de pagar.',
     )
   })
 
   it('sem troca recente não há aviso, nem para quem mostra o próprio Pix', async () => {
     mockApi(racha(YOU_OWE))
-    const { unmount } = start(`/rachas/${BAR.id}/pix/${YOU}/${ANA}`)
+    const { unmount } = start(`/rachas/${BAR.id}/pix/${YOU}/${ALINE}`)
     expect(await screen.findByRole('img', { name: /QR code do Pix/ })).toBeInTheDocument()
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
     unmount()
@@ -149,14 +149,14 @@ describe('pagar pelo Pix', () => {
 
     mockApi(racha({ ...YOU_OWE, debts: [{ ...YOU_OWE.debts[0], pix: null, receiverHasPix: false }] }))
     start(`/rachas/${BAR.id}`)
-    expect(await screen.findByText('Ana ainda não cadastrou a chave Pix.')).toBeInTheDocument()
+    expect(await screen.findByText('Aline ainda não cadastrou a chave Pix.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Pagar R\$/ })).not.toBeInTheDocument()
   })
 
   it('quem administra vê "Adicionar a chave Pix" para quem não tem conta e não tem chave', async () => {
-    mockApi(racha({ ...OWED, debts: [{ from: DIEGO, to: ANA, amount: 1500, merged: false, canMark: true, receiverHasPix: false, pix: null }] }))
+    mockApi(racha({ ...OWED, debts: [{ from: DIEGO, to: ALINE, amount: 1500, merged: false, canMark: true, receiverHasPix: false, pix: null }] }))
     start(`/rachas/${BAR.id}`)
-    expect(await screen.findByRole('button', { name: 'Adicionar a chave Pix de Ana' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Adicionar a chave Pix de Aline' })).toBeInTheDocument()
   })
 })
 
@@ -278,33 +278,33 @@ describe('a chave de quem não tem conta', () => {
     const user = userEvent.setup()
     const api = mockApi({
       ...racha(OWED),
-      [`GET ${GROUP}/members/${ANA}/pix`]: { status: 204 },
-      [`PUT ${GROUP}/members/${ANA}/pix`]: { status: 200, body: { type: 'email', masked: 'E-mail · a•••@exemplo.com', informedById: YOU } },
+      [`GET ${GROUP}/members/${ALINE}/pix`]: { status: 204 },
+      [`PUT ${GROUP}/members/${ALINE}/pix`]: { status: 200, body: { type: 'email', masked: 'E-mail · a•••@exemplo.com', informedById: YOU } },
     })
-    start(`/rachas/${BAR.id}/pessoas/${ANA}`)
-    await user.click(await screen.findByRole('button', { name: 'Adicionar a chave Pix de Ana' }))
+    start(`/rachas/${BAR.id}/pessoas/${ALINE}`)
+    await user.click(await screen.findByRole('button', { name: 'Adicionar a chave Pix de Aline' }))
 
     await user.click(await screen.findByRole('button', { name: 'E-mail' }))
-    await user.type(screen.getByLabelText('E-mail'), 'ana@exemplo.com')
+    await user.type(screen.getByLabelText('E-mail'), 'aline@exemplo.com')
     const save = screen.getByRole('button', { name: 'Salvar a chave' })
     expect(save).toBeDisabled()
-    await user.click(screen.getByRole('checkbox', { name: 'Ana me passou esta chave pra receber' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Aline me passou esta chave pra receber' }))
     await user.click(save)
 
-    await waitFor(() => expect(window.location.pathname).toBe(`/rachas/${BAR.id}/pessoas/${ANA}`))
-    expect(api.calls.find((c) => c.method === 'PUT')!.body).toEqual({ type: 'email', value: 'ana@exemplo.com', authorized: true })
+    await waitFor(() => expect(window.location.pathname).toBe(`/rachas/${BAR.id}/pessoas/${ALINE}`))
+    expect(api.calls.find((c) => c.method === 'PUT')!.body).toEqual({ type: 'email', value: 'aline@exemplo.com', authorized: true })
   })
 })
 
 describe('acessibilidade das telas do Pix', () => {
   it.each([
-    ['pagar', `/rachas/${BAR.id}/pix/${YOU}/${ANA}`, YOU_OWE],
-    ['pagar com a chave trocada', `/rachas/${BAR.id}/pix/${YOU}/${ANA}`, withChangedKey(YOU_OWE)],
+    ['pagar', `/rachas/${BAR.id}/pix/${YOU}/${ALINE}`, YOU_OWE],
+    ['pagar com a chave trocada', `/rachas/${BAR.id}/pix/${YOU}/${ALINE}`, withChangedKey(YOU_OWE)],
     ['mostrar o meu Pix', `/rachas/${BAR.id}/pix/${DIEGO}/${YOU}`, OWED],
     ['a sua chave', '/perfil/pix', OWED],
-    ['a chave de quem não tem conta', `/rachas/${BAR.id}/pessoas/${ANA}/pix`, OWED],
+    ['a chave de quem não tem conta', `/rachas/${BAR.id}/pessoas/${ALINE}/pix`, OWED],
   ])('%s não tem violações da WCAG 2.2 AA', async (_, path, settlement) => {
-    mockApi({ ...racha(settlement), 'GET /api/me/pix': { status: 204 }, [`GET ${GROUP}/members/${ANA}/pix`]: { status: 204 } })
+    mockApi({ ...racha(settlement), 'GET /api/me/pix': { status: 204 }, [`GET ${GROUP}/members/${ALINE}/pix`]: { status: 204 } })
     const { container } = start(path)
     await waitFor(() => expect(container.querySelector('h1')).not.toBeNull())
     expect(await axeViolations(container)).toEqual([])

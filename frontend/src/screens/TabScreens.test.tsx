@@ -8,9 +8,9 @@ import { localToday } from '../money.ts'
 import { BAR, BAR_HISTORY, EMPTY_SETTLEMENT, EMPTY_TAB, LIA, mockApi, SUMMARIES } from '../test/api-mock.ts'
 import { axeViolations } from '../test/axe.ts'
 
-// O Bar do Zé: a Lia (você), a Ana e o Diego
+// O Bar do Zé: a Lia (você), a Aline e o Diego
 const YOU = BAR.you
-const ANA = BAR.members[1].id
+const ALINE = BAR.members[1].id
 const DIEGO = BAR.members[2].id
 const GROUP = `/api/groups/${BAR.id}`
 const BALDE_ID = '0193f0b2-0000-7000-8000-0000000000f1'
@@ -21,7 +21,7 @@ function order(overrides: Partial<TabOrder>): TabOrder {
     id: BALDE_ID,
     description: 'Balde',
     amount: 4500,
-    consumers: [YOU, ANA],
+    consumers: [YOU, ALINE],
     createdById: YOU,
     createdAt: new Date().toISOString(),
     version: 1,
@@ -30,7 +30,7 @@ function order(overrides: Partial<TabOrder>): TabOrder {
   }
 }
 
-// Um balde de R$ 45,00 (você e a Ana) e um pedido sem nome de R$ 30,00 (o Diego)
+// Um balde de R$ 45,00 (você e a Aline) e um pedido sem nome de R$ 30,00 (o Diego)
 const OPEN: Tab = { orders: [order({}), order({ id: PORCAO_ID, description: null, amount: 3000, consumers: [DIEGO] })], total: 7500 }
 
 const PIZZA = {
@@ -49,7 +49,7 @@ const SETTLED = { ...(EMPTY_SETTLEMENT as Settlement), status: 'settled' as cons
 const OWING: Settlement = {
   ...(EMPTY_SETTLEMENT as Settlement),
   pending: 3000,
-  debts: [{ from: ANA, to: YOU, amount: 3000, merged: false, canMark: true }],
+  debts: [{ from: ALINE, to: YOU, amount: 3000, merged: false, canMark: true }],
 }
 
 function racha({ tab = OPEN, expenses = [] as unknown[], settlement = EMPTY_SETTLEMENT as Settlement } = {}) {
@@ -84,7 +84,7 @@ describe('a comanda no Resumo', () => {
 
     const card = (await screen.findByRole('heading', { name: 'Comanda aberta' })).closest('div')!.parentElement!
     expect(card).toHaveTextContent('R$ 75,00')
-    expect(screen.getByRole('button', { name: 'Mudar Balde: R$ 45,00, de Você e Ana' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mudar Balde: R$ 45,00, de Você e Aline' })).toBeInTheDocument()
     // Sem nome, o pedido aparece pela posição na comanda
     expect(screen.getByRole('button', { name: 'Mudar Pedido 2: R$ 30,00, de Diego' })).toBeInTheDocument()
     expect(screen.getByText('Anote cada pedido quando chegar. No fim, feche a conta e confira com a do bar.')).toBeInTheDocument()
@@ -157,7 +157,7 @@ describe('anotar e mudar um pedido', () => {
     const user = userEvent.setup()
     const api = mockApi({
       ...racha({ tab: EMPTY_TAB }),
-      [`POST ${GROUP}/tab/orders`]: { status: 201, body: order({ amount: 10000, consumers: [YOU, ANA, DIEGO], undoUntil: new Date().toISOString() }) },
+      [`POST ${GROUP}/tab/orders`]: { status: 201, body: order({ amount: 10000, consumers: [YOU, ALINE, DIEGO], undoUntil: new Date().toISOString() }) },
       [`POST ${GROUP}/tab/orders/${BALDE_ID}/undo`]: { status: 204 },
     })
     start(`/rachas/${BAR.id}`)
@@ -175,7 +175,7 @@ describe('anotar e mudar um pedido', () => {
     expect(screen.getByText('R$ 33,33 pra cada um dos 3; você paga 1 centavo a mais.')).toBeInTheDocument()
     // Tocar de novo desmarca todos
     await user.click(within(who).getByRole('button', { name: 'Todo mundo' }))
-    expect(within(who).getByRole('button', { name: 'Ana' })).toHaveAttribute('aria-pressed', 'false')
+    expect(within(who).getByRole('button', { name: 'Aline' })).toHaveAttribute('aria-pressed', 'false')
     await user.click(within(who).getByRole('button', { name: 'Todo mundo' }))
     await user.click(anotar)
 
@@ -183,7 +183,7 @@ describe('anotar e mudar um pedido', () => {
     expect(api.calls.find((c) => c.method === 'POST' && c.path === `${GROUP}/tab/orders`)!.body).toEqual({
       description: 'Balde',
       amount: 10000,
-      consumers: [YOU, ANA, DIEGO],
+      consumers: [YOU, ALINE, DIEGO],
     })
     await user.click(screen.getByRole('button', { name: 'Desfazer' }))
     expect(await screen.findByText('Pronto, desfeito.')).toBeInTheDocument()
@@ -218,7 +218,7 @@ describe('anotar e mudar um pedido', () => {
     await user.type(value, '50')
     await user.click(screen.getByRole('button', { name: 'Salvar pedido' }))
     expect(await screen.findByRole('status')).toHaveTextContent('Balde atualizado.')
-    expect(api.calls.find((c) => c.method === 'PUT')!.body).toEqual({ description: 'Balde', amount: 5000, consumers: [YOU, ANA], version: 1 })
+    expect(api.calls.find((c) => c.method === 'PUT')!.body).toEqual({ description: 'Balde', amount: 5000, consumers: [YOU, ALINE], version: 1 })
     unmount()
 
     start(`/rachas/${BAR.id}/comanda/${BALDE_ID}`)
@@ -241,7 +241,7 @@ describe('fechar a conta', () => {
     total: 8250,
     shares: [
       { memberId: YOU, consumption: 2250, fee: 225, total: 2475, paid: 8250, extraCents: 0 },
-      { memberId: ANA, consumption: 2250, fee: 225, total: 2475, paid: 0, extraCents: 0 },
+      { memberId: ALINE, consumption: 2250, fee: 225, total: 2475, paid: 0, extraCents: 0 },
       { memberId: DIEGO, consumption: 3000, fee: 300, total: 3300, paid: 0, extraCents: 0 },
     ],
   }
@@ -267,7 +267,7 @@ describe('fechar a conta', () => {
 
   it('os pedidos viram a conta, e um pedido anotado no meio fica na comanda, com aviso', async () => {
     const user = userEvent.setup()
-    const late = order({ id: '0193f0b2-0000-7000-8000-0000000000f3', description: 'Água', amount: 800, consumers: [ANA] })
+    const late = order({ id: '0193f0b2-0000-7000-8000-0000000000f3', description: 'Água', amount: 800, consumers: [ALINE] })
     const api = mockApi({
       ...racha(),
       [`POST ${GROUP}/expenses/preview`]: { status: 200, body: PREVIEW },
@@ -295,7 +295,7 @@ describe('fechar a conta', () => {
     expect(body.expense.split).toEqual({
       method: 'items',
       items: [
-        { description: 'Balde', cents: 4500, consumers: [YOU, ANA] },
+        { description: 'Balde', cents: 4500, consumers: [YOU, ALINE] },
         { description: 'Pedido 2', cents: 3000, consumers: [DIEGO] },
       ],
     })

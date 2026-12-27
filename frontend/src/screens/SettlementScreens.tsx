@@ -162,7 +162,7 @@ function backOf(state: unknown): string | null {
   return state && typeof state === 'object' && 'back' in state && typeof state.back === 'string' ? state.back : null
 }
 
-// "Diego te pagou R$ 66,00.", "Você pagou R$ 30,00 pra Ana." ou "Diego pagou R$ 15,00 pra Ana."
+// "Diego te pagou R$ 66,00.", "Você pagou R$ 30,00 pra Aline." ou "Diego pagou R$ 15,00 pra Aline."
 function paymentSentence(group: Group, payment: Payment): string {
   const amount = formatMoney(payment.amount)
   if (payment.to === group.you) return `${displayName(group, payment.from)} te pagou ${amount}.`

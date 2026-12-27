@@ -17,7 +17,7 @@ public sealed class AccountDeletionTests(TestDatabase database) : IClassFixture<
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private static readonly string[] AnaAndBruno = ["Ana", "Bruno"];
+    private static readonly string[] AlineAndBruno = ["Aline", "Bruno"];
 
     private const string Today = "2026-11-19";
 
@@ -30,7 +30,7 @@ public sealed class AccountDeletionTests(TestDatabase database) : IClassFixture<
     private static readonly Uri Export = Url("/api/me/export");
 
     /// <summary>
-    /// O Bar do Zé da Lia (admin) com a Ana e o Bruno, só com o nome, e a Bia, que entrou pelo
+    /// O Bar do Zé da Lia (admin) com a Aline e o Bruno, só com o nome, e a Bia, que entrou pelo
     /// convite. O Caio tem conta, fora do racha.
     /// </summary>
     private sealed class TestRacha : IAsyncDisposable
@@ -67,7 +67,7 @@ public sealed class AccountDeletionTests(TestDatabase database) : IClassFixture<
             users[name] = (await app.LoginAsync(client, EmailOf(prefix, name))).User.Id;
             await client.PatchAsJsonAsync(Routes.Me, new { name }, Cancellation);
         }
-        var group = await CreateGroupAsync(lia, "Bar do Zé", AnaAndBruno);
+        var group = await CreateGroupAsync(lia, "Bar do Zé", AlineAndBruno);
         var invite = await InviteOfAsync(lia, group.Id);
         app.Time.Advance(TimeSpan.FromMinutes(1));
         await bia.PostAsJsonAsync(Url($"/api/invites/{invite}/join"), new { name = "Bia" }, Cancellation);
@@ -156,8 +156,8 @@ public sealed class AccountDeletionTests(TestDatabase database) : IClassFixture<
     public async Task Excluir_apaga_a_conta_e_o_nome_fica_no_racha_com_o_saldo()
     {
         await using var racha = await RachaAsync("excluir");
-        var (lia, ana, bruno, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bruno"), racha.IdOf("Bia"));
-        await ExpenseAsync(racha.Lia, racha.Group.Id, 12000, lia, [lia, ana, bruno, bia]);
+        var (lia, aline, bruno, bia) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bruno"), racha.IdOf("Bia"));
+        await ExpenseAsync(racha.Lia, racha.Group.Id, 12000, lia, [lia, aline, bruno, bia]);
         Assert.Equal(HttpStatusCode.OK, (await racha.Bia.PutAsJsonAsync(Url("/api/me/pix"), new { type = PixKeyTypes.Cpf, value = Cpf }, Cancellation)).StatusCode);
         // Um pedido de link ainda válido, com o e-mail dela
         await racha.Bia.PostAsJsonAsync(Routes.Link, new { email = EmailOf(racha.Prefix, "Bia") }, Cancellation);
@@ -198,15 +198,15 @@ public sealed class AccountDeletionTests(TestDatabase database) : IClassFixture<
     public async Task A_previa_mostra_as_dividas_e_o_que_acontece_com_cada_racha()
     {
         await using var racha = await RachaAsync("previa");
-        var (lia, ana, bruno, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bruno"), racha.IdOf("Bia"));
-        await ExpenseAsync(racha.Lia, racha.Group.Id, 12000, lia, [lia, ana, bruno, bia]);
+        var (lia, aline, bruno, bia) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bruno"), racha.IdOf("Bia"));
+        await ExpenseAsync(racha.Lia, racha.Group.Id, 12000, lia, [lia, aline, bruno, bia]);
         // Um racha só da Lia, sem contas, e outro só dela, com dívida
         racha.App.Time.Advance(TimeSpan.FromMinutes(1));
-        await CreateGroupAsync(racha.Lia, "Churrasco", AnaAndBruno);
+        await CreateGroupAsync(racha.Lia, "Churrasco", AlineAndBruno);
         racha.App.Time.Advance(TimeSpan.FromMinutes(1));
-        var owing = await CreateGroupAsync(racha.Lia, "Cinema", AnaAndBruno);
-        var owingAna = owing.Members.Single(m => m.Name == "Ana").Id;
-        await ExpenseAsync(racha.Lia, owing.Id, 2000, owingAna, [owing.You, owingAna]);
+        var owing = await CreateGroupAsync(racha.Lia, "Cinema", AlineAndBruno);
+        var owingAline = owing.Members.Single(m => m.Name == "Aline").Id;
+        await ExpenseAsync(racha.Lia, owing.Id, 2000, owingAline, [owing.You, owingAline]);
 
         var byLia = await PreviewAsync(racha.Lia);
         var byBia = await PreviewAsync(racha.Bia);
@@ -217,14 +217,14 @@ public sealed class AccountDeletionTests(TestDatabase database) : IClassFixture<
         Assert.Equal(["Cinema", "Churrasco", "Bar do Zé"], byLia.Groups.Select(g => g.Name));
         var cinema = byLia.Groups[0];
         Assert.Equal(GroupFates.Unattended, cinema.Fate);
-        Assert.Equal([new DebtLine("Ana", 1000)], cinema.YouOwe);
+        Assert.Equal([new DebtLine("Aline", 1000)], cinema.YouOwe);
         Assert.Equal(GroupFates.Deleted, byLia.Groups[1].Fate);
         Assert.Empty(byLia.Groups[1].YouOwe);
         var bar = byLia.Groups[2];
         Assert.Equal(GroupFates.Stays, bar.Fate);
         Assert.Equal("Bia", bar.NewAdmin);
         Assert.Empty(bar.YouOwe);
-        Assert.Equal([new DebtLine("Ana", 3000), new DebtLine("Bia", 3000), new DebtLine("Bruno", 3000)], bar.OwedToYou.OrderBy(d => d.Name));
+        Assert.Equal([new DebtLine("Aline", 3000), new DebtLine("Bia", 3000), new DebtLine("Bruno", 3000)], bar.OwedToYou.OrderBy(d => d.Name));
         // A Bia não é admin: ninguém novo vira admin quando ela sai
         var biaBar = Assert.Single(byBia.Groups);
         Assert.Null(biaBar.NewAdmin);
@@ -239,14 +239,14 @@ public sealed class AccountDeletionTests(TestDatabase database) : IClassFixture<
         await using var racha = await RachaAsync("ultima-admin");
         var lia = racha.IdOf("Lia");
         racha.App.Time.Advance(TimeSpan.FromMinutes(1));
-        var empty = await CreateGroupAsync(racha.Lia, "Churrasco", AnaAndBruno);
-        var owing = await CreateGroupAsync(racha.Lia, "Cinema", AnaAndBruno);
-        var owingAna = owing.Members.Single(m => m.Name == "Ana").Id;
-        await ExpenseAsync(racha.Lia, owing.Id, 2000, owingAna, [owing.You, owingAna]);
-        var tab = await CreateGroupAsync(racha.Lia, "Boteco", AnaAndBruno);
-        var tabAna = tab.Members.Single(m => m.Name == "Ana").Id;
+        var empty = await CreateGroupAsync(racha.Lia, "Churrasco", AlineAndBruno);
+        var owing = await CreateGroupAsync(racha.Lia, "Cinema", AlineAndBruno);
+        var owingAline = owing.Members.Single(m => m.Name == "Aline").Id;
+        await ExpenseAsync(racha.Lia, owing.Id, 2000, owingAline, [owing.You, owingAline]);
+        var tab = await CreateGroupAsync(racha.Lia, "Boteco", AlineAndBruno);
+        var tabAline = tab.Members.Single(m => m.Name == "Aline").Id;
         var order = await racha.Lia.PostAsJsonAsync(
-            Url($"/api/groups/{tab.Id}/tab/orders"), new { description = "Chope", amount = 1200, consumers = new[] { tabAna } }, Cancellation);
+            Url($"/api/groups/{tab.Id}/tab/orders"), new { description = "Chope", amount = 1200, consumers = new[] { tabAline } }, Cancellation);
         Assert.Equal(HttpStatusCode.Created, order.StatusCode);
 
         Assert.Equal(HttpStatusCode.NoContent, (await DeleteAsync(racha.Lia)).StatusCode);
@@ -271,8 +271,8 @@ public sealed class AccountDeletionTests(TestDatabase database) : IClassFixture<
     public async Task Quem_volta_entra_de_novo_e_assume_o_nome_pelo_convite()
     {
         await using var racha = await RachaAsync("voltar");
-        var (lia, ana, bruno, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bruno"), racha.IdOf("Bia"));
-        await ExpenseAsync(racha.Lia, racha.Group.Id, 12000, lia, [lia, ana, bruno, bia]);
+        var (lia, aline, bruno, bia) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bruno"), racha.IdOf("Bia"));
+        await ExpenseAsync(racha.Lia, racha.Group.Id, 12000, lia, [lia, aline, bruno, bia]);
         Assert.Equal(HttpStatusCode.NoContent, (await DeleteAsync(racha.Bia)).StatusCode);
 
         var login = await racha.App.LoginAsync(racha.Bia, EmailOf(racha.Prefix, "Bia"));
@@ -289,19 +289,19 @@ public sealed class AccountDeletionTests(TestDatabase database) : IClassFixture<
     public async Task A_chave_informada_por_um_admin_sai_junto()
     {
         await using var racha = await RachaAsync("chave-informada");
-        var ana = racha.IdOf("Ana");
+        var aline = racha.IdOf("Aline");
         var informed = await racha.Lia.PutAsJsonAsync(
-            racha.Path($"/members/{ana}/pix"), new { type = PixKeyTypes.Phone, value = "(11) 98765-4321", authorized = true }, Cancellation);
+            racha.Path($"/members/{aline}/pix"), new { type = PixKeyTypes.Phone, value = "(11) 98765-4321", authorized = true }, Cancellation);
         Assert.Equal(HttpStatusCode.OK, informed.StatusCode);
-        // A Ana cria a conta e assume o nome, sem cadastrar a própria chave
-        using var anaClient = racha.App.CreateApiClient();
-        await racha.App.LoginAsync(anaClient, EmailOf(racha.Prefix, "Ana"));
-        await anaClient.PostAsJsonAsync(Url($"/api/invites/{racha.Invite}/join"), new { memberId = ana }, Cancellation);
+        // A Aline cria a conta e assume o nome, sem cadastrar a própria chave
+        using var alineClient = racha.App.CreateApiClient();
+        await racha.App.LoginAsync(alineClient, EmailOf(racha.Prefix, "Aline"));
+        await alineClient.PostAsJsonAsync(Url($"/api/invites/{racha.Invite}/join"), new { memberId = aline }, Cancellation);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await DeleteAsync(anaClient)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await DeleteAsync(alineClient)).StatusCode);
 
         await using var db = database.CreateContext();
-        var member = await db.Members.SingleAsync(m => m.Id == ana, Cancellation);
+        var member = await db.Members.SingleAsync(m => m.Id == aline, Cancellation);
         Assert.Null(member.PixKey);
         Assert.Null(member.PixType);
         Assert.Null(member.PixInformedByMemberId);
@@ -348,10 +348,10 @@ public sealed class AccountDeletionTests(TestDatabase database) : IClassFixture<
     public async Task Exportar_baixa_um_json_com_o_que_a_pessoa_ve_no_app()
     {
         await using var racha = await RachaAsync("exportar");
-        var (lia, ana, bruno, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bruno"), racha.IdOf("Bia"));
-        await ExpenseAsync(racha.Lia, racha.Group.Id, 12000, lia, [lia, ana, bruno, bia]);
+        var (lia, aline, bruno, bia) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bruno"), racha.IdOf("Bia"));
+        await ExpenseAsync(racha.Lia, racha.Group.Id, 12000, lia, [lia, aline, bruno, bia]);
         Assert.Equal(HttpStatusCode.Created, (await racha.Lia.PostAsJsonAsync(racha.Path("/payments"), new { from = bia, to = lia, amount = 3000 }, Cancellation)).StatusCode);
-        await racha.Lia.PostAsJsonAsync(racha.Path("/tab/orders"), new { description = "Chope", amount = 1200, consumers = new[] { ana } }, Cancellation);
+        await racha.Lia.PostAsJsonAsync(racha.Path("/tab/orders"), new { description = "Chope", amount = 1200, consumers = new[] { aline } }, Cancellation);
         await racha.Lia.PutAsJsonAsync(Url("/api/me/pix"), new { type = PixKeyTypes.Cpf, value = Cpf }, Cancellation);
 
         var response = await racha.Lia.GetAsync(Export, Cancellation);
@@ -380,7 +380,7 @@ public sealed class AccountDeletionTests(TestDatabase database) : IClassFixture<
         Assert.Equal("Bar do Zé", group.Name);
         Assert.Equal("quick", group.Kind);
         Assert.Equal(lia, group.You);
-        Assert.Equal(["Ana", "Bia", "Bruno", "Lia"], group.Members.Select(m => m.Name));
+        Assert.Equal(["Aline", "Bia", "Bruno", "Lia"], group.Members.Select(m => m.Name));
         var expense = Assert.Single(group.Expenses);
         Assert.Equal(12000, expense.Total);
         Assert.Equal(4, expense.Shares.Count);

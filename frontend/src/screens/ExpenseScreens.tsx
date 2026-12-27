@@ -120,7 +120,7 @@ function capitalized(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-// "Ana", "Ana e Bia", "Ana, Bia e Caio"
+// "Aline", "Aline e Bia", "Aline, Bia e Caio"
 function joinNames(names: string[]): string {
   return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`
 }

@@ -140,7 +140,7 @@ public sealed class GoogleTests(TestDatabase database) : IClassFixture<TestDatab
     [Theory]
     [InlineData("Lia", "Lia")]
     [InlineData("  Maria Clara  ", "Maria Clara")]
-    [InlineData("Ana Beatriz de Souza Albuquerque Cavalcanti Fernandes Pinheiro", "Ana Beatriz de Souza Albuquerque Cavalcanti Fernandes")]
+    [InlineData("Aline Beatriz de Souza Albuquerque Cavalcanti Fernandes Pinheiro", "Aline Beatriz de Souza Albuquerque Cavalcanti Fernandes")]
     [InlineData(null, null)]
     public void O_nome_do_Google_e_encurtado_sem_partir_palavras(string? name, string? expected) =>
         Assert.Equal(expected, GoogleLoginService.ShortName(name));

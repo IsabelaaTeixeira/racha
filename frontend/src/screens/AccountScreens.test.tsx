@@ -25,7 +25,7 @@ const PREVIEW: DeletionPreview = {
       name: 'Bar do Zé',
       fate: 'stays',
       newAdmin: 'Bia',
-      youOwe: [{ name: 'Ana', amount: 3000 }],
+      youOwe: [{ name: 'Aline', amount: 3000 }],
       owedToYou: [{ name: 'Diego', amount: 2000 }],
     },
     { id: '0193f0b2-0000-7000-8000-0000000000b2', name: 'Churrasco', fate: 'deleted', newAdmin: null, youOwe: [], owedToYou: [] },
@@ -113,7 +113,7 @@ describe('excluir a conta', () => {
     expect(await screen.findByRole('heading', { name: 'Excluir a sua conta' })).toBeInTheDocument()
     const groups = within(screen.getByRole('list')).getAllByRole('listitem')
     expect(groups.map((g) => g.textContent)).toEqual([
-      'Bar do ZéVocê deve R$ 30,00 pra Ana.Diego te deve R$ 20,00.Bia vira admin.',
+      'Bar do ZéVocê deve R$ 30,00 pra Aline.Diego te deve R$ 20,00.Bia vira admin.',
       'ChurrascoO racha é apagado junto: só você tinha conta nele, e ninguém deve nada.',
       'CinemaO racha fica sem ninguém com conta. Ele continua no link de consulta, e quem entrar pelo convite vira admin.',
     ])

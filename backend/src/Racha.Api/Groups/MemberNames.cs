@@ -25,7 +25,7 @@ public static partial class MemberNames
         return clean;
     }
 
-    /// <summary>A chave que não deixa haver duas "Ana" (ou "ana") no mesmo racha.</summary>
+    /// <summary>A chave que não deixa haver duas "Aline" (ou "aline") no mesmo racha.</summary>
     public static string Key(string normalizedName) => normalizedName.ToLowerInvariant();
 
     /// <summary>

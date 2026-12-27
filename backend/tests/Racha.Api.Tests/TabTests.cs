@@ -17,7 +17,7 @@ public sealed class TabTests(TestDatabase database) : IClassFixture<TestDatabase
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    private static readonly string[] AnaAndBruno = ["Ana", "Bruno"];
+    private static readonly string[] AlineAndBruno = ["Aline", "Bruno"];
 
     // O relógio dos testes começa em 19/11/2026, ao meio-dia em UTC
     private const string Today = "2026-11-19";
@@ -25,7 +25,7 @@ public sealed class TabTests(TestDatabase database) : IClassFixture<TestDatabase
     private static Uri Url(string path) => new(path, UriKind.Relative);
 
     /// <summary>
-    /// Um racha da Lia (admin) com a Ana e o Bruno, só com o nome. A Bia entra pelo convite (tem
+    /// Um racha da Lia (admin) com a Aline e o Bruno, só com o nome. A Bia entra pelo convite (tem
     /// conta, não é admin). O Caio tem conta, mas não está no racha.
     /// </summary>
     private sealed class TestRacha : IAsyncDisposable
@@ -58,7 +58,7 @@ public sealed class TabTests(TestDatabase database) : IClassFixture<TestDatabase
             await app.LoginAsync(client, $"{prefix}-{name.ToLowerInvariant()}@exemplo.com");
             await client.PatchAsJsonAsync(Routes.Me, new { name }, Cancellation);
         }
-        var created = await lia.PostAsJsonAsync(Url("/api/groups"), new { name = "Bar do Zé", kind, people = AnaAndBruno }, Cancellation);
+        var created = await lia.PostAsJsonAsync(Url("/api/groups"), new { name = "Bar do Zé", kind, people = AlineAndBruno }, Cancellation);
         var group = (await created.Content.ReadFromJsonAsync<GroupResponse>(Cancellation))!;
         var invite = (await lia.GetFromJsonAsync<InviteResponse>(Url($"/api/groups/{group.Id}/invite"), Cancellation))!;
         app.Time.Advance(TimeSpan.FromMinutes(1));
@@ -110,15 +110,15 @@ public sealed class TabTests(TestDatabase database) : IClassFixture<TestDatabase
     public async Task Qualquer_pessoa_anota_e_o_primeiro_pedido_abre_a_comanda()
     {
         await using var racha = await RachaAsync("anotar");
-        var (lia, ana, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bia"));
-        var balde = await AddedAsync(racha, racha.Lia, "  Balde   de cerveja ", 4500, [lia, ana]);
+        var (lia, aline, bia) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bia"));
+        var balde = await AddedAsync(racha, racha.Lia, "  Balde   de cerveja ", 4500, [lia, aline]);
         await AddedAsync(racha, racha.Bia, "", 3000, [bia]);
 
         var tab = await TabAsync(racha, racha.Bia);
         var history = await HistoryAsync(racha);
 
         Assert.Equal("Balde de cerveja", balde.Description);
-        Assert.Equal([lia, ana], balde.Consumers);
+        Assert.Equal([lia, aline], balde.Consumers);
         Assert.NotNull(balde.UndoUntil);
         Assert.Equal((2, 7500L), (tab.Orders.Count, tab.Total));
         // Sem nome, o pedido fica sem descrição (o site mostra "Pedido 2")
@@ -175,18 +175,18 @@ public sealed class TabTests(TestDatabase database) : IClassFixture<TestDatabase
     public async Task Qualquer_pessoa_muda_um_pedido_e_a_segunda_mudanca_ao_mesmo_tempo_e_avisada()
     {
         await using var racha = await RachaAsync("mudar");
-        var (lia, ana, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bia"));
+        var (lia, aline, bia) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bia"));
         var balde = await AddedAsync(racha, racha.Lia, "Balde", 4500, [lia]);
 
         var byBia = await racha.Bia.PutAsJsonAsync(
-            racha.Path($"/tab/orders/{balde.Id}"), new { description = "Balde", amount = 5000, consumers = new[] { lia, ana }, version = balde.Version }, Cancellation);
+            racha.Path($"/tab/orders/{balde.Id}"), new { description = "Balde", amount = 5000, consumers = new[] { lia, aline }, version = balde.Version }, Cancellation);
         var stale = await racha.Lia.PutAsJsonAsync(
             racha.Path($"/tab/orders/{balde.Id}"), new { description = "Balde", amount = 4000, consumers = new[] { lia }, version = balde.Version }, Cancellation);
 
         Assert.Equal(HttpStatusCode.OK, byBia.StatusCode);
         var changed = (await byBia.Content.ReadFromJsonAsync<OrderResponse>(Cancellation))!;
         Assert.Equal((5000L, 2), (changed.Amount, changed.Version));
-        Assert.Equal([lia, ana], changed.Consumers);
+        Assert.Equal([lia, aline], changed.Consumers);
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         Assert.Equal("Esse pedido mudou enquanto você editava. Veja como ele ficou.", await ErrorOf(stale));
         var line = (await HistoryAsync(racha)).First(e => e.Type == GroupEventTypes.OrderChanged);
@@ -236,10 +236,10 @@ public sealed class TabTests(TestDatabase database) : IClassFixture<TestDatabase
     public async Task Fechar_a_conta_lanca_a_conta_e_esvazia_a_comanda()
     {
         await using var racha = await RachaAsync("fechar");
-        var (lia, ana, bia) = (racha.IdOf("Lia"), racha.IdOf("Ana"), racha.IdOf("Bia"));
+        var (lia, aline, bia) = (racha.IdOf("Lia"), racha.IdOf("Aline"), racha.IdOf("Bia"));
         var orders = new[]
         {
-            await AddedAsync(racha, racha.Lia, "Balde", 4500, [lia, ana]),
+            await AddedAsync(racha, racha.Lia, "Balde", 4500, [lia, aline]),
             await AddedAsync(racha, racha.Bia, "Porção", 3000, [bia]),
         };
 
@@ -253,7 +253,7 @@ public sealed class TabTests(TestDatabase database) : IClassFixture<TestDatabase
         Assert.Empty((await TabAsync(racha)).Orders);
         Assert.Null((await HomeAsync(racha)).OpenTab);
         var settlement = (await racha.Lia.GetFromJsonAsync<SettlementResponse>(racha.Path("/settlement"), Cancellation))!;
-        Assert.Equal([(bia, lia, 3000L), (ana, lia, 2250L)], settlement.Debts.Select(d => (d.From, d.To, d.Amount)));
+        Assert.Equal([(bia, lia, 3000L), (aline, lia, 2250L)], settlement.Debts.Select(d => (d.From, d.To, d.Amount)));
         // O histórico registra o fechamento no lugar do lançamento
         var history = await HistoryAsync(racha);
         var line = history.Single(e => e.Type == GroupEventTypes.TabClosed);
@@ -332,8 +332,8 @@ public sealed class TabTests(TestDatabase database) : IClassFixture<TestDatabase
     public async Task Com_a_comanda_aberta_o_racha_nao_se_encerra_e_anotar_reabre()
     {
         await using var racha = await RachaAsync("naoencerra");
-        var (lia, ana) = (racha.IdOf("Lia"), racha.IdOf("Ana"));
-        var first = new[] { await AddedAsync(racha, racha.Lia, "Balde", 4000, [lia, ana]) };
+        var (lia, aline) = (racha.IdOf("Lia"), racha.IdOf("Aline"));
+        var first = new[] { await AddedAsync(racha, racha.Lia, "Balde", 4000, [lia, aline]) };
         await CloseAsync(racha, racha.Lia, first);
         // Com a dívida em aberto, a Lia encerra com pendência
         Assert.Equal(HttpStatusCode.NoContent, (await racha.Lia.PostAsync(racha.Path("/close"), null, Cancellation)).StatusCode);
@@ -344,7 +344,7 @@ public sealed class TabTests(TestDatabase database) : IClassFixture<TestDatabase
         var settlement = (await racha.Lia.GetFromJsonAsync<SettlementResponse>(racha.Path("/settlement"), Cancellation))!;
         var close = await racha.Lia.PostAsync(racha.Path("/close"), null, Cancellation);
         // Mesmo com tudo pago, a comanda aberta segura o racha aberto
-        await racha.Lia.PostAsJsonAsync(racha.Path("/payments"), new { from = ana, to = lia, amount = 2000 }, Cancellation);
+        await racha.Lia.PostAsJsonAsync(racha.Path("/payments"), new { from = aline, to = lia, amount = 2000 }, Cancellation);
         var home = await HomeAsync(racha);
 
         Assert.Equal(SettlementStatus.Open, settlement.Status);
@@ -358,9 +358,9 @@ public sealed class TabTests(TestDatabase database) : IClassFixture<TestDatabase
     public async Task Um_nome_num_pedido_nao_sai_do_racha_e_apagar_o_racha_leva_a_comanda()
     {
         await using var racha = await RachaAsync("nomepedido");
-        var balde = await AddedAsync(racha, racha.Lia, "Balde", 4500, [racha.IdOf("Ana")]);
+        var balde = await AddedAsync(racha, racha.Lia, "Balde", 4500, [racha.IdOf("Aline")]);
 
-        var remove = await racha.Lia.DeleteAsync(racha.Path($"/members/{racha.IdOf("Ana")}"), Cancellation);
+        var remove = await racha.Lia.DeleteAsync(racha.Path($"/members/{racha.IdOf("Aline")}"), Cancellation);
         var delete = await racha.Lia.DeleteAsync(racha.Path(), Cancellation);
 
         Assert.Equal(HttpStatusCode.Conflict, remove.StatusCode);

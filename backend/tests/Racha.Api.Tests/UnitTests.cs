@@ -24,7 +24,7 @@ public sealed class UnitTests
 
     [Theory]
     [InlineData("  Lia@Exemplo.COM ", "lia@exemplo.com")]
-    [InlineData("ana.silva+racha@gmail.com", "ana.silva+racha@gmail.com")]
+    [InlineData("aline.silva+racha@gmail.com", "aline.silva+racha@gmail.com")]
     [InlineData("lia", null)]
     [InlineData("lia@exemplo", null)]
     [InlineData("lia @exemplo.com", null)]
@@ -34,7 +34,7 @@ public sealed class UnitTests
     // Formatos que um servidor de e-mail poderia ler como outro endereço (ou mais de um)
     [InlineData("a1<lia@exemplo.com>", null)]
     [InlineData("\"x\"<lia@exemplo.com>", null)]
-    [InlineData("lia@exemplo.com,ana@exemplo.com", null)]
+    [InlineData("lia@exemplo.com,aline@exemplo.com", null)]
     [InlineData("lia@exemplo.com,x", null)]
     [InlineData("lia@exemplo.com;x", null)]
     [InlineData("lia(1)@exemplo.com", null)]
