@@ -38,3 +38,14 @@ describe('o que a privacidade diz do link de consulta', () => {
     expect(screen.getByText(/^Com as pessoas dos seus rachas/)).toHaveTextContent(/link de consulta/)
   })
 })
+
+// A região do servidor (deploy/README.md): se ela mudar, a página muda junto
+describe('o que a privacidade diz de onde ficam os dados', () => {
+  it('avisa que o servidor fica no Chile, no resumo e no texto', () => {
+    render(<SessionContext.Provider value={anonymous}><PrivacyScreen /></SessionContext.Provider>)
+    expect(screen.getByText(/^Com as pessoas dos seus rachas/)).toHaveTextContent(/O servidor fica no Chile/)
+    expect(screen.getByText(/^E com os serviços que mantêm o app no ar/)).toHaveTextContent(
+      /O servidor, que guarda os dados do app, fica no Chile/,
+    )
+  })
+})
