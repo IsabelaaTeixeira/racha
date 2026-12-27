@@ -22,6 +22,12 @@ O script roda sozinho na primeira vez que a máquina liga e leva uns 5 minutos. 
 sudo tail -f /var/log/cloud-init-output.log   # termina com "servidor pronto"
 ```
 
+Se esse arquivo não existir ou não falar de "servidor pronto", o campo *Custom data* foi vazio. Rode o script da sua máquina, na pasta do repositório (ele pode rodar mais de uma vez):
+
+```bash
+ssh SEU_USUARIO@IP "cat > setup.sh && sudo bash setup.sh 2>&1 | tee setup.log" < deploy/server/setup.sh
+```
+
 Portas publicadas pelo Docker (`ports:` no compose) passam por fora do ufw. Por isso só o Caddy publica portas; o banco e a API ficam apenas na rede interna do Docker.
 
 ## 2. O domínio e a chave do GitHub Actions
@@ -34,7 +40,7 @@ Portas publicadas pelo Docker (`ports:` no compose) passam por fora do ufw. Por 
    ssh-keyscan -t ed25519 SEU_DOMINIO > known_hosts_vps
    ```
 
-3. No GitHub, em *Settings → Secrets and variables → Actions*, crie os **secrets** `VPS_HOST`, `VPS_USER` (`deploy`), `VPS_SSH_KEY` (conteúdo de `racha-deploy`, a chave privada) e `VPS_KNOWN_HOSTS` (conteúdo de `known_hosts_vps`).
+3. No GitHub, em *Settings → Environments*, crie o ambiente `production` e deixe só o ramo `main` publicar nele (*Deployment branches → Selected branches*). Assim, nenhum outro ramo lê a chave do servidor. Dentro do ambiente, crie os **secrets** `VPS_HOST`, `VPS_USER` (`deploy`), `VPS_SSH_KEY` (conteúdo de `racha-deploy`, a chave privada) e `VPS_KNOWN_HOSTS` (conteúdo de `known_hosts_vps`).
 
 Essa chave só consegue pedir "publique o commit tal". Ela não abre um terminal nem envia arquivos: o `docker-compose.yml` vem de dentro da imagem `racha-backup` do commit pedido.
 
@@ -145,7 +151,9 @@ O Caddy grava cada pedido em dois arquivos, que viram outro à meia-noite (UTC) 
 - **Completo** (volume `logs-completo`): com o IP inteiro, por no máximo 7 dias. Serve para bloquear um ataque ou responder a um pedido da Justiça. Só o Caddy enxerga este volume.
 - **Mascarado** (volume `logs-mascarado`): sem o final do IP (`177.10.20.0`), por no máximo 30 dias. A API lê esta pasta de hora em hora e guarda só os totais de cada dia, sem IP, na tabela `daily_visits`.
 
-Nos dois, os códigos secretos dos convites e dos links de consulta aparecem como `codigo`, e o cabeçalho Referer não é gravado. A saída do container (`docker compose logs web`) não recebe os pedidos.
+Nos dois, os códigos secretos dos convites e dos links de consulta aparecem como `codigo`, e não são gravados o que vem depois do `?`, o cabeçalho Referer nem o Location. A saída do container (`docker compose logs web`) não recebe nenhum pedido, nem os que falham: a falha vai para o completo, com o motivo em `msg` e o nome `http.log.error.racha`, além da linha comum do pedido.
+
+Quem confere é o [`check-logs.sh`](../frontend/scripts/check-logs.sh), no CI. Para testar uma mudança no `Caddyfile`: `frontend/scripts/check-logs.sh ghcr.io/isabelaateixeira/racha-web:latest frontend/Caddyfile`.
 
 Para ler um registro (aqui, os pedidos de hoje com erro 5xx; o `jq` roda no servidor, `sudo apt install jq`):
 
