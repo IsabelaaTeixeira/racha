@@ -25,6 +25,6 @@ Sem internet, o app abre, avisa e tenta de novo sozinho. **Nenhum dado de racha 
 
 - Um código só atende celular e computador, e uma versão nova chega a todos sem passar por loja.
 - Não há cópia das contas nem das dívidas esquecida no celular de ninguém. Em troca, não dá para anotar um pedido sem sinal.
-- A versão nova baixa em segundo plano e entra na próxima abertura, nunca no meio de um lançamento.
+- Com internet, o app abre sempre na versão mais nova. Se uma versão sai com o app aberto, ele troca sozinho numa tela sem nada digitado, nunca no meio de um lançamento. (Até 27/12/2026, a versão nova só aparecia na segunda abertura.)
 - No iPhone, o app instalado tem login separado do Safari. Foi isso que trouxe o código de 6 dígitos da [decisão 0003](0003-login-sem-senha.md).
 - Não há notificações no celular. Os lembretes previstos são por e-mail.

@@ -1,6 +1,6 @@
 // De onde o service worker responde cada pedido do site. Fica separado dele para ter teste.
 //   network: o navegador busca normalmente, e nada é guardado;
-//   shell:   uma tela do app (/, /perfil, ...): a página guardada, que abre mesmo sem internet;
+//   shell:   uma tela do app (/, /perfil, ...): a página do servidor ou, sem internet, a guardada;
 //   cache:   um arquivo do site (JS, CSS, fonte, ícone): o guardado, ou a rede se não houver.
 export type Route = 'network' | 'shell' | 'cache'
 
