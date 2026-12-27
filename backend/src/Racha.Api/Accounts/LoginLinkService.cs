@@ -41,7 +41,9 @@ public sealed partial class LoginLinkService(
 {
     /// <summary>
     /// O e-mail em minúsculas e sem espaços nas pontas, ou null se não tiver cara de e-mail
-    /// (um @ e um domínio com ponto). Minúsculas evitam duas contas para o mesmo endereço.
+    /// (um @ e um domínio com ponto). Minúsculas evitam duas contas para o mesmo endereço, e só
+    /// passam os caracteres de um endereço puro: "x&lt;ana@exemplo.com&gt;" ou "ana@exemplo.com,x"
+    /// seriam lidos por um servidor de e-mail como o da Ana, driblando o limite por e-mail.
     /// </summary>
     public static string? NormalizeEmail(string? email)
     {
@@ -213,6 +215,8 @@ public sealed partial class LoginLinkService(
         }
     }
 
-    [GeneratedRegex(@"^[^\s@]{1,64}@[^\s@]+\.[^\s@]+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"^(?=[^@]{1,64}@)[a-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]\z",
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]
     private static partial Regex EmailShape();
 }

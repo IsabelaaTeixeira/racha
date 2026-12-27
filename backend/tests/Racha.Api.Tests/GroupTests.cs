@@ -288,4 +288,20 @@ public sealed class GroupTests(TestDatabase database) : IClassFixture<TestDataba
         Assert.Null(MemberNames.Normalize("Ana\u0001", 60));
         Assert.Equal(MemberNames.Key("ANA"), MemberNames.Key("ana"));
     }
+
+    [Theory]
+    [InlineData("An\u200Ba", "Ana")] // espaço de largura zero
+    [InlineData("\u202EanA\u202C", "anA")] // inverte a ordem das letras na tela
+    [InlineData("A\u200Dna", "Ana")] // a emenda dos emojis, fora de um emoji
+    [InlineData("Ana\u200D", "Ana")]
+    [InlineData("Ana\u00AD", "Ana")] // hífen invisível
+    [InlineData("Ana\u3164", "Ana")] // letra coreana em branco
+    [InlineData("Ana\u2800", "Ana")] // braille em branco
+    [InlineData("Ana \u200B Paula", "Ana Paula")]
+    [InlineData("\u200B\u3164", null)]
+    [InlineData("Família 👨‍👩‍👧", "Família 👨‍👩‍👧")]
+    [InlineData("Ana 👩🏽‍⚕️", "Ana 👩🏽‍⚕️")]
+    [InlineData("Bia ❤️‍🔥", "Bia ❤️‍🔥")]
+    public void Letras_invisiveis_saem_dos_nomes_e_os_emojis_ficam(string name, string? expected) =>
+        Assert.Equal(expected, MemberNames.Normalize(name, 60));
 }

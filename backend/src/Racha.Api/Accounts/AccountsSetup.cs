@@ -24,6 +24,7 @@ public static class AccountsSetup
         services.AddScoped<AccountDeletionService>();
         services.AddScoped<AccountExportService>();
         services.AddSingleton<LoginCodes>();
+        services.AddSingleton<LoginEmailQuota>();
 
         services.AddAuthentication(SessionAuthenticationHandler.SchemeName)
             .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(SessionAuthenticationHandler.SchemeName, null)
@@ -34,7 +35,7 @@ public static class AccountsSetup
         services.AddHostedService(provider => provider.GetRequiredService<ExpiredRecordsCleanup>());
 
         // Limite por IP para pedir links e para usá-los. O limite por e-mail fica no
-        // LoginLinkService, porque depende do que está no banco.
+        // LoginLinkService, porque depende do que está no banco, e o do dia, no LoginEmailQuota.
         services.AddRateLimiter(limiter =>
         {
             limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -50,11 +51,12 @@ public static class AccountsSetup
         return services;
     }
 
+    internal static string IpOf(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "desconhecido";
+
     private static RateLimitPartition<string> PerIp(HttpContext context, Func<AccountsOptions, int> permits)
     {
         var settings = context.RequestServices.GetRequiredService<IOptions<AccountsOptions>>().Value;
-        var ip = context.Connection.RemoteIpAddress?.ToString() ?? "desconhecido";
-        return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
+        return RateLimitPartition.GetFixedWindowLimiter(IpOf(context), _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = permits(settings),
             Window = settings.IpWindow,

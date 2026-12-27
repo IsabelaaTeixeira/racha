@@ -31,6 +31,13 @@ public sealed class AccountsOptions
     /// <summary>Quantos pedidos de link e de entrada um mesmo IP pode fazer por janela.</summary>
     public int LinkRequestsPerIp { get; set; } = 10;
 
+    /// <summary>
+    /// Quantos e-mails de login um mesmo IP pode pedir em 24 horas. O plano do Resend manda 100 por
+    /// dia para o site todo: sem isto, uma pessoa só gastaria todos (revisão de 27/12/2026). Sobra
+    /// folga para uma rede dividida por muita gente, como a de um bar ou a do celular.
+    /// </summary>
+    public int LinkRequestsPerIpPerDay { get; set; } = 30;
+
     public int VerifyRequestsPerIp { get; set; } = 30;
 
     /// <summary>Quantas vezes um mesmo IP abre ou usa links de convite por janela.</summary>

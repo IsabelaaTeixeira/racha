@@ -49,6 +49,7 @@ public sealed class LoginLinkTests(TestDatabase database) : IClassFixture<TestDa
     [InlineData("lia@exemplo")]
     [InlineData("lia @exemplo.com")]
     [InlineData("@exemplo.com")]
+    [InlineData("a1<lia@exemplo.com>")]
     public async Task E_mail_sem_cara_de_e_mail_e_recusado(string email)
     {
         await using var app = new RachaApp(database);
