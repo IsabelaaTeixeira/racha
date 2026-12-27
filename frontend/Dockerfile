@@ -1,5 +1,5 @@
 # Etapa 1: gera os arquivos estáticos (HTML, JS e CSS)
-FROM node:26-alpine AS build
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 
 WORKDIR /app
 
@@ -26,7 +26,7 @@ COPY caddy/main.go ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /caddy .
 
 # Etapa 3: o Caddy serve os estáticos e encaminha /api para a API
-FROM caddy:2-alpine
+FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 
 # O binário compilado na etapa 2 fica no lugar do oficial
 COPY --from=caddy /caddy /usr/bin/caddy

@@ -1,7 +1,7 @@
 # Abre PRs semanais com atualizações de dependências.
 # Atualizações menores e correções vêm agrupadas num PR só, para não lotar a lista de PRs.
 #
-# Versão principal do .NET e do Node é decisão nossa, não do Dependabot: ficamos em
+# Versão principal do .NET, do Node e do Postgres é decisão nossa, não do Dependabot: ficamos em
 # versões LTS e trocamos de propósito, com o projeto todo junto (SDK, imagens, CI e
 # pacotes). Por isso essas atualizações principais são ignoradas aqui. Correções e
 # versões menores continuam chegando normalmente.
@@ -63,6 +63,21 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: "node"
         update-types: [version-update:semver-major]
+
+  # O Postgres dos arquivos compose: desenvolvimento, produção e teste do backup. Vem num PR só,
+  # para os três andarem juntos. A versão principal pede migrar os dados do banco
+  - package-ecosystem: docker-compose
+    directories: [/, /deploy, /backup/test]
+    schedule:
+      interval: weekly
+    groups:
+      compose-images:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "postgres"
+        update-types: [version-update:semver-major]
+      # As nossas imagens, montadas na hora pelo teste do backup: não existem em nenhum registro
+      - dependency-name: "racha-*"
 
   - package-ecosystem: github-actions
     directory: /
