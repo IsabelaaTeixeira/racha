@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Racha.Api.Accounts;
 using Racha.Api.Data;
@@ -26,7 +27,8 @@ public enum PixOutcome
 
 /// <summary>A chave de quem recebe, aberta, para montar o copia e cola.</summary>
 /// <param name="InformedById">Quem informou, se for a chave de quem não tem conta.</param>
-public sealed record ReceiverKey(string Type, string Key, Guid? InformedById)
+/// <param name="ChangedAt">Quando a chave trocou, se foi há pouco (<see cref="PixService.ChangeNotice"/>).</param>
+public sealed record ReceiverKey(string Type, string Key, Guid? InformedById, DateTimeOffset? ChangedAt = null)
 {
     public string Masked => PixKeys.Mask(Type, Key);
 }
@@ -37,6 +39,9 @@ public sealed record ReceiverKey(string Type, string Key, Guid? InformedById)
 /// </summary>
 public sealed class PixService(RachaDbContext db, PixCrypto crypto, INoticeEmailSender notices, TimeProvider time)
 {
+    /// <summary>Por quanto tempo quem vai pagar vê que a chave trocou (escolha de 26/12/2026).</summary>
+    public static readonly TimeSpan ChangeNotice = TimeSpan.FromDays(7);
+
     public DateTimeOffset Now => time.GetUtcNow();
 
     /// <summary>A própria chave aberta, ou null sem chave.</summary>
@@ -59,15 +64,21 @@ public sealed class PixService(RachaDbContext db, PixCrypto crypto, INoticeEmail
         {
             return (PixOutcome.Invalid, null);
         }
+        var now = Now;
+        var informed = await db.Members.Where(m => m.UserId == user.Id && m.PixKey != null).ToListAsync(cancellationToken);
+        List<string?> previous = user.PixKey is { } own ? [Open(own, user.Id)] : [.. informed.Select(m => Open(m.PixKey!, m.Id))];
+        user.PixChangedAt = ChangedAt(previous, key, user.PixChangedAt, now);
         user.PixType = type;
         user.PixKey = crypto.Encrypt(key, user.Id);
-        user.PixUpdatedAt = Now;
+        user.PixUpdatedAt = now;
+        foreach (var member in informed)
+        {
+            member.PixType = null;
+            member.PixKey = null;
+            member.PixInformedByMemberId = null;
+            member.PixInformedAt = null;
+        }
         await db.SaveChangesAsync(cancellationToken);
-        await db.Members.Where(m => m.UserId == user.Id && m.PixKey != null)
-            .ExecuteUpdateAsync(set => set.SetProperty(m => m.PixType, (string?)null)
-                .SetProperty(m => m.PixKey, (string?)null)
-                .SetProperty(m => m.PixInformedByMemberId, (Guid?)null)
-                .SetProperty(m => m.PixInformedAt, (DateTimeOffset?)null), cancellationToken);
         var saved = new ReceiverKey(type!, key, null);
         await notices.SendAsync(NoticeEmail.PixChanged(user.Email, saved.Masked), cancellationToken);
         return (PixOutcome.Done, saved);
@@ -75,9 +86,14 @@ public sealed class PixService(RachaDbContext db, PixCrypto crypto, INoticeEmail
 
     public async Task RemoveOwnAsync(User user, CancellationToken cancellationToken)
     {
+        var now = Now;
+        if (user.PixKey is not null)
+        {
+            user.PixChangedAt = now;
+        }
         user.PixType = null;
         user.PixKey = null;
-        user.PixUpdatedAt = Now;
+        user.PixUpdatedAt = now;
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -102,6 +118,7 @@ public sealed class PixService(RachaDbContext db, PixCrypto crypto, INoticeEmail
             return (PixOutcome.Invalid, null);
         }
         var now = Now;
+        member.PixChangedAt = ChangedAt(member.PixKey is { } old ? [Open(old, member.Id)] : [], key, member.PixChangedAt, now);
         member.PixType = type;
         member.PixKey = crypto.Encrypt(key, member.Id);
         member.PixInformedByMemberId = actor.Id;
@@ -123,6 +140,7 @@ public sealed class PixService(RachaDbContext db, PixCrypto crypto, INoticeEmail
         member.PixKey = null;
         member.PixInformedByMemberId = null;
         member.PixInformedAt = null;
+        member.PixChangedAt = now;
         db.GroupEvents.Add(GroupEvent.Of(member.GroupId, actor.Id, GroupEventTypes.PixRemoved, new { memberId = member.Id, name = member.Name }, now));
         await db.SaveChangesAsync(cancellationToken);
         return PixOutcome.Done;
@@ -130,7 +148,7 @@ public sealed class PixService(RachaDbContext db, PixCrypto crypto, INoticeEmail
 
     /// <summary>
     /// As chaves de quem recebe, abertas, das pessoas pedidas: a do perfil, para quem tem conta, e
-    /// a informada, para quem não tem.
+    /// a informada, para quem não tem. Cada uma diz se trocou há pouco, para avisar quem vai pagar.
     /// </summary>
     public async Task<Dictionary<Guid, ReceiverKey>> KeysAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken)
     {
@@ -140,7 +158,18 @@ public sealed class PixService(RachaDbContext db, PixCrypto crypto, INoticeEmail
         }
         var rows = await db.Members.AsNoTracking()
             .Where(m => memberIds.Contains(m.Id))
-            .Select(m => new { m.Id, m.PixType, m.PixKey, m.PixInformedByMemberId, m.UserId, UserType = m.User!.PixType, UserKey = m.User.PixKey })
+            .Select(m => new
+            {
+                m.Id,
+                m.PixType,
+                m.PixKey,
+                m.PixInformedByMemberId,
+                m.PixChangedAt,
+                m.UserId,
+                UserType = m.User!.PixType,
+                UserKey = m.User.PixKey,
+                UserChangedAt = m.User.PixChangedAt,
+            })
             .ToListAsync(cancellationToken);
         var keys = new Dictionary<Guid, ReceiverKey>();
         foreach (var row in rows)
@@ -149,12 +178,12 @@ public sealed class PixService(RachaDbContext db, PixCrypto crypto, INoticeEmail
             {
                 if (row.UserType is { } type && row.UserKey is { } key)
                 {
-                    keys[row.Id] = new ReceiverKey(type, crypto.Decrypt(key, userId), null);
+                    keys[row.Id] = new ReceiverKey(type, crypto.Decrypt(key, userId), null, Recent(row.UserChangedAt) ?? Recent(row.PixChangedAt));
                 }
             }
             else if (row.PixType is { } type && row.PixKey is { } key)
             {
-                keys[row.Id] = new ReceiverKey(type, crypto.Decrypt(key, row.Id), row.PixInformedByMemberId);
+                keys[row.Id] = new ReceiverKey(type, crypto.Decrypt(key, row.Id), row.PixInformedByMemberId, Recent(row.PixChangedAt));
             }
         }
         return keys;
@@ -166,6 +195,34 @@ public sealed class PixService(RachaDbContext db, PixCrypto crypto, INoticeEmail
             .Where(m => m.GroupId == groupId && (m.UserId == null ? m.PixKey != null : m.User!.PixKey != null))
             .Select(m => m.Id)
             .ToListAsync(cancellationToken);
+
+    // Quando a chave de alguém mudou aos olhos de quem paga. A primeira chave não é troca (quase
+    // todo racha novo teria um aviso), nem salvar a mesma de novo. Depois de apagar, a data já
+    // existe, e qualquer chave nova conta como troca: apagar não serve para fugir do aviso
+    private static DateTimeOffset? ChangedAt(List<string?> previous, string key, DateTimeOffset? changedAt, DateTimeOffset now)
+    {
+        if (previous.Count == 0)
+        {
+            return changedAt is null ? null : now;
+        }
+        return previous.TrueForAll(old => old == key) ? changedAt : now;
+    }
+
+    private DateTimeOffset? Recent(DateTimeOffset? changedAt) => changedAt is { } at && Now - at < ChangeNotice ? at : null;
+
+    // A chave antiga, ou null se ela não abre mais (a chave de criptografia se perdeu): conta como
+    // outra, e a pessoa consegue cadastrar de novo
+    private string? Open(string encrypted, Guid owner)
+    {
+        try
+        {
+            return crypto.Decrypt(encrypted, owner);
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
 
     // Só admin, e só para quem não tem conta (quem tem cadastra a própria, no perfil)
     private static PixOutcome CheckInformed(Member actor, Member member)

@@ -194,6 +194,187 @@ public sealed class PixTests(TestDatabase database) : IClassFixture<TestDatabase
         Assert.All(byLia.Debts, d => Assert.NotNull(d.Pix));
     }
 
+    /// <summary>Uma conta paga por quem recebe e dividida com a Bia, que passa a dever a essa pessoa.</summary>
+    private static async Task BiaOwesAsync(TestRacha racha, string receiver)
+    {
+        var to = racha.IdOf(receiver);
+        var expense = await racha.Lia.PostAsJsonAsync(racha.Path("/expenses"), new
+        {
+            description = "Pizza",
+            date = Today,
+            subtotal = 6000,
+            serviceFeeBasisPoints = 0,
+            split = new { method = "equal", participants = new[] { to, racha.IdOf("Bia") } },
+            payment = new { method = "single", payer = to },
+        }, Cancellation);
+        Assert.Equal(HttpStatusCode.Created, expense.StatusCode);
+    }
+
+    /// <summary>O aviso de chave trocada que a Bia, que deve, recebe junto com o Pix.</summary>
+    private static async Task<DateTimeOffset?> NoticeForBiaAsync(TestRacha racha)
+    {
+        var settlement = (await racha.Bia.GetFromJsonAsync<SettlementResponse>(racha.Path("/settlement"), Cancellation))!;
+        return Assert.Single(settlement.Debts).Pix!.ChangedAt;
+    }
+
+    [Fact]
+    public async Task Trocar_a_chave_avisa_quem_vai_pagar_por_7_dias()
+    {
+        await using var racha = await RachaAsync("aviso");
+        await BiaOwesAsync(racha, "Lia");
+        await SetOwnAsync(racha.Lia, PixKeyTypes.Email, "lia@exemplo.com");
+        var first = await NoticeForBiaAsync(racha);
+        racha.App.Time.Advance(TimeSpan.FromMinutes(1));
+
+        await SetOwnAsync(racha.Lia, PixKeyTypes.Email, "outra@exemplo.com");
+        var changedAt = racha.App.Time.Now;
+        var changed = await NoticeForBiaAsync(racha);
+        racha.App.Time.Advance(PixService.ChangeNotice - TimeSpan.FromSeconds(1));
+        var lastMoment = await NoticeForBiaAsync(racha);
+        racha.App.Time.Advance(TimeSpan.FromSeconds(1));
+        var after = await NoticeForBiaAsync(racha);
+
+        // A primeira chave não é troca: sem isso, quase todo racha novo teria um aviso
+        Assert.Null(first);
+        Assert.Equal(changedAt, changed);
+        Assert.Equal(changedAt, lastMoment);
+        Assert.Null(after);
+    }
+
+    [Fact]
+    public async Task Salvar_a_mesma_chave_nao_conta_como_troca()
+    {
+        await using var racha = await RachaAsync("mesmachave");
+        await BiaOwesAsync(racha, "Lia");
+        await SetOwnAsync(racha.Lia, PixKeyTypes.Email, "lia@exemplo.com");
+
+        await SetOwnAsync(racha.Lia, PixKeyTypes.Email, "Lia@Exemplo.com");
+
+        Assert.Null(await NoticeForBiaAsync(racha));
+    }
+
+    // Sem isso, apagar a chave antes de cadastrar a outra seria um jeito de fugir do aviso
+    [Fact]
+    public async Task Apagar_a_chave_e_cadastrar_outra_conta_como_troca()
+    {
+        await using var racha = await RachaAsync("apagaretrocar");
+        await BiaOwesAsync(racha, "Lia");
+        await SetOwnAsync(racha.Lia, PixKeyTypes.Email, "lia@exemplo.com");
+        await racha.Lia.DeleteAsync(MyPix, Cancellation);
+        racha.App.Time.Advance(TimeSpan.FromMinutes(1));
+
+        await SetOwnAsync(racha.Lia, PixKeyTypes.Email, "outra@exemplo.com");
+
+        Assert.Equal(racha.App.Time.Now, await NoticeForBiaAsync(racha));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Trocar_a_chave_informada_tambem_avisa(bool removeFirst)
+    {
+        await using var racha = await RachaAsync($"informada{removeFirst}");
+        var ana = racha.IdOf("Ana");
+        await BiaOwesAsync(racha, "Ana");
+        await InformAsync(racha, racha.Lia, ana, PixKeyTypes.Email, "ana@exemplo.com");
+        var first = await NoticeForBiaAsync(racha);
+        if (removeFirst)
+        {
+            await racha.Lia.DeleteAsync(racha.Path($"/members/{ana}/pix"), Cancellation);
+        }
+        racha.App.Time.Advance(TimeSpan.FromMinutes(1));
+
+        await InformAsync(racha, racha.Lia, ana, PixKeyTypes.Email, "outra@exemplo.com");
+
+        Assert.Null(first);
+        Assert.Equal(racha.App.Time.Now, await NoticeForBiaAsync(racha));
+    }
+
+    // Quem assume um nome pelo convite pode não ser a pessoa: para quem deve, a chave trocou
+    [Fact]
+    public async Task Cadastrar_a_propria_chave_no_lugar_da_informada_tambem_avisa()
+    {
+        await using var racha = await RachaAsync("assumirtroca");
+        var ana = racha.IdOf("Ana");
+        await BiaOwesAsync(racha, "Ana");
+        await InformAsync(racha, racha.Lia, ana, PixKeyTypes.Email, "ana@exemplo.com");
+        await racha.Caio.PostAsJsonAsync(Url($"/api/invites/{racha.Invite}/join"), new { memberId = ana }, Cancellation);
+
+        await SetOwnAsync(racha.Caio, PixKeyTypes.Email, "caio@exemplo.com");
+
+        Assert.Equal(racha.App.Time.Now, await NoticeForBiaAsync(racha));
+    }
+
+    [Fact]
+    public async Task Cadastrar_a_mesma_chave_que_estava_informada_nao_e_troca()
+    {
+        await using var racha = await RachaAsync("assumirigual");
+        var ana = racha.IdOf("Ana");
+        await BiaOwesAsync(racha, "Ana");
+        await InformAsync(racha, racha.Lia, ana, PixKeyTypes.Email, "ana@exemplo.com");
+        await racha.Caio.PostAsJsonAsync(Url($"/api/invites/{racha.Invite}/join"), new { memberId = ana }, Cancellation);
+
+        await SetOwnAsync(racha.Caio, PixKeyTypes.Email, "ana@exemplo.com");
+
+        Assert.Null(await NoticeForBiaAsync(racha));
+    }
+
+    [Fact]
+    public async Task Quem_ja_tem_chave_e_assume_um_nome_com_chave_informada_tambem_avisa()
+    {
+        await using var racha = await RachaAsync("assumircomchave");
+        var ana = racha.IdOf("Ana");
+        await BiaOwesAsync(racha, "Ana");
+        await InformAsync(racha, racha.Lia, ana, PixKeyTypes.Email, "ana@exemplo.com");
+        await SetOwnAsync(racha.Caio, PixKeyTypes.Email, "caio@exemplo.com");
+        racha.App.Time.Advance(TimeSpan.FromMinutes(1));
+
+        await racha.Caio.PostAsJsonAsync(Url($"/api/invites/{racha.Invite}/join"), new { memberId = ana }, Cancellation);
+
+        Assert.Equal(racha.App.Time.Now, await NoticeForBiaAsync(racha));
+    }
+
+    // Um admin não consegue tirar alguém do racha e informar outra chave no lugar sem o aviso
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Informar_uma_chave_depois_que_a_pessoa_saiu_tambem_avisa(bool leftAlone)
+    {
+        await using var racha = await RachaAsync($"saiu{leftAlone}");
+        var ana = racha.IdOf("Ana");
+        await BiaOwesAsync(racha, "Ana");
+        await SetOwnAsync(racha.Caio, PixKeyTypes.Email, "caio@exemplo.com");
+        await racha.Caio.PostAsJsonAsync(Url($"/api/invites/{racha.Invite}/join"), new { memberId = ana }, Cancellation);
+        var first = await NoticeForBiaAsync(racha);
+        var exit = leftAlone
+            ? await racha.Caio.PostAsync(racha.Path("/leave"), content: null, Cancellation)
+            : await racha.Lia.DeleteAsync(racha.Path($"/members/{ana}"), Cancellation);
+        racha.App.Time.Advance(TimeSpan.FromMinutes(1));
+
+        await InformAsync(racha, racha.Lia, ana, PixKeyTypes.Email, "outra@exemplo.com");
+
+        Assert.Null(first);
+        Assert.Equal(HttpStatusCode.NoContent, exit.StatusCode);
+        Assert.Equal(racha.App.Time.Now, await NoticeForBiaAsync(racha));
+    }
+
+    // Se a chave de criptografia se perder, as pessoas cadastram de novo (docs/adr/0009)
+    [Fact]
+    public async Task Uma_chave_que_nao_abre_mais_pode_ser_trocada()
+    {
+        await using var racha = await RachaAsync("ilegivel");
+        await SetOwnAsync(racha.Lia, PixKeyTypes.Email, "lia@exemplo.com");
+        await using (var db = database.CreateContext())
+        {
+            await db.Users.Where(u => u.Email == "ilegivel-lia@exemplo.com")
+                .ExecuteUpdateAsync(set => set.SetProperty(u => u.PixKey, Convert.ToBase64String(new byte[40])), Cancellation);
+        }
+
+        var response = await SetOwnAsync(racha.Lia, PixKeyTypes.Email, "outra@exemplo.com");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     [Fact]
     public async Task Quando_a_pessoa_entra_e_cadastra_a_propria_chave_a_informada_some()
     {

@@ -13,8 +13,9 @@ export type MemberBalance = { memberId: string; paid: number; consumed: number; 
 
 // merged: a simplificação juntou esta dívida (o "Por que esse valor?"); canMark: você pode
 // marcar como pago (quem recebe, ou admin no lugar de quem não tem conta); receiverHasPix: quem
-// recebe tem chave Pix; pix: o copia e cola, só para quem deve ou recebe esta dívida (M5)
-export type DebtPix = { type: string; masked: string; informedById: string | null; payload: string }
+// recebe tem chave Pix; pix: o copia e cola, só para quem deve ou recebe esta dívida (M5);
+// changedAt: quando a chave trocou, só nos 7 dias seguintes
+export type DebtPix = { type: string; masked: string; informedById: string | null; payload: string; changedAt?: string | null }
 export type Debt = {
   from: string
   to: string

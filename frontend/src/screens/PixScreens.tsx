@@ -9,6 +9,7 @@ import {
   CheckCard,
   CodeBlock,
   ErrorText,
+  Explain,
   Heading,
   HelpText,
   Label,
@@ -18,6 +19,7 @@ import {
   StepList,
   TextField,
 } from '../components/ui/index.ts'
+import { agoLabel } from '../groups/history.ts'
 import { displayName } from '../groups/members.ts'
 import { useGroup } from '../groups/useGroup.ts'
 import { useSettlement } from '../groups/useSettlement.ts'
@@ -83,6 +85,19 @@ export function CopyPaste({ payload }: { payload: string }) {
   )
 }
 
+// Quem vai pagar vê que a chave de quem recebe mudou nos últimos 7 dias (escolha de 26/12/2026):
+// alguém com o celular desbloqueado da pessoa pode ter trocado, e o banco mostra o nome certo
+export function PixChangedNotice({ name, changedAt }: { name: string; changedAt: string }) {
+  return (
+    <Explain role="note">
+      <strong>
+        A chave Pix de {name} mudou {agoLabel(changedAt)}.
+      </strong>{' '}
+      Confira o nome de quem recebe no app do banco antes de pagar.
+    </Explain>
+  )
+}
+
 // A tela do Pix de uma dívida (protótipo): quem deve paga ("Pagar"); quem recebe mostra o próprio
 // Pix na mesa ("Mostrar meu Pix") e pode cobrar pelo WhatsApp
 export function PayScreen({ id, from, to }: { id: string; from: string; to: string }) {
@@ -131,6 +146,7 @@ export function PayScreen({ id, from, to }: { id: string; from: string; to: stri
       </div>
       {debt.pix ? (
         <>
+          {paying && debt.pix.changedAt && <PixChangedNotice name={receiver} changedAt={debt.pix.changedAt} />}
           <Card className="flex flex-col items-center gap-3 p-4">
             <QrCode text={debt.pix.payload} label={`QR code do Pix de ${amount} pra ${paying ? receiver : 'você'}`} />
             <span className="text-center text-[13px] text-ink-2">

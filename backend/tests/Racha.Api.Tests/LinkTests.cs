@@ -137,6 +137,23 @@ public sealed class LinkTests(TestDatabase database) : IClassFixture<TestDatabas
     }
 
     [Fact]
+    public async Task O_link_avisa_que_a_chave_de_quem_recebe_trocou()
+    {
+        await using var racha = await RachaAsync("linkaviso");
+        await ExpenseAsync(racha);
+        await racha.Lia.PutAsJsonAsync(Url("/api/me/pix"), new { type = PixKeyTypes.Email, value = "lia@exemplo.com" }, Cancellation);
+        var token = await TokenAsync(racha);
+        async Task<DateTimeOffset?> NoticeAsync() => Assert.Single(
+            (await (await OpenAsync(racha, token, $"/pix/{racha.IdOf("Ana")}")).Content.ReadFromJsonAsync<List<LinkPixResponse>>(Cancellation))!).ChangedAt;
+        var first = await NoticeAsync();
+
+        await racha.Lia.PutAsJsonAsync(Url("/api/me/pix"), new { type = PixKeyTypes.Email, value = "outra@exemplo.com" }, Cancellation);
+
+        Assert.Null(first);
+        Assert.Equal(racha.App.Time.Now, await NoticeAsync());
+    }
+
+    [Fact]
     public async Task Desligar_o_link_vale_na_hora_e_so_quem_administra_desliga()
     {
         await using var racha = await RachaAsync("desligar");

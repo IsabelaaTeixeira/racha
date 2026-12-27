@@ -45,6 +45,12 @@ const OWED: Settlement = {
   debts: [{ from: DIEGO, to: YOU, amount: 3000, merged: false, canMark: true, receiverHasPix: true, pix }],
 }
 
+// A mesma dívida, com a chave de quem recebe trocada há 2 dias
+function withChangedKey(settlement: Settlement): Settlement {
+  const changedAt = new Date(Date.now() - 2 * 86_400_000).toISOString()
+  return { ...settlement, debts: settlement.debts.map((debt) => ({ ...debt, pix: { ...debt.pix!, changedAt } })) }
+}
+
 function racha(settlement: Settlement, link: unknown = LINK) {
   return {
     'GET /api/me': { status: 200, body: LIA },
@@ -109,6 +115,28 @@ describe('pagar pelo Pix', () => {
       'href',
       `https://wa.me/?text=${encodeURIComponent(`Oi, Diego! Falta R$ 30,00 do Bar do Zé. Dá pra pagar pelo Pix aqui: ${LINK.url}`)}`,
     )
+  })
+
+  it('avisa quem vai pagar que a chave de quem recebe mudou há pouco tempo', async () => {
+    mockApi(racha(withChangedKey(YOU_OWE)))
+    start(`/rachas/${BAR.id}/pix/${YOU}/${ANA}`)
+
+    expect(await screen.findByRole('note')).toHaveTextContent(
+      'A chave Pix de Ana mudou há 2 dias. Confira o nome de quem recebe no app do banco antes de pagar.',
+    )
+  })
+
+  it('sem troca recente não há aviso, nem para quem mostra o próprio Pix', async () => {
+    mockApi(racha(YOU_OWE))
+    const { unmount } = start(`/rachas/${BAR.id}/pix/${YOU}/${ANA}`)
+    expect(await screen.findByRole('img', { name: /QR code do Pix/ })).toBeInTheDocument()
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    unmount()
+
+    mockApi(racha(withChangedKey(OWED)))
+    start(`/rachas/${BAR.id}/pix/${DIEGO}/${YOU}`)
+    expect(await screen.findByRole('img', { name: /QR code do Pix/ })).toBeInTheDocument()
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
   })
 
   it('sem a sua chave, a dívida oferece cadastrar; sem a chave de quem recebe, a linha avisa', async () => {
@@ -271,6 +299,7 @@ describe('a chave de quem não tem conta', () => {
 describe('acessibilidade das telas do Pix', () => {
   it.each([
     ['pagar', `/rachas/${BAR.id}/pix/${YOU}/${ANA}`, YOU_OWE],
+    ['pagar com a chave trocada', `/rachas/${BAR.id}/pix/${YOU}/${ANA}`, withChangedKey(YOU_OWE)],
     ['mostrar o meu Pix', `/rachas/${BAR.id}/pix/${DIEGO}/${YOU}`, OWED],
     ['a sua chave', '/perfil/pix', OWED],
     ['a chave de quem não tem conta', `/rachas/${BAR.id}/pessoas/${ANA}/pix`, OWED],

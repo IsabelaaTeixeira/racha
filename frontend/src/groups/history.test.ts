@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Group, HistoryEntry } from '../api/groups.ts'
-import { dayLabel, describeEvent, momentLabel } from './history.ts'
+import { agoLabel, dayLabel, describeEvent, momentLabel } from './history.ts'
 
 const GROUP: Group = {
   id: 'g',
@@ -150,5 +150,14 @@ describe('quando um pagamento foi marcado', () => {
     expect(momentLabel(new Date(2026, 10, 20, 21, 5).toISOString(), now)).toBe('hoje, às 21:05')
     expect(momentLabel(new Date(2026, 10, 19, 9, 30).toISOString(), now)).toBe('ontem, às 09:30')
     expect(momentLabel(new Date(2026, 10, 3, 12, 0).toISOString(), now)).toBe('em 03/11, às 12:00')
+  })
+
+  it('conta os dias de algo recente', () => {
+    const now = new Date(2026, 10, 20, 22, 0)
+    expect(agoLabel(new Date(2026, 10, 20, 0, 5).toISOString(), now)).toBe('hoje')
+    expect(agoLabel(new Date(2026, 10, 19, 23, 59).toISOString(), now)).toBe('ontem')
+    expect(agoLabel(new Date(2026, 10, 18, 23, 59).toISOString(), now)).toBe('há 2 dias')
+    // Com o relógio do aparelho atrasado, a troca pareceria do futuro
+    expect(agoLabel(new Date(2026, 10, 21, 8, 0).toISOString(), now)).toBe('hoje')
   })
 })

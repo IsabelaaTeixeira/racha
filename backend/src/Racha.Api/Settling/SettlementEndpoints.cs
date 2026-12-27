@@ -194,7 +194,8 @@ public sealed record MemberBalanceResponse(Guid MemberId, long Paid, long Consum
 public sealed record DebtResponse(Guid From, Guid To, long Amount, bool Merged, bool CanMark, bool ReceiverHasPix, DebtPixResponse? Pix);
 
 /// <summary>O Pix de uma dívida: a chave mascarada para a tela e o copia e cola com o valor.</summary>
-public sealed record DebtPixResponse(string Type, string Masked, Guid? InformedById, string Payload);
+/// <param name="ChangedAt">Quando a chave trocou, só nos 7 dias seguintes: o app avisa quem vai pagar.</param>
+public sealed record DebtPixResponse(string Type, string Masked, Guid? InformedById, string Payload, DateTimeOffset? ChangedAt);
 
 /// <summary>Um pagamento marcado.</summary>
 /// <param name="CanDelete">Se você pode apagar (quem pode marcar pode apagar).</param>
@@ -246,7 +247,7 @@ public sealed record SettlementResponse(
                 SettlementService.CanManage(you, members[d.To]),
                 withKey.Contains(d.To),
                 (d.From == you.Id || d.To == you.Id) && keys.TryGetValue(d.To, out var key)
-                    ? new DebtPixResponse(key.Type, key.Masked, key.InformedById, BrCode.Payload(key.Key, d.Amount, members[d.To].Name))
+                    ? new DebtPixResponse(key.Type, key.Masked, key.InformedById, BrCode.Payload(key.Key, d.Amount, members[d.To].Name), key.ChangedAt)
                     : null))],
             [.. view.Payments.Select(p => PaymentResponse.Of(
                 p, SettlementService.CanManage(you, members[p.ToMemberId]), service.CanUndo(you, p) ? p.UndoUntil : null))],

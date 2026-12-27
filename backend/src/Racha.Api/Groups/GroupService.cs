@@ -203,13 +203,16 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
         if (memberId is { } id)
         {
             // Assume o nome só se ninguém assumiu antes: duas pessoas escolhendo o mesmo nome ao
-            // mesmo tempo não ficam as duas com ele
+            // mesmo tempo não ficam as duas com ele. Se um admin tinha informado uma chave Pix e a
+            // conta já tem a dela, a chave em que o nome recebe muda aqui
             int claimed;
+            var hasPix = user.PixKey is not null;
             try
             {
                 claimed = await db.Members
                     .Where(m => m.Id == id && m.GroupId == group.Id && m.UserId == null)
-                    .ExecuteUpdateAsync(set => set.SetProperty(m => m.UserId, user.Id).SetProperty(m => m.AddedAt, now), cancellationToken);
+                    .ExecuteUpdateAsync(set => set.SetProperty(m => m.UserId, user.Id).SetProperty(m => m.AddedAt, now)
+                        .SetProperty(m => m.PixChangedAt, m => hasPix && m.PixKey != null ? now : m.PixChangedAt), cancellationToken);
             }
             catch (Exception error) when (IsUniqueViolation(error))
             {
@@ -324,6 +327,7 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
         if (member.UserId is not null)
         {
             Record(actor.GroupId, actor.Id, GroupEventTypes.MemberRemoved, new { memberId = member.Id, name = member.Name, account = member.User?.Name }, now);
+            MarkPixGone(member, member.User, now);
             member.UserId = null;
             member.User = null;
         }
@@ -398,6 +402,7 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
     {
         var now = time.GetUtcNow();
         var wasAdmin = actor.IsAdmin;
+        MarkPixGone(actor, await db.Users.SingleOrDefaultAsync(u => u.Id == actor.UserId, cancellationToken), now);
         actor.UserId = null;
         actor.IsAdmin = false;
         Record(actor.GroupId, actor.Id, GroupEventTypes.MemberLeft, new { memberId = actor.Id, name = actor.Name }, now);
@@ -416,6 +421,16 @@ public sealed class GroupService(RachaDbContext db, TimeProvider time, InviteLin
                 Record(actor.GroupId, actor.Id, GroupEventTypes.AdminGranted, new { memberId = next.Id, name = next.Name, automatic = true }, now);
                 await db.SaveChangesAsync(cancellationToken);
             }
+        }
+    }
+
+    // Quem recebia pela chave da conta deixa de receber por ela: se um admin informar outra para o
+    // nome, quem deve é avisado da troca
+    private static void MarkPixGone(Member member, User? user, DateTimeOffset now)
+    {
+        if (user?.PixKey is not null)
+        {
+            member.PixChangedAt = now;
         }
     }
 

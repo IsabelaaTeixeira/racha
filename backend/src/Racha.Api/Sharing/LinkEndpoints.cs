@@ -122,7 +122,7 @@ public static class LinkEndpoints
         var keys = await pix.KeysAsync([.. debts.Select(d => d.To).Distinct()], cancellationToken);
         return TypedResults.Ok(debts
             .Where(d => keys.ContainsKey(d.To))
-            .Select(d => new LinkPixResponse(d.To, d.Amount, keys[d.To].Type, keys[d.To].Masked, BrCode.Payload(keys[d.To].Key, d.Amount, members[d.To].Name)))
+            .Select(d => new LinkPixResponse(d.To, d.Amount, keys[d.To].Type, keys[d.To].Masked, BrCode.Payload(keys[d.To].Key, d.Amount, members[d.To].Name), keys[d.To].ChangedAt))
             .ToList());
     }
 
@@ -183,4 +183,6 @@ public sealed record LinkViewResponse(
     }
 }
 
-public sealed record LinkPixResponse(Guid To, long Amount, string Type, string Masked, string Payload);
+/// <summary>O Pix de uma dívida de quem abriu o link.</summary>
+/// <param name="ChangedAt">Quando a chave trocou, só nos 7 dias seguintes: o link avisa quem vai pagar.</param>
+public sealed record LinkPixResponse(Guid To, long Amount, string Type, string Masked, string Payload, DateTimeOffset? ChangedAt);
