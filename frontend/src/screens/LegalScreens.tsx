@@ -271,7 +271,7 @@ const PRIVACY_SUMMARY: Array<[string, string]> = [
   ['Para quê', 'Só para o app funcionar. Sem anúncios, e nenhum dado é vendido.'],
   [
     'Com quem',
-    'Com as pessoas dos seus rachas, com quem tiver o link de consulta deles e com os serviços que mantêm o app no ar, alguns fora do Brasil.',
+    'Com as pessoas dos seus rachas, com quem tiver o link de consulta deles e com os serviços que mantêm o app no ar. O servidor fica no Chile.',
   ],
   [
     'Por quanto tempo',
@@ -362,8 +362,9 @@ const PRIVACY_SECTIONS: Section[] = [
         </P>
         <P>
           E com os serviços que mantêm o app no ar: o servidor, o envio de e-mails, as cópias de segurança e o domínio.
-          Alguns ficam fora do Brasil e só usam os dados para prestar esse serviço. Se você entra com o Google, o Google
-          fica sabendo que você entrou no Racha.
+          O servidor, que guarda os dados do app, fica no Chile, e alguns dos outros serviços também ficam fora do Brasil.
+          Eles só usam os dados para prestar esse serviço. Se você entra com o Google, o Google fica sabendo que você
+          entrou no Racha.
         </P>
         <P>Nenhum dado é vendido. Os dados só são entregues a outra pessoa ou órgão se a lei ou um juiz obrigar.</P>
       </>
