@@ -24,6 +24,7 @@ import { forgetPendingDeletion, rememberPendingDeletion } from '../session/pendi
 import type { ThemePreference } from '../theme/theme.ts'
 import { useTheme } from '../theme/useTheme.ts'
 import { OwnPixCard } from './PixScreens.tsx'
+import { EntryScreen } from './EntryScreen.tsx'
 import { BackHeader, Screen } from './Screen.tsx'
 import { TermsNotice } from './SiteParts.tsx'
 
@@ -43,7 +44,8 @@ export function NameScreen() {
   const user = useUser()
   const { setUser } = useSession()
   const id = useId()
-  const firstTime = !user.name
+  // Decidido na abertura: ao salvar, o nome passa a existir, e a moldura não pode trocar
+  const [firstTime] = useState(!user.name)
   const [name, setName] = useState(user.name ?? '')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -64,38 +66,52 @@ export function NameScreen() {
     }
   }
 
+  const question = (
+    <>
+      <h1 className="m-0">
+        <Label variant="question" htmlFor={`${id}-nome`}>
+          Como você quer aparecer nos rachas?
+        </Label>
+      </h1>
+      <TextField
+        id={`${id}-nome`}
+        size="lg"
+        autoComplete="name"
+        autoCapitalize="words"
+        maxLength={NAME_MAX_LENGTH}
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+      />
+      {error && <ErrorText role="alert">{error}</ErrorText>}
+      <HelpText>É o nome que seus amigos veem nas contas e na hora do Pix.</HelpText>
+    </>
+  )
+  const button = (
+    <Button type="submit" disabled={!valid || saving}>
+      {firstTime ? 'Continuar' : 'Salvar'}
+    </Button>
+  )
+
   return (
     <form onSubmit={submit} noValidate>
-      <Screen
-        header={firstTime ? undefined : <BackHeader title="Perfil" backTo="/perfil" />}
-        bodyClassName="pt-8"
-        footer={
-          <>
-            {/* As contas de antes da frase confirmam aqui; a API guarda a data na primeira vez */}
-            {firstTime && <TermsNotice action="continuar" />}
-            <Button type="submit" disabled={!valid || saving}>
-              {firstTime ? 'Continuar' : 'Salvar'}
-            </Button>
-          </>
-        }
-      >
-        <h1 className="m-0">
-          <Label variant="question" htmlFor={`${id}-nome`}>
-            Como você quer aparecer nos rachas?
-          </Label>
-        </h1>
-        <TextField
-          id={`${id}-nome`}
-          size="lg"
-          autoComplete="name"
-          autoCapitalize="words"
-          maxLength={NAME_MAX_LENGTH}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        {error && <ErrorText role="alert">{error}</ErrorText>}
-        <HelpText>É o nome que seus amigos veem nas contas e na hora do Pix.</HelpText>
-      </Screen>
+      {firstTime ? (
+        <EntryScreen
+          theme="name"
+          footer={
+            <>
+              {/* As contas de antes da frase confirmam aqui; a API guarda a data na primeira vez */}
+              <TermsNotice action="continuar" />
+              {button}
+            </>
+          }
+        >
+          {question}
+        </EntryScreen>
+      ) : (
+        <Screen header={<BackHeader title="Perfil" backTo="/perfil" />} bodyClassName="pt-8" footer={button}>
+          {question}
+        </Screen>
+      )}
     </form>
   )
 }
@@ -425,7 +441,7 @@ export function UnavailableScreen({ onRetry }: { onRetry: (options?: { quiet?: b
   }, [onRetry])
 
   return (
-    <Screen footer={<Button onClick={() => onRetry()}>Tentar de novo</Button>}>
+    <EntryScreen theme="offline" footer={<Button onClick={() => onRetry()}>Tentar de novo</Button>}>
       {online ? (
         <>
           <Heading>Não deu pra abrir o Racha</Heading>
@@ -439,6 +455,6 @@ export function UnavailableScreen({ onRetry }: { onRetry: (options?: { quiet?: b
           <HelpText>O Racha precisa de internet pra mostrar as contas. Quando a conexão voltar, ele abre sozinho.</HelpText>
         </>
       )}
-    </Screen>
+    </EntryScreen>
   )
 }

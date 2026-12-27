@@ -7,7 +7,7 @@ import { navigate } from '../router/router.ts'
 import { groupPath } from '../routes.ts'
 import { useSession } from '../session/context.ts'
 import { forgetPendingInvite, pendingInvite, rememberPendingInvite } from '../session/pendingInvite.ts'
-import { BrandHeader, Screen } from './Screen.tsx'
+import { EntryBrand, EntryLoading, EntryScreen } from './EntryScreen.tsx'
 
 // "Não estou na lista": entrar como pessoa nova, com o nome digitado
 const NEW_PERSON = '__nova'
@@ -76,8 +76,9 @@ export function InviteScreen({ token }: { token: string }) {
 
   if (loadError) {
     return (
-      <Screen
-        header={<BrandHeader />}
+      <EntryScreen
+        theme="invite"
+        header={<EntryBrand />}
         footer={
           <>
             {!loadError.gone && <Button onClick={retry}>Tentar de novo</Button>}
@@ -89,23 +90,24 @@ export function InviteScreen({ token }: { token: string }) {
       >
         <Heading>{loadError.gone ? 'Esse convite não vale mais' : 'Não deu pra abrir o convite'}</Heading>
         <HelpText>{loadError.message}</HelpText>
-      </Screen>
+      </EntryScreen>
     )
   }
-  if (!preview) return null
+  if (!preview) return <EntryLoading />
 
   if (preview.groupId) {
     const groupId = preview.groupId
     return (
-      <Screen
-        header={<BrandHeader />}
+      <EntryScreen
+        theme="invite"
+        header={<EntryBrand />}
         footer={<Button onClick={() => navigate(groupPath(groupId), { replace: true })}>Abrir o racha</Button>}
       >
         <Heading>Você já está nesse racha</Heading>
         <HelpText>
           O {preview.name} já aparece no seu início. É só abrir e acompanhar quanto você deve e quanto tem pra receber.
         </HelpText>
-      </Screen>
+      </EntryScreen>
     )
   }
 
@@ -158,7 +160,7 @@ export function InviteScreen({ token }: { token: string }) {
   )
 
   return (
-    <Screen header={<BrandHeader />} footer={footer}>
+    <EntryScreen theme="invite" header={<EntryBrand />} footer={footer}>
       <div className="flex flex-col gap-1">
         <Heading>Te chamaram pro racha {preview.name}</Heading>
         <HelpText>
@@ -193,6 +195,6 @@ export function InviteScreen({ token }: { token: string }) {
       {preview.people.length === 0 && (
         <HelpText>Todo mundo da lista já tem conta. Se você não está nela, escolhe "Não estou na lista".</HelpText>
       )}
-    </Screen>
+    </EntryScreen>
   )
 }

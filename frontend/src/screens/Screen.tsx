@@ -58,7 +58,7 @@ export function HomeHeader() {
   )
 }
 
-// Topo das telas de quem ainda pode não conhecer o Racha (o convite): só a marca
+// Topo das telas de quem ainda pode não conhecer o Racha (a consulta pelo link): só a marca
 export function BrandHeader() {
   return (
     <div className="flex min-h-11 items-center">

@@ -1,0 +1,180 @@
+/*
+ * As telas de entrada (screens/EntryScreen.tsx): o azulejo com os desenhos em volta e o cartão
+ * com o conteúdo no meio.
+ */
+@layer components {
+  .entry {
+    /* A distância dos desenhos até o meio da tela */
+    --spread: 560px;
+
+    position: relative;
+    display: grid;
+    min-height: 100dvh;
+    place-items: center;
+    overflow-x: clip;
+    /* No celular, a folga de cima e de baixo é onde os desenhos aparecem */
+    padding: clamp(76px, 13svh, 120px) 20px;
+  }
+
+  /* Parado na tela: num convite com muita gente, só o cartão rola */
+  .entry-backdrop {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  /* Os desenhos chegam e balançam uma vez só. Menos de 5 segundos ao todo (WCAG 2.2.2), e nada
+     se mexe enquanto a pessoa digita */
+  .entry-backdrop > .art {
+    position: absolute;
+    width: clamp(72px, 25vmin, 210px);
+    height: clamp(72px, 25vmin, 210px);
+    rotate: var(--tilt);
+    animation:
+      entry-pop 0.45s cubic-bezier(0.2, 1.2, 0.4, 1.2) backwards,
+      art-float 3.6s ease-in-out 0.6s;
+  }
+
+  @keyframes entry-pop {
+    from {
+      opacity: 0;
+      scale: 0.4;
+    }
+  }
+
+  .entry-backdrop > .art:nth-child(1) {
+    --tilt: -14deg;
+    top: 14px;
+    left: max(14px, 50% - var(--spread));
+  }
+
+  .entry-backdrop > .art:nth-child(2) {
+    --tilt: 13deg;
+    top: 18px;
+    right: max(16px, 50% - var(--spread));
+    animation-delay: 0.08s, 0.7s;
+  }
+
+  .entry-backdrop > .art:nth-child(3) {
+    --tilt: 11deg;
+    bottom: 14px;
+    left: max(18px, 50% - var(--spread) + 30px);
+    animation-delay: 0.16s, 0.8s;
+  }
+
+  .entry-backdrop > .art:nth-child(4) {
+    --tilt: -11deg;
+    right: max(18px, 50% - var(--spread) + 20px);
+    bottom: 14px;
+    animation-delay: 0.24s, 0.9s;
+  }
+
+  /* Os dois das pontas só entram numa janela larga */
+  .entry-backdrop > .art:nth-child(n + 5) {
+    display: none;
+    width: 140px;
+    height: 140px;
+  }
+
+  .entry-backdrop > .art:nth-child(5) {
+    --tilt: 9deg;
+    top: 42%;
+    left: calc(50% - var(--spread) - 260px);
+    animation-delay: 0.32s, 1s;
+  }
+
+  .entry-backdrop > .art:nth-child(6) {
+    --tilt: -9deg;
+    top: 44%;
+    right: calc(50% - var(--spread) - 250px);
+    animation-delay: 0.4s, 1s;
+  }
+
+  .entry-card {
+    position: relative;
+    width: 100%;
+    max-width: 470px;
+    animation: entry-land 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+
+  @keyframes entry-land {
+    from {
+      opacity: 0;
+      transform: translateY(18px) rotate(-1.5deg);
+    }
+  }
+
+  /* Sem uma palavra sozinha na última linha do título */
+  .entry-sheet h1 {
+    text-wrap: balance;
+  }
+
+  /* A folha colorida que aparece torta atrás do cartão */
+  .entry-under {
+    position: absolute;
+    inset: 0;
+    rotate: 4deg;
+    box-shadow: 8px 8px 0 var(--c-shadow);
+  }
+
+  .entry-sheet {
+    position: relative;
+    box-shadow: 8px 8px 0 var(--c-shadow);
+  }
+
+  @media (min-width: 761px) {
+    .entry {
+      padding-block: 56px;
+    }
+
+    .entry-backdrop > .art:nth-child(1) {
+      top: 9%;
+    }
+
+    .entry-backdrop > .art:nth-child(2) {
+      top: 7%;
+    }
+
+    .entry-backdrop > .art:nth-child(3) {
+      bottom: 8%;
+    }
+
+    .entry-backdrop > .art:nth-child(4) {
+      bottom: 9%;
+    }
+  }
+
+  @media (min-width: 1700px) {
+    .entry-backdrop > .art:nth-child(n + 5) {
+      display: block;
+    }
+  }
+
+  /* Num monitor grande, o cartão cresce junto */
+  @media (min-width: 1600px) and (min-height: 860px) {
+    .entry {
+      --spread: 620px;
+    }
+
+    .entry-card {
+      zoom: 1.15;
+    }
+  }
+
+  @media (min-width: 2200px) and (min-height: 1150px) {
+    .entry {
+      --spread: 800px;
+    }
+
+    .entry-card {
+      zoom: 1.45;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .entry-card,
+    .entry-backdrop > .art {
+      animation: none;
+    }
+  }
+}
