@@ -5,7 +5,7 @@ Este documento diz o que o Racha protege, de quem, como, e o que ainda pode dar 
 - **Achou uma falha?** Veja como avisar em [SECURITY.md](../SECURITY.md).
 - **Quer saber o que o app guarda sobre você?** Veja a página de privacidade, em `/privacidade`.
 
-Última revisão: 26/12/2026. O site ainda não está no ar: o que se diz do servidor está pronto no repositório, mas ainda não roda em produção.
+Última revisão: 27/12/2026, com o site no ar e usado por poucas pessoas. Não foi conferida por dentro a máquina do servidor, só o que ela mostra para fora.
 
 ## Em resumo
 
@@ -58,7 +58,8 @@ Se algo desta lista falhar, a proteção falha junto:
 | Adivinhar o link ou a sessão | São 256 bits aleatórios. O banco guarda só o hash |
 | Adivinhar o código de 6 dígitos | 5 tentativas por código, 10 erradas por dia para cada e-mail, e limite por IP |
 | Reusar um link antigo | Vale 15 minutos e uma vez só. Usar um cancela os outros |
-| Encher a caixa de e-mail de alguém | 3 pedidos por e-mail e 10 por IP a cada 15 minutos |
+| Encher a caixa de e-mail de alguém | 3 pedidos por e-mail e 10 por IP a cada 15 minutos. Só passa um endereço puro, para um formato estranho não driblar o limite |
+| Gastar os e-mails do dia para ninguém mais entrar | 30 pedidos por IP em 24 horas. Entrar pelo Google não depende de e-mail |
 | Descobrir quem tem conta | A resposta é a mesma com ou sem conta |
 | Roubar a sessão por um script | O cookie é invisível para scripts, e a página só executa scripts do próprio site (CSP) |
 | Outro site agir em nome da pessoa (CSRF) | O pedido precisa vir do Racha e trazer um cabeçalho próprio |
@@ -80,8 +81,11 @@ Se algo desta lista falhar, a proteção falha junto:
 | Trocar o número do racha no endereço | Toda rota confere se a pessoa está no racha. Racha alheio e racha inexistente dão a mesma resposta |
 | Adivinhar um convite ou link de consulta | São 128 bits, com limite de tentativas por IP |
 | Um convite cair em mãos erradas | Um admin gera outro, e o antigo para de valer. A entrada fica no histórico, e um admin pode tirar a pessoa |
-| O link de consulta cair em mãos erradas | Ele não muda nada, tem prazo e pode ser desligado na hora. Buscadores são avisados para não listar |
-| Os códigos aparecerem em registros | O Caddy os apaga antes de gravar |
+| O link de consulta cair em mãos erradas | Ele não muda nada e tem prazo. Um admin pode desligar na hora ou gerar outro, e o antigo para de valer. Buscadores são avisados para não listar |
+| Alguém tirado do racha continuar com os links | Ao tirar uma pessoa, o app pergunta ao admin se troca o convite e o link de consulta |
+| Entrar com um nome que parece o de outra pessoa | Um racha não tem dois nomes iguais, e as letras invisíveis são tiradas. Letras parecidas de outro alfabeto ainda passam |
+| Os códigos aparecerem em registros | O Caddy os apaga antes de gravar, também quando um pedido falha, e o CI confere |
+| Outra pessoa que usa o mesmo navegador achar os dados | A API pede para o navegador não guardar nenhuma resposta |
 
 ### Mexer nos valores
 
@@ -101,6 +105,7 @@ Se algo desta lista falhar, a proteção falha junto:
 | Uma biblioteca ou ferramenta maliciosa | Versões travadas com hash, pacotes com assinatura conferida, imagens e ferramentas do CI fixadas por hash |
 | Falha conhecida numa dependência | O CI recusa falhas altas e críticas que já têm correção |
 | Um segredo parar no repositório | Busca automática antes do commit e em todo o histórico, no CI |
+| Sobrecarregar a API com pedidos enormes | Ela recusa pedidos de mais de 100 KB, ou 1 MB nas contas e na comanda |
 | Subir o app mal configurado | Sem uma chave obrigatória, a API não liga |
 | Perder o banco | Cópia diária em outra empresa, restaurada e conferida antes do envio |
 
@@ -128,7 +133,7 @@ O que alguém consegue em cada caso, para saber o tamanho do problema:
 
 | Risco | Por que aceitamos |
 | --- | --- |
-| O link de consulta mostra a chave Pix de quem recebe | Sem isso, quem não tem conta não conseguiria pagar. O link tem prazo e pode ser desligado |
+| O link de consulta mostra a chave Pix de quem recebe | Sem isso, quem não tem conta não conseguiria pagar. O link tem prazo e pode ser desligado ou trocado |
 | O código de login aparece no assunto do e-mail, visível na tela bloqueada | Facilita entrar. O código vale 15 minutos |
 | Quem estiver com o celular desbloqueado de outra pessoa consegue trocar a chave Pix dela | O Google não aceita pedidos para a pessoa se identificar de novo, e o código por e-mail chega no mesmo aparelho. O aviso para quem vai pagar reduz o estrago. Digital ou rosto (passkey) resolveria e pode vir depois |
 | Quem controla o servidor abre as chaves Pix | A API precisa abri-las para montar o QR code. Separar isso pediria um serviço a mais |
@@ -146,9 +151,8 @@ O que alguém consegue em cada caso, para saber o tamanho do problema:
 
 ## O que falta
 
-Antes de abrir o site:
+Antes de divulgar o site:
 
-- [ ] Configurar SPF, DKIM e DMARC no domínio, para ninguém mandar e-mail como se fosse o Racha.
 - [ ] Restaurar a primeira cópia real com a chave guardada.
 
 Ao abrir o repositório:
@@ -160,11 +164,14 @@ Depois:
 
 - [ ] Revisar o app pela lista OWASP ASVS, nível 1.
 - [ ] Limitar pedidos por conta nas rotas de quem já entrou. Hoje, o limite existe só no login, nos convites e no link de consulta.
+- [ ] Dar à API um usuário do banco sem poderes de administrador. Hoje ela usa o mesmo que cria as tabelas, então uma falha grave nela alcançaria o banco inteiro.
+- [ ] Tirar dos containers as permissões do Linux que eles não usam e limitar a memória de cada um.
+- [ ] Publicar no DNS quais autoridades podem emitir certificado para o domínio (CAA).
 - [ ] Avisar quando houver sinais de abuso, como muitas tentativas de login. Hoje, só o site fora do ar e a cópia que falhou geram aviso.
 
 ## Quando revisar
 
-- Antes de abrir o site e, depois, uma vez por ano.
+- Uma vez por ano.
 - Quando o app passar a guardar um dado novo ou usar um serviço novo.
 - Quando mudar o login, o Pix, os links ou o servidor.
 - Depois de qualquer incidente.
