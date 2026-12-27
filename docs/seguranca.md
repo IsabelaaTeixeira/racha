@@ -97,7 +97,7 @@ Se algo desta lista falhar, a proteção falha junto:
 | --- | --- |
 | Entrar no servidor | SSH só com chave e sem root, firewall e atualizações de segurança automáticas |
 | Roubar a chave de deploy | Ela só publica um commit que já está no registro de imagens, o que inclui uma versão antiga. Não abre terminal |
-| Uma biblioteca ou ferramenta maliciosa | Versões travadas com hash, pacotes com assinatura conferida, ferramentas do CI fixadas por hash |
+| Uma biblioteca ou ferramenta maliciosa | Versões travadas com hash, pacotes com assinatura conferida, imagens e ferramentas do CI fixadas por hash |
 | Falha conhecida numa dependência | O CI recusa falhas altas e críticas que já têm correção |
 | Um segredo parar no repositório | Busca automática antes do commit e em todo o histórico, no CI |
 | Subir o app mal configurado | Sem uma chave obrigatória, a API não liga |
@@ -147,7 +147,6 @@ O que alguém consegue em cada caso, para saber o tamanho do problema:
 Antes de abrir o site:
 
 - [ ] **Confirmar de verdade pelo Google.** Trocar a chave Pix pede um login recente, mas o Google pode devolver a conta já aberta no aparelho sem pedir nada. Quem estiver com o celular desbloqueado de outra pessoa passaria por essa etapa. O aviso por e-mail continua valendo.
-- [ ] Fixar por hash as imagens que ainda usam só a etiqueta: PostgreSQL em produção, Caddy e Node.
 - [ ] Configurar SPF, DKIM e DMARC no domínio, para ninguém mandar e-mail como se fosse o Racha.
 - [ ] Restaurar a primeira cópia real com a chave guardada.
 
