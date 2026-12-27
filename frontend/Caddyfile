@@ -5,19 +5,33 @@
 #              máximo 30 dias. A API lê só esta pasta e guarda os totais por dia, sem IP
 #              (backend/src/Racha.Api/Visits); por isso ele pode ser lido por outros (mode 644).
 # Os arquivos viram outro à meia-noite (UTC), e os antigos saem sozinhos no prazo. Nos dois, os
-# códigos secretos dos convites e dos links de consulta viram "codigo", e o Referer (que traz o
-# endereço da página de onde o pedido saiu) não é gravado. O Caddy já esconde os cookies.
+# códigos secretos dos convites e dos links de consulta viram "codigo", e não são gravados: o que
+# vem depois do "?" (na volta do login do Google, é o código do login), o Referer (que traz o
+# endereço da página de onde o pedido saiu) e o Location das respostas. O Caddy já esconde os
+# cookies.
+#
+# As falhas de um pedido (ex.: a API fora do ar durante um deploy) e os pedidos para outro endereço
+# (robôs que varrem IPs) também trazem o IP. Eles vão para o registro completo, com os mesmos
+# cuidados e o mesmo prazo, e não para a saída do container, que o Docker guarda por tamanho, sem
+# prazo (revisão de segurança de 27/12/2026). O CI confere tudo isso (scripts/check-logs.sh).
 {
+	log default {
+		exclude http.log.access http.log.error http.handlers
+	}
 	log acesso-completo {
-		include http.log.access.racha
+		include http.log.access http.log.error http.handlers
 		output file /logs/completo/acesso.log {
 			roll_at 00:00
 			roll_keep 14
 			roll_keep_for 5d
 		}
 		format filter {
-			request>uri regexp ^/(c|r|api/invites|api/links)/[^/?]+ /${1}/codigo
+			request>uri multi_regexp {
+				regexp ^/(c|r|api/invites|api/links)/[^/?]+ /${1}/codigo
+				regexp [?].*$ ""
+			}
 			request>headers>Referer delete
+			resp_headers>Location delete
 		}
 	}
 	log acesso-mascarado {
@@ -29,8 +43,12 @@
 			roll_keep_for 28d
 		}
 		format filter {
-			request>uri regexp ^/(c|r|api/invites|api/links)/[^/?]+ /${1}/codigo
+			request>uri multi_regexp {
+				regexp ^/(c|r|api/invites|api/links)/[^/?]+ /${1}/codigo
+				regexp [?].*$ ""
+			}
 			request>headers>Referer delete
+			resp_headers>Location delete
 			request>remote_ip ip_mask 24 48
 			request>client_ip ip_mask 24 48
 			request>remote_port delete
@@ -42,8 +60,7 @@
 #   produção: o domínio (ex.: racha.exemplo.com.br), e o Caddy obtém o certificado HTTPS sozinho
 #   local:    http://localhost:8080, sem HTTPS
 {$SITE_ADDRESS} {
-	# Os pedidos vão só para os dois arquivos acima: nada com IP sai na saída do container,
-	# que o Docker guardaria sem prazo
+	# Os pedidos vão só para os dois arquivos acima, nunca para a saída do container
 	log racha {
 		output discard
 	}

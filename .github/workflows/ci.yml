@@ -121,6 +121,7 @@ jobs:
           docker run --rm -v "$PWD/backup:/app:ro" "$SHELLCHECK_IMAGE" \
             /app/test/end-to-end.sh /app/test/restore-check.sh
           docker run --rm -v "$PWD/deploy/server:/app:ro" "$SHELLCHECK_IMAGE" /app/setup.sh
+          docker run --rm -v "$PWD/frontend/scripts:/app:ro" "$SHELLCHECK_IMAGE" /app/check-logs.sh
       # Com a API, o Postgres e um servidor S3 de verdade, todos dentro do CI
       - name: Copiar, perder o banco e restaurar
         run: backup/test/end-to-end.sh
@@ -169,6 +170,10 @@ jobs:
           build-args: ALPINE_REFRESH=${{ github.run_id }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+      # O IP e os códigos dos links não podem parar num registro sem prazo (ver o Caddyfile)
+      - name: Conferir os registros de acesso do site
+        if: matrix.image == 'racha-web'
+        run: frontend/scripts/check-logs.sh "$IMAGE:$GITHUB_SHA"
       # Bloqueia vulnerabilidades altas e críticas que já têm correção. Exceções aceitas
       # ficam em .trivyignore.yaml, cada uma com justificativa e data de validade.
       - name: Procurar vulnerabilidades na imagem
