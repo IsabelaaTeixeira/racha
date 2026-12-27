@@ -151,9 +151,11 @@ O que alguém consegue em cada caso, para saber o tamanho do problema:
 
 ## O que falta
 
-Antes de divulgar o site:
+Feito antes de divulgar o site (27/12/2026):
 
-- [ ] Restaurar a primeira cópia real com a chave guardada.
+- [x] Restaurar uma cópia real com a chave guardada. O próximo ensaio é em março de 2027.
+- [x] Pedir duas etapas para entrar na conta do GitHub.
+- [x] Avisar por e-mail quando o site sai do ar.
 
 Ao abrir o repositório:
 
