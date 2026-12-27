@@ -776,6 +776,19 @@ describe('página inicial, privacidade e termos', () => {
     expect(window.location.pathname).toBe('/')
   })
 
+  it('a página inicial mostra um exemplo de conta dividida, com os valores fechando', async () => {
+    mockApi({ ...ANONYMOUS })
+    start('/')
+    const example = await screen.findByRole('img', { name: /^Exemplo/ })
+    expect(example).toHaveAccessibleName(
+      'Exemplo: a conta do bar deu R$ 215,60 e foi dividida entre 4 pessoas. Bia, Caio e Duda pagam R$ 53,90 cada para Ana.',
+    )
+    // 96 + 38 + 34 + 28 = 196, mais 10% de serviço = 215,60; dividido por 4 = 53,90
+    expect(example).toHaveTextContent(/Taxa de serviço\s*R\$\s19,60/)
+    expect(example).toHaveTextContent(/Total\s*R\$\s215,60/)
+    expect(example).toHaveTextContent(/Cada um paga\s*R\$\s53,90/)
+  })
+
   it('com o Google configurado, a página inicial oferece os dois jeitos de entrar', async () => {
     mockApi({ ...ANONYMOUS, 'GET /api/auth/providers': { status: 200, body: { google: true } } })
     start('/')
