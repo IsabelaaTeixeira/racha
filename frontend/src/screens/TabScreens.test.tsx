@@ -179,7 +179,7 @@ describe('anotar e mudar um pedido', () => {
     await user.click(within(who).getByRole('button', { name: 'Todo mundo' }))
     await user.click(anotar)
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Balde anotado.')
+    expect(await screen.findByRole('status')).toHaveTextContent('Anotado: Balde.')
     expect(api.calls.find((c) => c.method === 'POST' && c.path === `${GROUP}/tab/orders`)!.body).toEqual({
       description: 'Balde',
       amount: 10000,
@@ -217,13 +217,13 @@ describe('anotar e mudar um pedido', () => {
     await user.clear(value)
     await user.type(value, '50')
     await user.click(screen.getByRole('button', { name: 'Salvar pedido' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Balde atualizado.')
+    expect(await screen.findByRole('status')).toHaveTextContent('Atualizado: Balde.')
     expect(api.calls.find((c) => c.method === 'PUT')!.body).toEqual({ description: 'Balde', amount: 5000, consumers: [YOU, ALINE], version: 1 })
     unmount()
 
     start(`/rachas/${BAR.id}/comanda/${BALDE_ID}`)
     await user.click(await screen.findByRole('button', { name: 'Tirar da comanda' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Balde tirado da comanda.')
+    expect(await screen.findByRole('status')).toHaveTextContent('Tirado da comanda: Balde.')
     expect(screen.getByRole('button', { name: 'Desfazer' })).toBeInTheDocument()
   })
 
