@@ -14,10 +14,10 @@ Quatro amigos no bar, uma conta de R$ 138,60. A Duda só bebeu água e comeu da 
 4. **Pix:** gera o QR code com o valor certo.
 
 <p align="center">
-  <img src="docs/imagens/comanda.png" width="165" alt="Comanda aberta com os cinco pedidos, cada um no nome de quem pediu">
-  <img src="docs/imagens/comparacao.png" width="165" alt="Fechamento da conta comparado com a divisão igual: quem só bebeu água paga R$ 19,80 em vez de R$ 34,65">
-  <img src="docs/imagens/resumo.png" width="165" alt="Resumo do racha com quem deve a quem">
-  <img src="docs/imagens/pix.png" width="165" alt="Tela de pagamento com o QR code Pix no valor certo">
+  <img src="docs/imagens/comanda.png" width="155" alt="Comanda aberta com os cinco pedidos, cada um no nome de quem pediu">
+  <img src="docs/imagens/comparacao.png" width="155" alt="Fechamento da conta comparado com a divisão igual: quem só bebeu água paga R$ 19,80 em vez de R$ 34,65">
+  <img src="docs/imagens/resumo.png" width="155" alt="Resumo do racha com quem deve a quem">
+  <img src="docs/imagens/pix.png" width="155" alt="Tela de pagamento com o QR code Pix no valor certo">
 </p>
 
 O dinheiro vai direto de uma pessoa para a outra: o app só calcula e gera o código. Os nomes e a chave Pix das telas são inventados.
