@@ -103,7 +103,7 @@ export function OrderScreen({ id, orderId }: { id: string; orderId: string | nul
       navigate(groupPath(id), {
         replace: true,
         state: noticeState({
-          text: `${name} ${editing ? 'atualizado' : 'anotado'}.`,
+          text: `${editing ? 'Atualizado' : 'Anotado'}: ${name}.`,
           undo: saved.undoUntil ? { orderId: saved.id, version: saved.version } : undefined,
         }),
       })
@@ -122,7 +122,7 @@ export function OrderScreen({ id, orderId }: { id: string; orderId: string | nul
       const removed = await tabApi.remove(id, editing.id, editing.version)
       navigate(groupPath(id), {
         replace: true,
-        state: noticeState({ text: `${orderName(editing, position)} tirado da comanda.`, undo: { orderId: editing.id, version: removed.version } }),
+        state: noticeState({ text: `Tirado da comanda: ${orderName(editing, position)}.`, undo: { orderId: editing.id, version: removed.version } }),
       })
     } catch (caught) {
       setFailure(messageOf(caught))
