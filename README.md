@@ -8,6 +8,10 @@ Aplicativo web para dividir despesas entre amigos. Cada pessoa lança o que pago
 
 Quatro amigos no bar, uma conta de R$ 138,60. A Duda só bebeu água e comeu da batata: dividindo por igual, pagaria R$ 34,65. No Racha, paga R$ 19,80. As telas são do celular dela, por isso ela aparece como "Você".
 
+O vídeo mostra a noite inteira em 1 minuto, com narração:
+
+https://github.com/user-attachments/assets/ce87e1dc-a3ed-4834-a269-e9d85364d4f7
+
 1. **Comanda:** cada pedido entra no nome de quem pediu.
 2. **Fechamento:** o app soma, divide a taxa de serviço e compara com a divisão igual.
 3. **Resumo:** mostra quem deve a quem.
