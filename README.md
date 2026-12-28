@@ -4,6 +4,16 @@ Aplicativo web para dividir despesas entre amigos. Cada pessoa lança o que pago
 
 > No ar em [racha.dev](https://racha.dev), e ainda em desenvolvimento. O M1 (identidade visual, contas com link no e-mail e Google, e o app instalável), o M2 (rachas, convite por link, admins e saída), o M3 (contas com as seis formas de dividir, taxa de serviço e saldo de cada pessoa) o M4 (quem deve a quem, com simplificação das dívidas, pagamentos parciais e encerramento do racha) a comanda aberta (anotar os pedidos durante a noite e fechar a conta no fim) e o M5 (Pix com QR code e copia e cola, chaves criptografadas e o link de consulta para quem não tem conta) estão prontos. O envio de e-mail, a privacidade da conta (excluir a conta e baixar os próprios dados), a página inicial com a privacidade e os termos, e o backup criptografado também estão prontos. A próxima parte é o **M6, lembretes**.
 
+## Como funciona
+
+Quatro amigos no bar, uma conta de R$ 138,60. A Duda só bebeu água e comeu da batata: dividindo por igual, pagaria R$ 34,65. No Racha, paga R$ 19,80. As telas são do celular dela, por isso ela aparece como "Você".
+
+| 1. Anota os pedidos | 2. Fecha a conta | 3. Vê quem deve a quem | 4. Paga por Pix |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/imagens/comanda.png" width="200" alt="Comanda aberta com os cinco pedidos, cada um no nome de quem pediu"> | <img src="docs/imagens/comparacao.png" width="200" alt="Fechamento da conta comparado com a divisão igual: quem só bebeu água paga R$ 19,80 em vez de R$ 34,65"> | <img src="docs/imagens/resumo.png" width="200" alt="Resumo do racha com quem deve a quem"> | <img src="docs/imagens/pix.png" width="200" alt="Tela de pagamento com o QR code Pix no valor certo"> |
+
+O dinheiro vai direto de uma pessoa para a outra: o app só calcula e gera o código. Os nomes e a chave Pix das telas são inventados.
+
 ## Stack
 
 - **Backend:** C# com .NET 10 (ASP.NET Core, Minimal APIs), Entity Framework Core, PostgreSQL
