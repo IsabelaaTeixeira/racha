@@ -8,9 +8,17 @@ Aplicativo web para dividir despesas entre amigos. Cada pessoa lança o que pago
 
 Quatro amigos no bar, uma conta de R$ 138,60. A Duda só bebeu água e comeu da batata: dividindo por igual, pagaria R$ 34,65. No Racha, paga R$ 19,80. As telas são do celular dela, por isso ela aparece como "Você".
 
-| 1. Anota os pedidos | 2. Fecha a conta | 3. Vê quem deve a quem | 4. Paga por Pix |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/imagens/comanda.png" width="200" alt="Comanda aberta com os cinco pedidos, cada um no nome de quem pediu"> | <img src="docs/imagens/comparacao.png" width="200" alt="Fechamento da conta comparado com a divisão igual: quem só bebeu água paga R$ 19,80 em vez de R$ 34,65"> | <img src="docs/imagens/resumo.png" width="200" alt="Resumo do racha com quem deve a quem"> | <img src="docs/imagens/pix.png" width="200" alt="Tela de pagamento com o QR code Pix no valor certo"> |
+1. **Comanda:** cada pedido entra no nome de quem pediu.
+2. **Fechamento:** o app soma, divide a taxa de serviço e compara com a divisão igual.
+3. **Resumo:** mostra quem deve a quem.
+4. **Pix:** gera o QR code com o valor certo.
+
+<p align="center">
+  <img src="docs/imagens/comanda.png" width="165" alt="Comanda aberta com os cinco pedidos, cada um no nome de quem pediu">
+  <img src="docs/imagens/comparacao.png" width="165" alt="Fechamento da conta comparado com a divisão igual: quem só bebeu água paga R$ 19,80 em vez de R$ 34,65">
+  <img src="docs/imagens/resumo.png" width="165" alt="Resumo do racha com quem deve a quem">
+  <img src="docs/imagens/pix.png" width="165" alt="Tela de pagamento com o QR code Pix no valor certo">
+</p>
 
 O dinheiro vai direto de uma pessoa para a outra: o app só calcula e gera o código. Os nomes e a chave Pix das telas são inventados.
 
