@@ -26,10 +26,13 @@ Todo valor é um número inteiro de centavos, do banco à tela. O cálculo da di
 
 Os centavos que sobram vão um a um, numa ordem fixa, só para quem tinha fração a arredondar. O app mostra quem pagou o centavo a mais.
 
+A parte de cada pessoa é arredondada uma vez só, no total dela, já com a taxa. Até janeiro de 2027, o app arredondava o consumo e a taxa em separado (e, na divisão por itens, cada item). Os centavos se acumulavam em quem vinha primeiro na ordem: R$ 99,98 mais 10% entre quatro pessoas dava R$ 27,51 para duas e R$ 27,48 para as outras, quando o certo é R$ 27,50 e R$ 27,49.
+
 ## Consequências
 
 - A soma das partes é sempre igual ao total, e ninguém fica a 1 centavo ou mais do valor exato.
-- Um teste sorteia 18 mil contas, sempre as mesmas, e confere essas regras em cada uma. Foi ele que achou um erro na primeira regra dos centavos.
+- Um teste sorteia 18 mil contas, sempre as mesmas, e confere essas regras em cada uma. Foi ele que achou um erro na primeira regra dos centavos. O acúmulo dos centavos passou por ele, porque o teste conferia o consumo e a taxa, mas não o total de cada pessoa. Hoje confere o total também.
+- Contas lançadas antes da mudança guardam os valores que já tinham. Elas só são recalculadas se alguém as editar.
 - A mesma conta dá sempre o mesmo resultado, em qualquer aparelho.
 - A prévia precisa de internet, o que combina com a [decisão 0007](0007-site-instalavel.md).
 - Cada racha já guarda a sua moeda, hoje sempre o real. Uma moeda sem centavos ou com três casas exigiria rever o formato.

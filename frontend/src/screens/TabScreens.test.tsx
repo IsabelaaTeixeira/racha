@@ -172,7 +172,7 @@ describe('anotar e mudar um pedido', () => {
     const who = screen.getByRole('group', { name: 'Quem pediu?' })
     await user.click(within(who).getByRole('button', { name: 'Todo mundo' }))
     expect(within(who).getByRole('button', { name: 'Diego' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('R$ 33,33 pra cada um dos 3; você paga 1 centavo a mais.')).toBeInTheDocument()
+    expect(screen.getByText('R$ 33,33 pra cada um dos 3; o centavo que sobra entra no total da conta.')).toBeInTheDocument()
     // Tocar de novo desmarca todos
     await user.click(within(who).getByRole('button', { name: 'Todo mundo' }))
     expect(within(who).getByRole('button', { name: 'Aline' })).toHaveAttribute('aria-pressed', 'false')

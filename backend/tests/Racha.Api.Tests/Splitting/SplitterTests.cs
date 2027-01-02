@@ -50,9 +50,11 @@ public sealed class SplitterTests
         Assert.Equal(21560, result.Total);
         // A porção (R$ 40,00 para 3) dá R$ 13,34 para você (o centavo a mais) e R$ 13,33 para os outros
         Assert.Equal(5534, result.Shares[0].Consumption);
-        Assert.Equal(6088, TotalOf(result, You));
+        // Com a taxa, as partes exatas são R$ 60,866..., R$ 17,60, R$ 76,266... e R$ 60,866...: os 2
+        // centavos que sobram vão um para você e um para a Carla
+        Assert.Equal(6087, TotalOf(result, You));
         Assert.Equal(1760, TotalOf(result, Aline));
-        Assert.Equal(7626, TotalOf(result, Carla));
+        Assert.Equal(7627, TotalOf(result, Carla));
         Assert.Equal(6086, TotalOf(result, Diego));
         Assert.Equal(21560, result.Shares[0].Paid);
     }
@@ -120,6 +122,13 @@ public sealed class SplitterTests
 
         Assert.Equal([3334L, 3333L, 3333L], result.Shares.Select(s => s.Total));
         Assert.Equal([1, 0, 0], result.Shares.Select(s => s.ExtraCents));
+
+        // Com a taxa, sobram centavos no consumo e de novo na taxa. R$ 109,98 para 4 dá R$ 27,495:
+        // ninguém fica com os dois e paga R$ 27,51
+        var withFee = Ok(new Expense(9998, 1000, Table, new EqualSplit(Table), new SinglePayer(You)));
+
+        Assert.Equal([2750L, 2750L, 2749L, 2749L], withFee.Shares.Select(s => s.Total));
+        Assert.Equal([1, 1, 0, 0], withFee.Shares.Select(s => s.ExtraCents));
     }
 
     [Fact]

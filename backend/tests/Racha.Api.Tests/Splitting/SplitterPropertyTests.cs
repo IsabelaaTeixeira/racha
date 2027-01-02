@@ -1,3 +1,4 @@
+using System.Numerics;
 using Racha.Api.Splitting;
 
 namespace Racha.Api.Tests.Splitting;
@@ -6,63 +7,59 @@ namespace Racha.Api.Tests.Splitting;
 /// O motor contra milhares de contas sorteadas, em cada forma de dividir. Os sorteios usam
 /// sementes fixas: toda execução testa as mesmas contas, e uma falha sempre se repete. Para
 /// cada conta, as regras que nunca podem quebrar: nenhum centavo some nem aparece, ninguém fica
-/// negativo, cada parte fica a menos de 1 centavo da conta exata e os centavos que sobram vão
-/// para as primeiras pessoas da ordem fixa.
+/// negativo, o consumo e o total de cada pessoa (já com a taxa) ficam a menos de 1 centavo da
+/// conta exata e os centavos que sobram vão para as primeiras pessoas da ordem fixa.
 /// </summary>
 public sealed class SplitterPropertyTests
 {
     private const int Cases = 3000;
 
     [Fact]
-    public void Por_igual() => Check(1, g => g.Equal(), (expense, result) =>
+    public void Por_igual() => Check(1, g => g.Equal(), expense => Weights(expense, p => ((EqualSplit)expense.Split).Participants.Contains(p) ? 1 : 0), (expense, result) =>
     {
         var split = (EqualSplit)expense.Split;
-        var inside = result.Shares.Where(s => split.Participants.Contains(s.Person)).Select(s => s.Consumption).ToArray();
-        Assert.True(inside.Max() - inside.Min() <= 1, "Na divisão por igual, ninguém paga mais de 1 centavo a mais.");
-        Assert.True(inside.SequenceEqual(inside.OrderDescending()), "Os centavos que sobram vão para as primeiras pessoas da ordem.");
+        var inside = result.Shares.Where(s => split.Participants.Contains(s.Person)).ToArray();
+        foreach (var cents in new[] { inside.Select(s => s.Consumption).ToArray(), inside.Select(s => s.Total).ToArray() })
+        {
+            Assert.True(cents.Max() - cents.Min() <= 1, "Na divisão por igual, ninguém paga mais de 1 centavo a mais.");
+            Assert.True(cents.SequenceEqual(cents.OrderDescending()), "Os centavos que sobram vão para as primeiras pessoas da ordem.");
+        }
         Assert.All(result.Shares.Where(s => !split.Participants.Contains(s.Person)), s => Assert.Equal(0, s.Total));
-        AssertNearExact(result.Subtotal, expense.People.Select(p => split.Participants.Contains(p) ? 1L : 0L).ToArray(), result);
     });
 
     [Fact]
-    public void Por_partes() => Check(2, g => g.Shares(), (expense, result) =>
-    {
-        var parts = ((SharesSplit)expense.Split).Parts;
-        AssertNearExact(result.Subtotal, expense.People.Select(p => (long)parts.GetValueOrDefault(p)).ToArray(), result);
-    });
+    public void Por_partes() => Check(2, g => g.Shares(), expense => Weights(expense, p => ((SharesSplit)expense.Split).Parts.GetValueOrDefault(p)));
 
     [Fact]
-    public void Por_porcentagem() => Check(3, g => g.Percentages(), (expense, result) =>
-    {
-        var basisPoints = ((PercentagesSplit)expense.Split).BasisPoints;
-        AssertNearExact(result.Subtotal, expense.People.Select(p => (long)basisPoints.GetValueOrDefault(p)).ToArray(), result);
-    });
+    public void Por_porcentagem() => Check(3, g => g.Percentages(), expense => Weights(expense, p => ((PercentagesSplit)expense.Split).BasisPoints.GetValueOrDefault(p)));
 
     [Fact]
-    public void Por_valores() => Check(4, g => g.Amounts(), (expense, result) =>
+    public void Por_valores() => Check(4, g => g.Amounts(), expense => Weights(expense, p => ((AmountsSplit)expense.Split).Cents.GetValueOrDefault(p)), (expense, result) =>
     {
         var cents = ((AmountsSplit)expense.Split).Cents;
         Assert.All(result.Shares, s => Assert.Equal(cents.GetValueOrDefault(s.Person), s.Consumption));
     });
 
     [Fact]
-    public void Por_itens() => Check(5, g => g.Items(), (expense, result) =>
+    public void Por_itens() => Check(5, g => g.Items(), expense =>
     {
+        // A parte exata de cada item é uma fração (valor ÷ quantos consumiram). Multiplicar todas
+        // pelo mesmo número, divisível por qualquer quantidade de pessoas, deixa só inteiros
         var items = ((ItemsSplit)expense.Split).Items;
-        foreach (var share in result.Shares)
-        {
-            // Cada item que a pessoa dividiu pode lhe dar no máximo 1 centavo a mais
-            var mine = items.Where(i => i.Consumers.Contains(share.Person)).ToArray();
-            var floor = mine.Sum(i => i.Cents / i.Consumers.Count);
-            Assert.InRange(share.Consumption, floor, floor + mine.Length);
-        }
+        var common = Enumerable.Range(1, Splitter.MaxPeople).Aggregate(BigInteger.One, (all, n) => all * n);
+        return Weights(expense, p => items.Where(i => i.Consumers.Contains(p)).Aggregate(BigInteger.Zero, (sum, i) => sum + (i.Cents * common / i.Consumers.Count)));
     });
 
     [Fact]
-    public void Misto() => Check(6, g => g.Mixed(), (expense, result) =>
+    public void Misto() => Check(6, g => g.Mixed(), expense =>
+    {
+        var split = (MixedSplit)expense.Split;
+        var rest = expense.Subtotal - split.OwnItems.Values.Sum(items => items.Sum());
+        return Weights(expense, p => split.OwnItems.TryGetValue(p, out var own) ? own.Sum() * (BigInteger)Math.Max(split.Division.Count, 1) : rest);
+    }, (expense, result) =>
     {
         var own = ((MixedSplit)expense.Split).OwnItems;
-        var divided = result.Shares.Where(s => !own.ContainsKey(s.Person)).Select(s => s.Consumption).ToArray();
+        var divided = result.Shares.Where(s => !own.ContainsKey(s.Person)).Select(s => s.Total).ToArray();
         Assert.All(result.Shares.Where(s => own.ContainsKey(s.Person)), s => Assert.Equal(own[s.Person].Sum(), s.Consumption));
         if (divided.Length > 0)
         {
@@ -107,7 +104,7 @@ public sealed class SplitterPropertyTests
             var amount = random.NextInt64(0, 2 * Splitter.MaxSubtotal);
             var extra = new int[weights.Length];
 
-            var parts = Splitter.Distribute(amount, weights, extra);
+            var parts = Splitter.Distribute(amount, [.. weights.Select(w => (Int128)w)], extra);
 
             Assert.Equal(amount, parts.Sum());
             Int128 sum = weights.Sum();
@@ -131,9 +128,10 @@ public sealed class SplitterPropertyTests
 
     /// <summary>
     /// Sorteia contas com a semente dada, divide cada uma e confere as regras gerais e as da
-    /// forma de dividir. A mensagem de falha traz o número da conta sorteada.
+    /// forma de dividir. <paramref name="weigh"/> diz quanto da conta cabe a cada pessoa, sem
+    /// passar pelo motor. A mensagem de falha traz o número da conta sorteada.
     /// </summary>
-    private static void Check(int seed, Func<Generator, Expense> draw, Action<Expense, SplitResult> rules)
+    private static void Check(int seed, Func<Generator, Expense> draw, Func<Expense, BigInteger[]> weigh, Action<Expense, SplitResult>? rules = null)
     {
         var generator = new Generator(seed);
         for (var n = 0; n < Cases; n++)
@@ -156,9 +154,16 @@ public sealed class SplitterPropertyTests
                 Assert.Equal(s.Consumption + s.Fee, s.Total);
             });
 
-            // A taxa: arredondada ao centavo mais próximo e dividida na proporção do consumo
+            // A taxa: arredondada ao centavo mais próximo
             Assert.True(Math.Abs((result.Fee * 10_000) - (result.Subtotal * expense.ServiceFeeBasisPoints)) <= 5_000, $"Conta {n}: taxa mal arredondada.");
-            AssertNearExact(result.Fee, result.Shares.Select(s => s.Consumption).ToArray(), result, s => s.Fee);
+
+            // O que cada pessoa consumiu e o total dela, já com a taxa. Conferir só as duas partes
+            // não basta: um centavo a mais em cada uma deixaria o total 2 centavos acima
+            var weights = weigh(expense);
+            AssertNearExact(n, result.Subtotal, weights, [.. result.Shares.Select(s => s.Consumption)]);
+            AssertNearExact(n, result.Total, weights, [.. result.Shares.Select(s => s.Total)]);
+            var sum = weights.Aggregate(BigInteger.Add);
+            Assert.Equal(weights.Zip(result.Shares, (w, s) => s.Total - (long)(result.Total * w / sum)), result.Shares.Select(s => (long)s.ExtraCents));
 
             // Quem pagou
             switch (expense.Payment)
@@ -177,25 +182,22 @@ public sealed class SplitterPropertyTests
             // A mesma conta dá sempre o mesmo resultado
             Assert.Equal(result.Shares, Splitter.Calculate(expense).Result!.Shares);
 
-            rules(expense, result);
+            rules?.Invoke(expense, result);
         }
     }
 
+    private static BigInteger[] Weights(Expense expense, Func<Guid, BigInteger> weight) => [.. expense.People.Select(weight)];
+
     /// <summary>Cada parte fica a menos de 1 centavo do valor exato (valor × peso ÷ soma dos pesos).</summary>
-    private static void AssertNearExact(long amount, long[] weights, SplitResult result, Func<Share, long>? part = null)
+    private static void AssertNearExact(int n, long amount, BigInteger[] weights, long[] parts)
     {
-        part ??= s => s.Consumption;
-        Int128 sum = weights.Sum();
-        if (sum == 0)
-        {
-            return;
-        }
+        var sum = weights.Aggregate(BigInteger.Add);
         for (var i = 0; i < weights.Length; i++)
         {
-            var scaled = ((Int128)part(result.Shares[i]) * sum) - ((Int128)amount * weights[i]);
+            var scaled = (parts[i] * sum) - (amount * weights[i]);
             Assert.True(
                 scaled > -sum && scaled < sum,
-                $"A parte {i} passou de 1 centavo do valor exato: {amount} dividido por [{string.Join(", ", weights)}] deu [{string.Join(", ", result.Shares.Select(part))}].");
+                $"Conta {n}: a parte {i} passou de 1 centavo do valor exato. {amount} dividido por [{string.Join(", ", weights)}] deu [{string.Join(", ", parts)}].");
         }
     }
 
@@ -306,8 +308,26 @@ public sealed class SplitterPropertyTests
             return Make(people, subtotal, new AmountsSplit(people.Zip(cents).ToDictionary(p => p.First, p => p.Second)));
         }
 
+        private bool largestItemsDrawn;
+
+        /// <summary>
+        /// A maior conta por itens que o motor aceita: itens divididos por 1, 2, 3... até o limite
+        /// de pessoas, com quase todo o valor numa só. É onde os números do cálculo ficam maiores.
+        /// </summary>
+        private static Expense LargestItems()
+        {
+            Guid[] people = [.. Enumerable.Range(1, Splitter.MaxPeople).Select(i => Guid.Parse($"00000000-0000-0000-0002-{i:000000000000}"))];
+            var items = people.Select((_, k) => new Item($"Item {k + 1}", k == 0 ? Splitter.MaxSubtotal - people.Length + 1 : 1, people[..(k + 1)])).ToArray();
+            return new Expense(Splitter.MaxSubtotal, Splitter.MaxServiceFeeBasisPoints, people, new ItemsSplit(items), new EachPaidOwnShare());
+        }
+
         public Expense Items()
         {
+            if (!largestItemsDrawn)
+            {
+                largestItemsDrawn = true;
+                return LargestItems();
+            }
             var people = People();
             var subtotal = Subtotal();
             var count = Chance(10) ? random.Next(1, Splitter.MaxItems + 1) : random.Next(1, 12);

@@ -416,7 +416,7 @@ describe('por itens e misto', () => {
     const porcao = screen.getByRole('group', { name: 'Quem consumiu Porção' })
     for (const name of ['Você', 'Aline', 'Diego']) await user.click(within(porcao).getByRole('button', { name }))
     expect(within(porcao).getByRole('button', { name: 'Aline' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('R$ 13,33 pra cada um dos 3; você paga 1 centavo a mais.')).toBeInTheDocument()
+    expect(screen.getByText('R$ 13,33 pra cada um dos 3; o centavo que sobra entra no total da conta.')).toBeInTheDocument()
     expect(screen.getByText('Falta anotar R$ 60,00 pra fechar a conta.')).toBeInTheDocument()
     expect(continueButton()).toBeDisabled()
 

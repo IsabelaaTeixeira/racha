@@ -91,7 +91,7 @@ O Racha nunca movimenta dinheiro. Ele calcula quanto cada pessoa deve e para que
 - **Modo misto:** cada pessoa escolhe entre "pago o que consumi" e "entro na divisão". O resto da conta é dividido por igual entre quem entrou na divisão. Só quem paga o que consumiu precisa ter os itens anotados.
 - A taxa de serviço tem campo próprio, informado junto com o valor da despesa, para que o total já seja conhecido nos passos seguintes. Ela vem com 10% no Racha rápido, pode ser alterada ou desligada e é dividida na proporção do que cada pessoa consumiu.
 - Quando mais de uma pessoa pagou, a soma do que cada uma pagou precisa bater com o total. Se faltar ou passar, o app mostra a diferença na mesma tela e só deixa seguir quando bater.
-- Os centavos que sobram numa divisão são distribuídos um a um, de forma visível. A soma das partes é sempre igual ao total.
+- Os centavos que sobram numa divisão são distribuídos um a um, de forma visível. A soma das partes é sempre igual ao total, e o total de cada pessoa, já com a taxa, fica a menos de 1 centavo do valor exato.
 - O botão "comparar" mostra quanto cada pessoa pagaria se a conta fosse dividida por igual.
 - Qualquer membro com conta lança despesas. Só quem lançou ou um admin pode editar e apagar uma despesa.
 - Toda mudança fica num histórico visível para o grupo.
