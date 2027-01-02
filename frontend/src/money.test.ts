@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dateLabel, distribute, formatMoney, formatPercent, localToday, moneyInput, parseMoney, parsePercent, serviceFee } from './money.ts'
+import { dateLabel, distribute, formatMoney, formatPercent, localToday, moneyInput, parseMoney, parsePercent, serviceFee, sharedItemText } from './money.ts'
 
 describe('dinheiro', () => {
   it('mostra os valores como a API escreve nas mensagens', () => {
@@ -44,6 +44,10 @@ describe('dinheiro', () => {
     expect(distribute(2, [2, 1, 1])).toEqual([1, 1, 0])
     expect(distribute(9000, [0, 1, 1])).toEqual([0, 4500, 4500])
     expect(distribute(100, [0, 0])).toEqual([0, 0])
+    // Num pedido, quem fica com o centavo só se sabe no total da conta
+    expect(sharedItemText(4500, 3)).toBe('R$ 15,00 pra cada um dos 3.')
+    expect(sharedItemText(4000, 3)).toBe('R$ 13,33 pra cada um dos 3; o centavo que sobra entra no total da conta.')
+    expect(sharedItemText(5000, 3)).toBe('R$ 16,66 pra cada um dos 3; os 2 centavos que sobram entram no total da conta.')
   })
 
   it('o dia de hoje e as datas da API, no fuso do aparelho', () => {

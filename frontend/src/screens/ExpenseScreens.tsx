@@ -78,6 +78,7 @@ import {
   parseMoney,
   parsePercent,
   serviceFee,
+  sharedItemText,
 } from '../money.ts'
 import { navigate, useLocation } from '../router/router.ts'
 import { expensePath, groupPath, newExpensePath, tabClosePath } from '../routes.ts'
@@ -709,7 +710,11 @@ function ItemsDetail({ flow }: { flow: Flow }) {
               ))}
             </div>
             <p className="m-0 text-[13px] text-ink-2 tabular-nums">
-              {splitHint(cents, consumers, group, flow.launcherId, (id) => inlineName(group, id), 'Toque em quem consumiu.')}
+              {consumers.length === 0
+                ? 'Toque em quem consumiu.'
+                : consumers.length === 1
+                  ? `Tudo pra ${inlineName(group, consumers[0])}.`
+                  : sharedItemText(cents, consumers.length)}
             </p>
           </Block>
         )

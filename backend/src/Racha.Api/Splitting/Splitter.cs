@@ -65,8 +65,8 @@ public sealed record EachPaidOwnShare : Payment;
 /// <param name="Total">Quanto é a parte dela: consumo mais taxa.</param>
 /// <param name="Paid">Quanto ela pagou da conta.</param>
 /// <param name="ExtraCents">
-/// Quantos centavos a mais ela recebeu dos que sobraram nas divisões (para mostrar na tela:
-/// "você paga 1 centavo a mais").
+/// 1 quando ela ficou com um dos centavos que sobraram no total da conta, já com a taxa (para
+/// mostrar na tela: "você paga 1 centavo a mais"); senão, 0.
 /// </param>
 public sealed record Share(Guid Person, long Consumption, long Fee, long Total, long Paid, int ExtraCents);
 
@@ -159,32 +159,36 @@ public static class Splitter
             }
         }
 
-        var extra = new int[people.Count];
-        var consumption = expense.Split switch
+        var weighing = expense.Split switch
         {
-            EqualSplit equal => SplitEqually(subtotal, equal, index, extra),
-            SharesSplit byParts => SplitByShares(subtotal, byParts, index, extra),
-            PercentagesSplit percentages => SplitByPercentages(subtotal, percentages, index, extra),
-            AmountsSplit amounts => SplitByAmounts(subtotal, amounts, index),
-            ItemsSplit items => SplitByItems(subtotal, items, index, extra),
-            MixedSplit mixed => SplitMixed(subtotal, mixed, index, extra),
+            EqualSplit equal => WeighEqually(equal, index),
+            SharesSplit byParts => WeighByShares(byParts, index),
+            PercentagesSplit percentages => WeighByPercentages(percentages, index),
+            AmountsSplit amounts => WeighByAmounts(subtotal, amounts, index),
+            ItemsSplit items => WeighByItems(subtotal, items, index),
+            MixedSplit mixed => WeighMixed(subtotal, mixed, index),
             _ => throw new ArgumentException("Forma de dividir desconhecida.", nameof(expense)),
         };
-        if (consumption.Error is not null)
+        if (weighing.Error is not null)
         {
-            return new SplitOutcome(null, consumption.Error);
+            return new SplitOutcome(null, weighing.Error);
         }
+        var weights = weighing.Weights!;
 
-        // A taxa: arredondada ao centavo mais próximo (meio centavo para cima) e dividida na
-        // proporção do que cada pessoa consumiu
+        // A taxa: arredondada ao centavo mais próximo (meio centavo para cima)
         var fee = (long)((((Int128)subtotal * expense.ServiceFeeBasisPoints) + (WholeInBasisPoints / 2)) / WholeInBasisPoints);
-        var fees = Distribute(fee, consumption.Cents!, extra);
-        var totals = new long[people.Count];
-        for (var i = 0; i < totals.Length; i++)
-        {
-            totals[i] = consumption.Cents![i] + fees[i];
-        }
         var total = subtotal + fee;
+
+        // O valor da conta e o total são divididos com os mesmos pesos, e a taxa de cada pessoa é
+        // a diferença. Dividir a taxa à parte somaria dois arredondamentos: as primeiras pessoas
+        // da ordem ficariam com um centavo que sobrou do consumo e outro da taxa. Os centavos do
+        // consumo vão antes para quem tem taxa que os cubra; os do total, antes para quem já
+        // ficou com um no consumo sem ter essa taxa. Assim nenhuma taxa fica negativa
+        var weightOfAll = Sum(weights);
+        long WholePart(long amount, int i) => (long)(amount * weights[i] / weightOfAll);
+        var consumption = Distribute(subtotal, weights, new int[people.Count], i => WholePart(total, i) > WholePart(subtotal, i));
+        var extra = new int[people.Count];
+        var totals = Distribute(total, weights, extra, i => consumption[i] > WholePart(total, i));
 
         var paid = Pay(expense.Payment, total, totals, index, out var paymentError);
         if (paymentError is not null)
@@ -195,7 +199,7 @@ public static class Splitter
         var shares = new Share[people.Count];
         for (var i = 0; i < shares.Length; i++)
         {
-            shares[i] = new Share(people[i], consumption.Cents![i], fees[i], totals[i], paid![i], extra[i]);
+            shares[i] = new Share(people[i], consumption[i], totals[i] - consumption[i], totals[i], paid![i], extra[i]);
         }
         return new SplitOutcome(new SplitResult(subtotal, fee, total, shares), null);
     }
@@ -205,16 +209,13 @@ public static class Splitter
     /// lhe cabe; os centavos que sobram vão um a um, na ordem da lista (a ordem fixa), para quem
     /// ficou com fração de centavo. Quem tem a parte exata, sem fração, nunca recebe centavo a
     /// mais. A soma das partes é sempre igual ao valor, e cada parte fica a menos de 1 centavo
-    /// do valor exato.
+    /// do valor exato. Com <paramref name="first"/>, quem ele aponta recebe antes dos outros, e a
+    /// ordem da lista vale dentro de cada grupo.
     /// </summary>
-    internal static long[] Distribute(long amount, IReadOnlyList<long> weights, int[] extra)
+    internal static long[] Distribute(long amount, IReadOnlyList<Int128> weights, int[] extra, Func<int, bool>? first = null)
     {
         var result = new long[weights.Count];
-        Int128 sum = 0;
-        foreach (var weight in weights)
-        {
-            sum += weight;
-        }
+        var sum = Sum(weights);
         if (sum <= 0 || amount == 0)
         {
             return result;
@@ -223,36 +224,52 @@ public static class Splitter
         long given = 0;
         for (var i = 0; i < weights.Count; i++)
         {
-            var exact = amount * (Int128)weights[i];
+            var exact = amount * weights[i];
             result[i] = (long)(exact / sum);
             hasFraction[i] = exact % sum != 0;
             given += result[i];
         }
         // Sobram menos centavos do que pessoas com fração (a soma das frações é o que sobra, e
-        // cada fração é menor que 1), então uma passada pela lista basta
+        // cada fração é menor que 1), então cada pessoa recebe no máximo um
         var left = amount - given;
-        for (var i = 0; i < weights.Count && left > 0; i++)
+        var order = Enumerable.Range(0, weights.Count).Where(i => hasFraction[i]);
+        foreach (var i in first is null ? order : order.OrderByDescending(first))
         {
-            if (hasFraction[i])
+            if (left == 0)
             {
-                result[i]++;
-                extra[i]++;
-                left--;
+                break;
             }
+            result[i]++;
+            extra[i]++;
+            left--;
         }
         return result;
     }
 
-    private sealed record Consumption(long[]? Cents, SplitError? Error)
+    private static Int128 Sum(IReadOnlyList<Int128> weights)
     {
-        public static Consumption Of(long[] cents) => new(cents, null);
-
-        public static Consumption Fail(SplitErrorKind kind, string message, long cents = 0) => new(null, new SplitError(kind, message, cents));
+        Int128 sum = 0;
+        foreach (var weight in weights)
+        {
+            sum += weight;
+        }
+        return sum;
     }
 
-    private static Consumption SplitEqually(long subtotal, EqualSplit split, Dictionary<Guid, int> index, int[] extra)
+    /// <summary>
+    /// Quanto da conta cabe a cada pessoa, em proporção e sem arredondar, ou o motivo de a forma
+    /// de dividir não fechar.
+    /// </summary>
+    private sealed record Weighing(Int128[]? Weights, SplitError? Error)
     {
-        var weights = new long[index.Count];
+        public static Weighing Of(Int128[] weights) => new(weights, null);
+
+        public static Weighing Fail(SplitErrorKind kind, string message, long cents = 0) => new(null, new SplitError(kind, message, cents));
+    }
+
+    private static Weighing WeighEqually(EqualSplit split, Dictionary<Guid, int> index)
+    {
+        var weights = new Int128[index.Count];
         foreach (var person in split.Participants)
         {
             if (!index.TryGetValue(person, out var i))
@@ -263,14 +280,14 @@ public static class Splitter
         }
         if (weights.All(w => w == 0))
         {
-            return Consumption.Fail(SplitErrorKind.NoParticipants, "Escolha quem entra na divisão.");
+            return Weighing.Fail(SplitErrorKind.NoParticipants, "Escolha quem entra na divisão.");
         }
-        return Consumption.Of(Distribute(subtotal, weights, extra));
+        return Weighing.Of(weights);
     }
 
-    private static Consumption SplitByShares(long subtotal, SharesSplit split, Dictionary<Guid, int> index, int[] extra)
+    private static Weighing WeighByShares(SharesSplit split, Dictionary<Guid, int> index)
     {
-        var weights = new long[index.Count];
+        var weights = new Int128[index.Count];
         foreach (var (person, parts) in split.Parts)
         {
             if (!index.TryGetValue(person, out var i))
@@ -279,20 +296,20 @@ public static class Splitter
             }
             if (parts is < 0 or > MaxParts)
             {
-                return Consumption.Fail(SplitErrorKind.PartsOutOfRange, $"As partes vão de 0 a {MaxParts}.");
+                return Weighing.Fail(SplitErrorKind.PartsOutOfRange, $"As partes vão de 0 a {MaxParts}.");
             }
             weights[i] = parts;
         }
         if (weights.All(w => w == 0))
         {
-            return Consumption.Fail(SplitErrorKind.NoParts, "Coloque pelo menos uma parte.");
+            return Weighing.Fail(SplitErrorKind.NoParts, "Coloque pelo menos uma parte.");
         }
-        return Consumption.Of(Distribute(subtotal, weights, extra));
+        return Weighing.Of(weights);
     }
 
-    private static Consumption SplitByPercentages(long subtotal, PercentagesSplit split, Dictionary<Guid, int> index, int[] extra)
+    private static Weighing WeighByPercentages(PercentagesSplit split, Dictionary<Guid, int> index)
     {
-        var weights = new long[index.Count];
+        var weights = new Int128[index.Count];
         foreach (var (person, basisPoints) in split.BasisPoints)
         {
             if (!index.TryGetValue(person, out var i))
@@ -301,22 +318,22 @@ public static class Splitter
             }
             if (basisPoints is < 0 or > WholeInBasisPoints)
             {
-                return Consumption.Fail(SplitErrorKind.PercentageOutOfRange, "Cada porcentagem vai de 0% a 100%.");
+                return Weighing.Fail(SplitErrorKind.PercentageOutOfRange, "Cada porcentagem vai de 0% a 100%.");
             }
             weights[i] = basisPoints;
         }
-        var sum = weights.Sum();
+        var sum = (int)Sum(weights);
         if (sum != WholeInBasisPoints)
         {
-            return Consumption.Fail(
+            return Weighing.Fail(
                 SplitErrorKind.PercentagesDoNotAddUp,
-                $"As porcentagens somam {Money.FormatPercent((int)sum)}. Precisam somar 100%.",
+                $"As porcentagens somam {Money.FormatPercent(sum)}. Precisam somar 100%.",
                 sum);
         }
-        return Consumption.Of(Distribute(subtotal, weights, extra));
+        return Weighing.Of(weights);
     }
 
-    private static Consumption SplitByAmounts(long subtotal, AmountsSplit split, Dictionary<Guid, int> index)
+    private static Weighing WeighByAmounts(long subtotal, AmountsSplit split, Dictionary<Guid, int> index)
     {
         var cents = new long[index.Count];
         foreach (var (person, amount) in split.Cents)
@@ -327,29 +344,29 @@ public static class Splitter
             }
             if (amount is < 0 or > MaxSubtotal)
             {
-                return Consumption.Fail(SplitErrorKind.AmountNegative, "Cada valor vai de R$ 0,00 até o valor da conta.");
+                return Weighing.Fail(SplitErrorKind.AmountNegative, "Cada valor vai de R$ 0,00 até o valor da conta.");
             }
             cents[i] = amount;
         }
         var difference = subtotal - cents.Sum();
         if (difference > 0)
         {
-            return Consumption.Fail(SplitErrorKind.AmountsShort, $"Faltam {Money.Format(difference)} pra fechar a conta.", difference);
+            return Weighing.Fail(SplitErrorKind.AmountsShort, $"Faltam {Money.Format(difference)} pra fechar a conta.", difference);
         }
         if (difference < 0)
         {
-            return Consumption.Fail(SplitErrorKind.AmountsOver, $"Passou {Money.Format(-difference)} do valor da conta.", -difference);
+            return Weighing.Fail(SplitErrorKind.AmountsOver, $"Passou {Money.Format(-difference)} do valor da conta.", -difference);
         }
-        return Consumption.Of(cents);
+        return Weighing.Of([.. cents.Select(c => (Int128)c)]);
     }
 
-    private static Consumption SplitByItems(long subtotal, ItemsSplit split, Dictionary<Guid, int> index, int[] extra)
+    private static Weighing WeighByItems(long subtotal, ItemsSplit split, Dictionary<Guid, int> index)
     {
         if (split.Items.Count > MaxItems)
         {
-            return Consumption.Fail(SplitErrorKind.TooManyItems, $"A conta pode ter até {MaxItems} itens.");
+            return Weighing.Fail(SplitErrorKind.TooManyItems, $"A conta pode ter até {MaxItems} itens.");
         }
-        var cents = new long[index.Count];
+        var consumers = new List<HashSet<int>>(split.Items.Count);
         long sum = 0;
         for (var k = 0; k < split.Items.Count; k++)
         {
@@ -357,41 +374,60 @@ public static class Splitter
             var name = string.IsNullOrWhiteSpace(item.Description) ? $"o item {k + 1}" : item.Description.Trim();
             if (item.Cents is <= 0 or > MaxSubtotal)
             {
-                return Consumption.Fail(SplitErrorKind.ItemWithoutValue, $"Falta o valor de {name}.");
+                return Weighing.Fail(SplitErrorKind.ItemWithoutValue, $"Falta o valor de {name}.");
             }
-            var weights = new long[index.Count];
+            var who = new HashSet<int>();
             foreach (var person in item.Consumers)
             {
                 if (!index.TryGetValue(person, out var i))
                 {
                     return Unknown();
                 }
-                weights[i] = 1;
+                who.Add(i);
             }
-            if (weights.All(w => w == 0))
+            if (who.Count == 0)
             {
-                return Consumption.Fail(SplitErrorKind.ItemWithoutConsumers, $"Falta marcar quem consumiu {name}.");
+                return Weighing.Fail(SplitErrorKind.ItemWithoutConsumers, $"Falta marcar quem consumiu {name}.");
             }
-            var parts = Distribute(item.Cents, weights, extra);
-            for (var i = 0; i < cents.Length; i++)
-            {
-                cents[i] += parts[i];
-            }
+            consumers.Add(who);
             sum += item.Cents;
         }
         var difference = subtotal - sum;
         if (difference > 0)
         {
-            return Consumption.Fail(SplitErrorKind.ItemsShort, $"Falta anotar {Money.Format(difference)} pra fechar a conta.", difference);
+            return Weighing.Fail(SplitErrorKind.ItemsShort, $"Falta anotar {Money.Format(difference)} pra fechar a conta.", difference);
         }
         if (difference < 0)
         {
-            return Consumption.Fail(SplitErrorKind.ItemsOver, $"Os itens passam {Money.Format(-difference)} do valor da conta.", -difference);
+            return Weighing.Fail(SplitErrorKind.ItemsOver, $"Os itens passam {Money.Format(-difference)} do valor da conta.", -difference);
         }
-        return Consumption.Of(cents);
+        // A parte de cada um num item é uma fração (valor ÷ quantos consumiram). Multiplicar todas
+        // pelo mínimo múltiplo comum deixa só inteiros, sem arredondar item por item. No pior caso
+        // (itens de 1 a 50 pessoas e a conta no limite), os números chegam a um quarto do que cabe
+        // no Int128. Aumentar MaxPeople exige rever isto, e o teste por itens cobre esse caso
+        var common = consumers.Aggregate(Int128.One, (all, who) => LeastCommonMultiple(all, who.Count));
+        var weights = new Int128[index.Count];
+        for (var k = 0; k < consumers.Count; k++)
+        {
+            foreach (var i in consumers[k])
+            {
+                weights[i] += split.Items[k].Cents * (common / consumers[k].Count);
+            }
+        }
+        return Weighing.Of(weights);
     }
 
-    private static Consumption SplitMixed(long subtotal, MixedSplit split, Dictionary<Guid, int> index, int[] extra)
+    private static Int128 LeastCommonMultiple(Int128 a, Int128 b)
+    {
+        var (divisor, rest) = (a, b);
+        while (rest != 0)
+        {
+            (divisor, rest) = (rest, divisor % rest);
+        }
+        return a / divisor * b;
+    }
+
+    private static Weighing WeighMixed(long subtotal, MixedSplit split, Dictionary<Guid, int> index)
     {
         var cents = new long[index.Count];
         var inDivision = new long[index.Count];
@@ -413,18 +449,18 @@ public static class Splitter
             }
             if (inDivision[i] == 1)
             {
-                return Consumption.Fail(SplitErrorKind.OwnAndDivision, "Cada pessoa paga o que consumiu ou entra na divisão, não as duas coisas.");
+                return Weighing.Fail(SplitErrorKind.OwnAndDivision, "Cada pessoa paga o que consumiu ou entra na divisão, não as duas coisas.");
             }
             ownItems += items.Count;
             if (ownItems > MaxItems)
             {
-                return Consumption.Fail(SplitErrorKind.TooManyItems, $"A conta pode ter até {MaxItems} itens.");
+                return Weighing.Fail(SplitErrorKind.TooManyItems, $"A conta pode ter até {MaxItems} itens.");
             }
             foreach (var item in items)
             {
                 if (item is <= 0 or > MaxSubtotal)
                 {
-                    return Consumption.Fail(SplitErrorKind.ItemWithoutValue, "Falta o valor de um item.");
+                    return Weighing.Fail(SplitErrorKind.ItemWithoutValue, "Falta o valor de um item.");
                 }
                 cents[i] += item;
                 own += item;
@@ -433,18 +469,16 @@ public static class Splitter
         var rest = subtotal - own;
         if (rest < 0)
         {
-            return Consumption.Fail(SplitErrorKind.OwnItemsOver, $"O que foi consumido passa {Money.Format(-rest)} do valor da conta.", -rest);
+            return Weighing.Fail(SplitErrorKind.OwnItemsOver, $"O que foi consumido passa {Money.Format(-rest)} do valor da conta.", -rest);
         }
         if (rest > 0 && inDivision.All(w => w == 0))
         {
-            return Consumption.Fail(SplitErrorKind.NobodyInDivision, $"Sobram {Money.Format(rest)} sem ninguém na divisão.", rest);
+            return Weighing.Fail(SplitErrorKind.NobodyInDivision, $"Sobram {Money.Format(rest)} sem ninguém na divisão.", rest);
         }
-        var divided = Distribute(rest, inDivision, extra);
-        for (var i = 0; i < cents.Length; i++)
-        {
-            cents[i] += divided[i];
-        }
-        return Consumption.Of(cents);
+        // Quem divide o resto fica com resto ÷ pessoas na divisão. Multiplicar tudo por essa
+        // quantidade deixa só inteiros, e quem paga o que consumiu continua com a parte exata
+        var dividing = Math.Max(inDivision.Sum(), 1);
+        return Weighing.Of([.. cents.Select((c, i) => ((Int128)c * dividing) + (rest * inDivision[i]))]);
     }
 
     private static long[]? Pay(Payment payment, long total, long[] totals, Dictionary<Guid, int> index, out SplitError? error)
@@ -501,7 +535,7 @@ public static class Splitter
         }
     }
 
-    private static Consumption Unknown() => Consumption.Fail(SplitErrorKind.UnknownPerson, "Essa pessoa não está na conta.");
+    private static Weighing Unknown() => Weighing.Fail(SplitErrorKind.UnknownPerson, "Essa pessoa não está na conta.");
 
     private static SplitOutcome Fail(SplitErrorKind kind, string message) => new(null, new SplitError(kind, message));
 }

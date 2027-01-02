@@ -81,6 +81,15 @@ export function distribute(amount: number, weights: number[]): number[] {
   return parts
 }
 
+// Como um pedido se divide por igual entre quem consumiu: "R$ 15,00 pra cada um dos 3." O
+// centavo que sobra não tem dono aqui: a API decide no total da conta, já com a taxa
+export function sharedItemText(amount: number, people: number): string {
+  const left = amount % people
+  const each = `${formatMoney(Math.floor(amount / people))} pra cada um dos ${people}`
+  if (left === 0) return `${each}.`
+  return `${each}; ${left === 1 ? 'o centavo que sobra entra' : `os ${left} centavos que sobram entram`} no total da conta.`
+}
+
 // O dia de hoje no aparelho, como a API recebe ("2026-11-20")
 export function localToday(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0')
